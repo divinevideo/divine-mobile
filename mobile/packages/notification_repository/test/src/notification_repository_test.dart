@@ -17,14 +17,17 @@ import 'package:nostr_sdk/nip19/nip19.dart';
 import 'package:nostr_sdk/nip19/nip19_tlv.dart';
 import 'package:notification_repository/notification_repository.dart';
 import 'package:notification_repository/src/comment_like_cache_codec.dart';
-import 'package:profile_repository/profile_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:test/test.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
 
-class _MockProfileRepository extends Mock implements ProfileRepository {}
+class _MockProfileSource extends Mock {
+  Future<Map<String, UserProfile>> fetchBatchProfiles({
+    required List<String> pubkeys,
+  });
+}
 
 class _MockNotificationsDao extends Mock implements NotificationsDao {}
 
@@ -87,7 +90,7 @@ class _HeldNotificationsDao extends NotificationsDao {
 
 void main() {
   late _MockFunnelcakeApiClient funnelcakeApiClient;
-  late _MockProfileRepository profileRepository;
+  late _MockProfileSource profileSource;
   late _MockNotificationsDao notificationsDao;
   late NotificationRepository repository;
 
@@ -105,7 +108,7 @@ void main() {
   }) {
     return NotificationRepository(
       funnelcakeApiClient: funnelcakeApiClient,
-      profileRepository: profileRepository,
+      fetchProfiles: profileSource.fetchBatchProfiles,
       notificationsDao: notificationsDao,
       userPubkey: userPubkey,
       blockFilter: blockFilter,
@@ -123,7 +126,7 @@ void main() {
 
   setUp(() {
     funnelcakeApiClient = _MockFunnelcakeApiClient();
-    profileRepository = _MockProfileRepository();
+    profileSource = _MockProfileSource();
     notificationsDao = _MockNotificationsDao();
     when(
       () => funnelcakeApiClient.notificationsUri(
@@ -172,8 +175,7 @@ void main() {
       () => funnelcakeApiClient.getVideosByIds(any()),
     ).thenAnswer((_) async => const <VideoStats>[]);
     when(
-      () =>
-          profileRepository.fetchBatchProfiles(pubkeys: any(named: 'pubkeys')),
+      () => profileSource.fetchBatchProfiles(pubkeys: any(named: 'pubkeys')),
     ).thenAnswer((_) async => <String, UserProfile>{});
     // Default DAO stubs cover the new hydrate / write-through paths so
     // existing tests don't need to know about them. Tests exercising the
@@ -252,8 +254,7 @@ void main() {
 
   void stubProfiles(Map<String, UserProfile> profiles) {
     when(
-      () =>
-          profileRepository.fetchBatchProfiles(pubkeys: any(named: 'pubkeys')),
+      () => profileSource.fetchBatchProfiles(pubkeys: any(named: 'pubkeys')),
     ).thenAnswer((_) async => profiles);
   }
 
@@ -366,7 +367,7 @@ void main() {
           });
           final durable = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: notificationsDao,
             userPubkey: userPubkey,
             readStateDao: database.accountSyncDao,
@@ -403,7 +404,7 @@ void main() {
       );
       final durable = NotificationRepository(
         funnelcakeApiClient: funnelcakeApiClient,
-        profileRepository: profileRepository,
+        fetchProfiles: profileSource.fetchBatchProfiles,
         notificationsDao: notificationsDao,
         userPubkey: userPubkey,
         readStateDao: database.accountSyncDao,
@@ -463,7 +464,7 @@ void main() {
             ..cacheEntered = Completer<void>();
           final repo = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: dao,
             userPubkey: userPubkey,
             readStateDao: readDatabase.accountSyncDao,
@@ -493,7 +494,7 @@ void main() {
           final dao = _HeldReadStateDao(readDatabase);
           final repo = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: notificationsDao,
             userPubkey: userPubkey,
             readStateDao: dao,
@@ -534,7 +535,7 @@ void main() {
             ..readEntered = Completer<void>();
           final repo = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: notificationsDao,
             userPubkey: userPubkey,
             readStateDao: dao,
@@ -562,7 +563,7 @@ void main() {
             ..writeEntered = Completer<void>();
           final repo = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: dao,
             userPubkey: userPubkey,
             hydrateOnStart: false,
@@ -628,7 +629,7 @@ void main() {
           });
           final repo = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: readDatabase.notificationsDao,
             userPubkey: userPubkey,
             readStateDao: readDatabase.accountSyncDao,
@@ -666,7 +667,7 @@ void main() {
         final prefs = await SharedPreferences.getInstance();
         final durable = NotificationRepository(
           funnelcakeApiClient: funnelcakeApiClient,
-          profileRepository: profileRepository,
+          fetchProfiles: profileSource.fetchBatchProfiles,
           notificationsDao: notificationsDao,
           userPubkey: userPubkey,
           pendingReadPreferences: prefs,
@@ -742,7 +743,7 @@ void main() {
         );
         NotificationRepository create() => NotificationRepository(
           funnelcakeApiClient: funnelcakeApiClient,
-          profileRepository: profileRepository,
+          fetchProfiles: profileSource.fetchBatchProfiles,
           notificationsDao: readDatabase.notificationsDao,
           userPubkey: userPubkey,
           pendingReadPreferences: prefs,
@@ -807,7 +808,7 @@ void main() {
         ).thenThrow(const FunnelcakeException('offline'));
         final durable = NotificationRepository(
           funnelcakeApiClient: funnelcakeApiClient,
-          profileRepository: profileRepository,
+          fetchProfiles: profileSource.fetchBatchProfiles,
           notificationsDao: notificationsDao,
           userPubkey: userPubkey,
           pendingReadPreferences: prefs,
@@ -860,7 +861,7 @@ void main() {
       });
       final durable = NotificationRepository(
         funnelcakeApiClient: funnelcakeApiClient,
-        profileRepository: profileRepository,
+        fetchProfiles: profileSource.fetchBatchProfiles,
         notificationsDao: notificationsDao,
         userPubkey: userPubkey,
         pendingReadPreferences: prefs,
@@ -912,7 +913,7 @@ void main() {
         ).thenAnswer((_) async => true);
         final durable = NotificationRepository(
           funnelcakeApiClient: funnelcakeApiClient,
-          profileRepository: profileRepository,
+          fetchProfiles: profileSource.fetchBatchProfiles,
           notificationsDao: notificationsDao,
           userPubkey: userPubkey,
           pendingReadPreferences: prefs,
@@ -979,7 +980,7 @@ void main() {
         ).thenThrow(const FunnelcakeException('offline'));
         final durable = NotificationRepository(
           funnelcakeApiClient: funnelcakeApiClient,
-          profileRepository: profileRepository,
+          fetchProfiles: profileSource.fetchBatchProfiles,
           notificationsDao: notificationsDao,
           userPubkey: userPubkey,
           pendingReadPreferences: prefs,
@@ -1029,7 +1030,7 @@ void main() {
         final prefs = await SharedPreferences.getInstance();
         final durable = NotificationRepository(
           funnelcakeApiClient: funnelcakeApiClient,
-          profileRepository: profileRepository,
+          fetchProfiles: profileSource.fetchBatchProfiles,
           notificationsDao: notificationsDao,
           userPubkey: userPubkey,
           pendingReadPreferences: prefs,
@@ -1067,7 +1068,7 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       final durable = NotificationRepository(
         funnelcakeApiClient: funnelcakeApiClient,
-        profileRepository: profileRepository,
+        fetchProfiles: profileSource.fetchBatchProfiles,
         notificationsDao: notificationsDao,
         userPubkey: userPubkey,
         pendingReadPreferences: prefs,
@@ -1127,7 +1128,7 @@ void main() {
       NotificationRepository create({bool hydrate = true}) =>
           NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: database.notificationsDao,
             userPubkey: userPubkey,
             pendingReadPreferences: prefs,
@@ -1217,7 +1218,7 @@ void main() {
         ).thenAnswer((_) async => true);
         NotificationRepository create() => NotificationRepository(
           funnelcakeApiClient: funnelcakeApiClient,
-          profileRepository: profileRepository,
+          fetchProfiles: profileSource.fetchBatchProfiles,
           notificationsDao: notificationsDao,
           userPubkey: userPubkey,
           pendingReadPreferences: prefs,
@@ -1382,7 +1383,7 @@ void main() {
         var signedMethod = '';
         repository = NotificationRepository(
           funnelcakeApiClient: funnelcakeApiClient,
-          profileRepository: profileRepository,
+          fetchProfiles: profileSource.fetchBatchProfiles,
           notificationsDao: notificationsDao,
           userPubkey: userPubkey,
           authHeadersProvider: (url, method, {body}) async {
@@ -1411,7 +1412,7 @@ void main() {
         var signedUrl = '';
         repository = NotificationRepository(
           funnelcakeApiClient: funnelcakeApiClient,
-          profileRepository: profileRepository,
+          fetchProfiles: profileSource.fetchBatchProfiles,
           notificationsDao: notificationsDao,
           userPubkey: userPubkey,
           authHeadersProvider: (url, method, {body}) async {
@@ -1442,7 +1443,7 @@ void main() {
           var signedUrl = '';
           repository = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: notificationsDao,
             userPubkey: userPubkey,
             authHeadersProvider: (url, method, {body}) async {
@@ -1478,7 +1479,7 @@ void main() {
         var signedUrl = '';
         repository = NotificationRepository(
           funnelcakeApiClient: funnelcakeApiClient,
-          profileRepository: profileRepository,
+          fetchProfiles: profileSource.fetchBatchProfiles,
           notificationsDao: notificationsDao,
           userPubkey: userPubkey,
           authHeadersProvider: (url, method, {body}) async {
@@ -1505,7 +1506,7 @@ void main() {
         var signedUrl = '';
         repository = NotificationRepository(
           funnelcakeApiClient: funnelcakeApiClient,
-          profileRepository: profileRepository,
+          fetchProfiles: profileSource.fetchBatchProfiles,
           notificationsDao: notificationsDao,
           userPubkey: userPubkey,
           authHeadersProvider: (url, method, {body}) async {
@@ -1526,7 +1527,7 @@ void main() {
         var signedUrl = '';
         repository = NotificationRepository(
           funnelcakeApiClient: funnelcakeApiClient,
-          profileRepository: profileRepository,
+          fetchProfiles: profileSource.fetchBatchProfiles,
           notificationsDao: notificationsDao,
           userPubkey: userPubkey,
           authHeadersProvider: (url, method, {body}) async {
@@ -1617,7 +1618,7 @@ void main() {
         var signedUrl = '';
         repository = NotificationRepository(
           funnelcakeApiClient: funnelcakeApiClient,
-          profileRepository: profileRepository,
+          fetchProfiles: profileSource.fetchBatchProfiles,
           notificationsDao: notificationsDao,
           userPubkey: userPubkey,
           authHeadersProvider: (url, method, {body}) async {
@@ -1668,7 +1669,7 @@ void main() {
         var signedUrl = '';
         repository = NotificationRepository(
           funnelcakeApiClient: funnelcakeApiClient,
-          profileRepository: profileRepository,
+          fetchProfiles: profileSource.fetchBatchProfiles,
           notificationsDao: notificationsDao,
           userPubkey: userPubkey,
           authHeadersProvider: (url, method, {body}) async {
@@ -2049,7 +2050,7 @@ void main() {
           Uri? requestedUri;
           repository = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: notificationsDao,
             userPubkey: userPubkey,
             authHeadersProvider: (url, method, {body}) async {
@@ -2086,7 +2087,7 @@ void main() {
           Uri? requestedUri;
           repository = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: notificationsDao,
             userPubkey: userPubkey,
             authHeadersProvider: (url, method, {body}) async {
@@ -3018,7 +3019,7 @@ void main() {
           );
           final hydrated = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: notificationsDao,
             userPubkey: userPubkey,
           );
@@ -5533,7 +5534,7 @@ void main() {
 
         final hydrated = NotificationRepository(
           funnelcakeApiClient: funnelcakeApiClient,
-          profileRepository: profileRepository,
+          fetchProfiles: profileSource.fetchBatchProfiles,
           notificationsDao: notificationsDao,
           userPubkey: userPubkey,
         );
@@ -5579,7 +5580,7 @@ void main() {
 
         final hydrated = NotificationRepository(
           funnelcakeApiClient: funnelcakeApiClient,
-          profileRepository: profileRepository,
+          fetchProfiles: profileSource.fetchBatchProfiles,
           notificationsDao: notificationsDao,
           userPubkey: userPubkey,
         );
@@ -5632,7 +5633,7 @@ void main() {
 
         final hydrated = NotificationRepository(
           funnelcakeApiClient: funnelcakeApiClient,
-          profileRepository: profileRepository,
+          fetchProfiles: profileSource.fetchBatchProfiles,
           notificationsDao: notificationsDao,
           userPubkey: userPubkey,
         );
@@ -5664,14 +5665,14 @@ void main() {
 
         final hydrated = NotificationRepository(
           funnelcakeApiClient: funnelcakeApiClient,
-          profileRepository: profileRepository,
+          fetchProfiles: profileSource.fetchBatchProfiles,
           notificationsDao: notificationsDao,
           userPubkey: userPubkey,
         );
         addTearDown(hydrated.close);
 
-        // The repository is built when ProfileRepository resolves, which on a
-        // cold start can land after the inbox already mounted its tabs.
+        // The repository is built when the profile repository resolves, which
+        // on a cold start can land after the inbox already mounted its tabs.
         final emissions = <NotificationPage>[];
         final sub = hydrated
             .watchSnapshot(filter: NotificationKind.follow)
@@ -5707,7 +5708,7 @@ void main() {
 
         final hydrated = NotificationRepository(
           funnelcakeApiClient: funnelcakeApiClient,
-          profileRepository: profileRepository,
+          fetchProfiles: profileSource.fetchBatchProfiles,
           notificationsDao: notificationsDao,
           userPubkey: userPubkey,
         );
@@ -5743,7 +5744,7 @@ void main() {
           );
           final hydrated = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: notificationsDao,
             userPubkey: userPubkey,
           );
@@ -5796,7 +5797,7 @@ void main() {
           );
           final hydrated = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: notificationsDao,
             userPubkey: userPubkey,
           );
@@ -5877,7 +5878,7 @@ void main() {
           );
           final hydrated = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: notificationsDao,
             userPubkey: userPubkey,
           );
@@ -5933,7 +5934,7 @@ void main() {
 
           final hydrated = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: notificationsDao,
             userPubkey: userPubkey,
           );
@@ -5991,7 +5992,7 @@ void main() {
 
           final hydrated = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: notificationsDao,
             userPubkey: userPubkey,
           );
@@ -6018,7 +6019,7 @@ void main() {
           final pendingProfiles = Completer<Map<String, UserProfile>>();
           var profileFetchCount = 0;
           when(
-            () => profileRepository.fetchBatchProfiles(
+            () => profileSource.fetchBatchProfiles(
               pubkeys: any(named: 'pubkeys'),
             ),
           ).thenAnswer((_) {
@@ -6053,7 +6054,7 @@ void main() {
 
           final hydrated = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: notificationsDao,
             userPubkey: userPubkey,
           );
@@ -6125,7 +6126,7 @@ void main() {
         () async {
           final pendingProfiles = Completer<Map<String, UserProfile>>();
           when(
-            () => profileRepository.fetchBatchProfiles(
+            () => profileSource.fetchBatchProfiles(
               pubkeys: any(named: 'pubkeys'),
             ),
           ).thenAnswer((_) => pendingProfiles.future);
@@ -6166,7 +6167,7 @@ void main() {
 
           final hydrated = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: notificationsDao,
             userPubkey: userPubkey,
           );
@@ -6223,7 +6224,7 @@ void main() {
         );
         final hydrated = NotificationRepository(
           funnelcakeApiClient: funnelcakeApiClient,
-          profileRepository: profileRepository,
+          fetchProfiles: profileSource.fetchBatchProfiles,
           notificationsDao: notificationsDao,
           userPubkey: userPubkey,
         );
@@ -6271,7 +6272,7 @@ void main() {
         );
         final hydrated = NotificationRepository(
           funnelcakeApiClient: funnelcakeApiClient,
-          profileRepository: profileRepository,
+          fetchProfiles: profileSource.fetchBatchProfiles,
           notificationsDao: notificationsDao,
           userPubkey: userPubkey,
         );
@@ -6328,7 +6329,7 @@ void main() {
 
           final hydrated = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: notificationsDao,
             userPubkey: userPubkey,
           );
@@ -6375,7 +6376,7 @@ void main() {
           );
           final hydrated = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: notificationsDao,
             userPubkey: userPubkey,
           );
@@ -6422,7 +6423,7 @@ void main() {
           );
           final hydrated = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: notificationsDao,
             userPubkey: userPubkey,
           );
@@ -6458,7 +6459,7 @@ void main() {
           );
           final hydrated = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: notificationsDao,
             userPubkey: userPubkey,
           );
@@ -6509,7 +6510,7 @@ void main() {
 
             final hydrated = NotificationRepository(
               funnelcakeApiClient: funnelcakeApiClient,
-              profileRepository: profileRepository,
+              fetchProfiles: profileSource.fetchBatchProfiles,
               notificationsDao: notificationsDao,
               userPubkey: userPubkey,
             );
@@ -6536,7 +6537,7 @@ void main() {
 
           final hydrated = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: notificationsDao,
             userPubkey: userPubkey,
           );
@@ -7332,7 +7333,7 @@ void main() {
           // optimistic isRead=true flip stayed live with no server write.
           repository = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: notificationsDao,
             userPubkey: userPubkey,
             authHeadersProvider: (url, method, {body}) async {
@@ -7468,7 +7469,7 @@ void main() {
         () async {
           repository = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: notificationsDao,
             userPubkey: userPubkey,
             authHeadersProvider: (url, method, {body}) async {
@@ -7513,7 +7514,7 @@ void main() {
       test('passes auth headers to API calls when provided', () async {
         final authRepo = NotificationRepository(
           funnelcakeApiClient: funnelcakeApiClient,
-          profileRepository: profileRepository,
+          fetchProfiles: profileSource.fetchBatchProfiles,
           notificationsDao: notificationsDao,
           userPubkey: userPubkey,
           authHeadersProvider: (url, method, {body}) async => {
@@ -7542,7 +7543,7 @@ void main() {
         () async {
           final authRepo = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: notificationsDao,
             userPubkey: userPubkey,
             authHeadersProvider: (url, method, {body}) async {
@@ -7607,7 +7608,7 @@ void main() {
 
           final authRepo = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: notificationsDao,
             userPubkey: userPubkey,
             authHeadersProvider: (url, method, {body}) async {
@@ -7670,7 +7671,7 @@ void main() {
 
           final authRepo = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: notificationsDao,
             userPubkey: userPubkey,
             authHeadersProvider: (url, method, {body}) async {
@@ -9180,7 +9181,7 @@ void main() {
           final repo = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
             videoMetadataApiClient: videoMetadataApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: notificationsDao,
             userPubkey: userPubkey,
             hydrateOnStart: false,
@@ -9647,7 +9648,7 @@ void main() {
 
         final hydrated = NotificationRepository(
           funnelcakeApiClient: funnelcakeApiClient,
-          profileRepository: profileRepository,
+          fetchProfiles: profileSource.fetchBatchProfiles,
           notificationsDao: notificationsDao,
           userPubkey: userPubkey,
         );
@@ -9869,7 +9870,7 @@ void main() {
           final dao = _HeldReadStateDao(database)..readGate = Completer<void>();
           final repo = NotificationRepository(
             funnelcakeApiClient: funnelcakeApiClient,
-            profileRepository: profileRepository,
+            fetchProfiles: profileSource.fetchBatchProfiles,
             notificationsDao: notificationsDao,
             userPubkey: userPubkey,
             readStateDao: dao,

@@ -48,6 +48,7 @@ import 'package:openvine/widgets/library/library.dart';
 import 'package:openvine/widgets/library/library_reaction_progress_host.dart';
 import 'package:openvine/widgets/library/series_tab.dart';
 import 'package:openvine/widgets/video_clip/clip_crop_guide.dart';
+import 'package:openvine/widgets/video_editor/effects_editor/looks_missing_sheet.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/animated_stickers_missing_sheet.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -346,6 +347,13 @@ class LibraryScreen extends ConsumerWidget {
                         return null;
                       }
                       return showAnimatedStickersMissingSheet(context, missing);
+                    },
+                    chooseMissingLooks: () async {
+                      if (!context.mounted ||
+                          ModalRoute.isCurrentOf(context) == false) {
+                        return null;
+                      }
+                      return showLooksMissingSheet(context);
                     },
                   ),
               saveClip: clipLibraryService.saveClip,

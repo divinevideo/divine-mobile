@@ -207,6 +207,54 @@ void main() {
       );
     }
 
+    testWidgets('frameIn is where the visible canvas is on screen', (
+      tester,
+    ) async {
+      const body = ValueKey('body');
+      for (final testCase in _cases) {
+        final geometry = VideoEditorCanvasGeometry(
+          bodySize: testCase.bodySize,
+          originalAspectRatio: testCase.originalAspectRatio,
+          targetAspectRatio: testCase.targetAspectRatio,
+        );
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Align(
+              alignment: Alignment.bottomRight,
+              child: SizedBox.fromSize(
+                key: body,
+                size: testCase.bodySize,
+                child: VideoEditorCanvasFit(
+                  geometry: geometry,
+                  child: const SizedBox.expand(),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final frame = geometry.frameIn(tester.renderObject(find.byKey(body)));
+        expect(
+          frame?.outerRect,
+          within(
+            distance: 0.001,
+            from: tester.getRect(find.byType(FittedBox)),
+          ),
+          reason: testCase.description,
+        );
+      }
+    });
+
+    test('frameIn has no frame before the canvas is laid out', () {
+      final geometry = VideoEditorCanvasGeometry(
+        bodySize: const Size(300, 600),
+        originalAspectRatio: 1,
+      );
+
+      expect(geometry.frameIn(null), isNull);
+    });
+
     test('VideoEditorScope reports the shared geometry', () {
       for (final testCase in _cases) {
         final geometry = VideoEditorCanvasGeometry(

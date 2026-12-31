@@ -230,6 +230,10 @@ class VideoEditorConstants {
   /// as a loop and starts reading as a stutter.
   static const Duration loopPointMinLoop = Duration(seconds: 1);
 
+  /// How long the quick look at the loop's first and last pictures may take.
+  /// Past that Align loop is offered, and its repair finds out.
+  static const Duration loopOutlookTimeout = Duration(seconds: 5);
+
   /// How much of the video the loop preview plays on each side of the seam.
   static const Duration loopSeamPreviewSide = Duration(milliseconds: 1200);
 
@@ -373,6 +377,10 @@ class VideoEditorConstants {
   /// never stall the export — the decoder is released (and the render proceeds)
   /// at the latest after this.
   static const coverTransitionTimeout = Duration(milliseconds: 1500);
+
+  /// Longest the picture of the video stays over the canvas for a preview
+  /// player rebuilt after the metadata screen to draw its first frame.
+  static const previewFirstFrameTimeout = Duration(milliseconds: 1500);
 
   /// Maximum time the export waits for the preview and detached-clip players
   /// to release their decoders. A release normally takes well under a second;

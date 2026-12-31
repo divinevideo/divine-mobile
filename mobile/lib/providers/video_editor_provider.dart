@@ -63,6 +63,7 @@ import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/file_cleanup_service.dart';
 import 'package:openvine/services/video_editor/captured_chroma_key_baker.dart';
 import 'package:openvine/services/video_editor/interrupted_render_monitor.dart';
+import 'package:openvine/services/video_editor/look_tables.dart';
 import 'package:openvine/services/video_editor/sticker_frames.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_render.dart';
 import 'package:openvine/services/video_editor/video_editor_merge_service.dart';
@@ -471,9 +472,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     final audioSharingEnabled = ref
         .read(audioSharingPreferenceServiceProvider)
         .isAudioSharingEnabled;
-    final stillStickerRender = state.stillStickers.isEmpty
-        ? null
-        : state.finalRenderedClip;
+    final fallbackRender = state.hasRenderFallback
+        ? state.finalRenderedClip
+        : null;
     state = VideoEditorProviderState(allowAudioReuse: audioSharingEnabled);
     _finalRenderAwaited = false;
     // A render still running belongs to the session this ends; its result
@@ -493,8 +494,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     }
     // The editor keeps this render only for the current export. The usual
     // reference check also protects it if an upload has taken ownership.
-    if (stillStickerRender != null) {
-      _deleteRenderedClipFiles(stillStickerRender);
+    if (fallbackRender != null) {
+      _deleteRenderedClipFiles(fallbackRender);
     }
     // Started last, not first: the cleanup reference-checks each path against
     // the drafts table, so it has to run against the state this reset leaves
@@ -997,8 +998,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// single imported clip source when every provenance-bearing clip agrees.
   ///
   /// [forPublish] carries the render approved for the current post, including
-  /// any still sticker fallback. A draft saved for later renders its
-  /// animations again.
+  /// one with still stickers or without a look. A draft saved for later renders
+  /// them again.
   DivineVideoDraft getActiveDraft({
     bool isAutosave = false,
     bool forPublish = false,
@@ -1032,7 +1033,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     if (!_clipManager.postsAsSeries) {
       inspiredByVideo ??= _attributionSourceFromClips();
     }
-    final keepRender = forPublish || state.stillStickers.isEmpty;
+    final keepRender = forPublish || !state.hasRenderFallback;
 
     final id =
         draftId ??
@@ -1132,10 +1133,10 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// This stores the serialized editing parameters from ProImageEditor,
   /// enabling restoration of all applied effects when reopening a draft.
   void updateEditorEditingParameters(CompleteParameters editingParameters) {
-    // The editor shows these stickers moving, so a visit to it takes back the
-    // choice to render them still.
-    if (state.stillStickers.isNotEmpty) {
-      state = state.copyWith(stillStickers: const {});
+    // The editor shows these stickers moving and the looks on the video, so a
+    // visit to it takes back the choice to render without.
+    if (state.hasRenderFallback) {
+      state = state.copyWith(stillStickers: const {}, leftOutLooks: const {});
       invalidateFinalRenderedClip();
     }
     final old = state.editorEditingParameters;
@@ -2309,6 +2310,15 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     return startRenderVideo();
   }
 
+  /// Renders the video again without the looks that did not download, as the
+  /// user chose.
+  Future<void> renderWithoutLooks() {
+    state = state.copyWith(
+      leftOutLooks: {...state.leftOutLooks, ...state.unavailableLooks},
+    );
+    return startRenderVideo();
+  }
+
   Future<void> _runRenderVideo(int generation) async {
     // Capture the monitor and render inputs up front: a final render can settle
     // well after the user backs out (dispose cancels via cancelRenderVideo, but
@@ -2328,6 +2338,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     );
     final editRevision = _editRevision;
     final stillStickers = state.stillStickers;
+    final leftOutLooks = state.leftOutLooks;
     final editorStateHistory = state.editorStateHistory;
     final renderDraftId = draftId;
     final maxOutputDuration = clipManager.maxOutputDuration;
@@ -2337,7 +2348,10 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         : null;
 
     try {
-      final renderParameters = _buildRenderParameters();
+      final renderParameters = withoutLooks(
+        _buildRenderParameters(),
+        leftOutLooks,
+      );
       trace.recordFeatures(
         () => VideoGenerationFeatures.of(
           clips: clips,
@@ -2469,6 +2483,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         unavailableStickers: error is StickersUnavailableException
             ? error.stickers
             : const [],
+        unavailableLooks: error is LooksUnavailableException
+            ? error.tableHashes
+            : const {},
       );
     } catch (error, stackTrace) {
       // A newer render owns the processing flag now — leave it alone.

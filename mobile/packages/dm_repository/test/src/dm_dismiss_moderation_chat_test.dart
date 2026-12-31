@@ -123,7 +123,7 @@ void main() {
       userPubkey: _owner,
       signer: LocalNostrSigner('1' * 64),
       syncState: syncState,
-      accountStateRepository: accountState,
+      accountState: accountState,
       removalPolicy: (pubkey) => pubkey == _moderation,
       rumorDecryptor: (_, giftWrap) async => rumorByWrapId[giftWrap.id],
       nip04Decryptor: (_, ciphertext) async => ciphertext,

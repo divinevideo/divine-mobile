@@ -2,6 +2,7 @@
 // ABOUTME: this device.
 
 import 'package:db_client/db_client.dart';
+import 'package:openvine/repositories/profile_playback_history.dart';
 
 /// Local playback history. Legacy profile visits never count as playback.
 ///
@@ -9,7 +10,7 @@ import 'package:db_client/db_client.dart';
 /// the lifetime of the account on this device, with no time-based expiry.
 /// Account removal calls ProfileVisitsDao.deleteAllForOwner. The startup
 /// sweep calls ProfileVisitsDao.deleteForOwnersNotIn for removed accounts.
-class ProfileVisitsRepository {
+class ProfileVisitsRepository implements ProfilePlaybackHistory {
   /// Creates a repository over [database] for the account [ownerPubkey], or one
   /// that remembers nothing when nobody is signed in.
   ProfileVisitsRepository({
@@ -23,8 +24,10 @@ class ProfileVisitsRepository {
   final DateTime Function() _now;
 
   /// Hex pubkey of the visiting account, or null when signed out.
+  @override
   final String? ownerPubkey;
 
+  @override
   Future<void> recordPlayback(String author, String videoKey) async {
     final owner = ownerPubkey;
     if (owner == null || owner == author) return;
@@ -38,6 +41,7 @@ class ProfileVisitsRepository {
 
   /// Attach addresses learned after playing an ID-only API copy. Read the
   /// original rows for this owner, including any playback during the fetch.
+  @override
   Future<void> recordPlaybackAliases(
     Map<String, Map<String, String>> addressesByAuthor,
   ) async {
@@ -54,6 +58,7 @@ class ProfileVisitsRepository {
     }
   }
 
+  @override
   Future<List<AuthorVideoWatch>> playbacks(Iterable<String> authors) async {
     final owner = ownerPubkey;
     if (owner == null) return const [];

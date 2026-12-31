@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:account_state/account_state.dart';
 import 'package:account_state_repository/src/account_state_storage.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
@@ -10,14 +11,6 @@ import 'package:unified_logger/unified_logger.dart';
 
 /// A field's conflict policy. Latest writes use deterministic value ties.
 enum AccountStateMergeRule { latest, numericMaximum }
-
-class AccountStateException implements Exception {
-  const AccountStateException(this.message, {this.retryable = false});
-  final String message;
-  final bool retryable;
-  @override
-  String toString() => 'AccountStateException: $message';
-}
 
 typedef _Entry = ({Object? value, int updatedAt});
 
@@ -32,7 +25,7 @@ typedef _RelayRead = ({
 /// Local persistence and network synchronization have separate queues: a slow
 /// relay never holds up an edit. Every retained signed source is stored before
 /// relay repair; unreadable schemas remain a durable publication barrier.
-class AccountStateRepository {
+class AccountStateRepository implements AccountState {
   AccountStateRepository({
     required NostrClient nostrClient,
     required SharedPreferences sharedPreferences,
@@ -63,6 +56,7 @@ class AccountStateRepository {
     _ready.ignore();
   }
 
+  @override
   final String pubkey;
   final String namespace;
   final bool perFieldSnapshots;
@@ -123,12 +117,16 @@ class AccountStateRepository {
         (key.endsWith('_$pubkey') || key.endsWith('_${pubkey}_state')),
   );
 
+  @override
   Object? value(String key) => _copyValue(_entries[key]?.value);
+  @override
   bool contains(String key) => _entries.containsKey(key);
+  @override
   Map<String, Object?> get values => Map.unmodifiable({
     for (final entry in _entries.entries)
       entry.key: _copyValue(entry.value.value),
   });
+  @override
   Stream<Map<String, Object?>> get changes => _controller.stream;
   bool get hasPendingChanges => _pending;
 
@@ -156,6 +154,7 @@ class AccountStateRepository {
   /// published.
   Set<String> get keysAtFirstRead => _keysAtFirstRead;
 
+  @override
   Future<void> setValue(String key, Object? value) => setValues({key: value});
 
   Future<void> setValues(Map<String, Object?> values) {
@@ -195,6 +194,7 @@ class AccountStateRepository {
   }
 
   /// Imports only absent legacy fields at timestamp zero.
+  @override
   Future<void> seed(Map<String, Object?> values) {
     final copied = {
       for (final entry in values.entries) entry.key: _copyValue(entry.value),
@@ -219,6 +219,7 @@ class AccountStateRepository {
   ///
   /// Throws a [StateError] when called after [close]. A [close] that lands
   /// while the restore is still running wins, and the start does nothing.
+  @override
   Future<void> start() async {
     _ensureOpen();
     await _ready;
@@ -285,6 +286,7 @@ class AccountStateRepository {
   /// Compatibility adapters can resolve legacy inputs in [beforeMerge] while
   /// the remote query runs, then display verified state in [onReconciled]
   /// before best-effort repair finishes. Both hooks run inside the sync queue.
+  @override
   Future<void> synchronize({
     Future<void> Function()? beforeMerge,
     void Function()? onReconciled,
@@ -1140,6 +1142,7 @@ class AccountStateRepository {
     if (_closed) throw StateError('Account state repository is closed');
   }
 
+  @override
   Future<void> close() => _closing ??= _close();
 
   Future<void> _close() async {

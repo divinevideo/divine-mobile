@@ -99,7 +99,9 @@ final class NativeLoopAlignmentClient implements LoopAlignmentClient {
     LoopClipInput clip,
     String path,
     String phase, {
+    Duration? start,
     Duration? end,
+    int minimumFrames = 4,
   }) async {
     _check(op);
     final id = '${op.namespace}_${phase}_${op.child++}';
@@ -111,7 +113,7 @@ final class NativeLoopAlignmentClient implements LoopAlignmentClient {
           LumaFrameConfigs(
             video: EditorVideo.file(path),
             outputSize: const Size(320, 320),
-            startTime: clip.sourceStart,
+            startTime: start ?? clip.sourceStart,
             endTime: end ?? clip.sourceEnd,
             maxParallelDecoders: 1,
             id: id,
@@ -122,7 +124,7 @@ final class NativeLoopAlignmentClient implements LoopAlignmentClient {
               frame.height <= 0 ||
               math.max(frame.width, frame.height) != 320 ||
               frame.bytes.length != frame.width * frame.height ||
-              frame.time < clip.sourceStart ||
+              frame.time < (start ?? clip.sourceStart) ||
               frame.time >= (end ?? clip.sourceEnd) ||
               (frames.isNotEmpty &&
                   (frame.time <= frames.last.time ||
@@ -150,13 +152,75 @@ final class NativeLoopAlignmentClient implements LoopAlignmentClient {
         }
       });
       _check(op);
-      if (frames.length < 4) {
+      if (frames.length < minimumFrames) {
         throw const LoopAlignmentFailure('Insufficient decoded frames');
       }
       return frames;
     } finally {
       op.children.remove(id);
     }
+  }
+
+  /// How much is read of the video's start, and before its earliest possible
+  /// cut. Four pictures are needed on each side, so this covers 14 fps.
+  static const _outlookMargin = Duration(milliseconds: 300);
+
+  @override
+  Future<LoopRepairOutlook> outlook(
+    LoopRepairInput input,
+    LoopAlignmentLimits limits,
+    String taskId,
+  ) async {
+    final op = _operation(taskId);
+    return _bounded(op, _outlook(input, limits, op));
+  }
+
+  Future<LoopRepairOutlook> _outlook(
+    LoopRepairInput input,
+    LoopAlignmentLimits limits,
+    _LoopOperation op,
+  ) async {
+    final firstClip = input.clips.first;
+    final lastClip = input.clips.last;
+    final headEnd = firstClip.sourceStart + _outlookMargin;
+    final head = await _decode(
+      op,
+      firstClip,
+      firstClip.path,
+      'head',
+      end: headEnd < firstClip.sourceEnd ? headEnd : null,
+      minimumFrames: 0,
+    );
+    final earliestCut =
+        lastClip.sourceEnd -
+        Duration(
+          microseconds: (limits.maximumTrim.inMicroseconds * lastClip.speed)
+              .ceil(),
+        );
+    final tailStart = earliestCut - _outlookMargin;
+    final isWholeClip = tailStart <= lastClip.sourceStart;
+    final tail = await _decode(
+      op,
+      lastClip,
+      lastClip.path,
+      'tail',
+      start: isWholeClip ? null : tailStart,
+      minimumFrames: 0,
+    );
+    if (head.isEmpty || tail.isEmpty) return .possible;
+    return Isolate.run(
+      _outlookJob((
+        head: head,
+        tail: tail,
+        isWholeClip: isWholeClip,
+        isSingleClip: input.clips.length == 1,
+        earliestCut: earliestCut,
+        sourceEnd: lastClip.sourceEnd,
+        headSpeed: firstClip.speed,
+        tailSpeed: lastClip.speed,
+        limits: limits,
+      )),
+    );
   }
 
   @override
@@ -700,6 +764,96 @@ List<LoopFrame> _playbackFrames(List<LoopFrame> frames, double speed) => [
       luma: f.luma,
     ),
 ];
+typedef _OutlookInput = ({
+  List<LoopFrame> head,
+  List<LoopFrame> tail,
+
+  /// Whether [tail] starts where its clip does.
+  bool isWholeClip,
+  bool isSingleClip,
+  Duration earliestCut,
+  Duration sourceEnd,
+  double headSpeed,
+  double tailSpeed,
+  LoopAlignmentLimits limits,
+});
+
+/// Kept apart from the client so the closure carries nothing but its input
+/// into the worker.
+LoopRepairOutlook Function() _outlookJob(_OutlookInput input) =>
+    () => _outlookOf(input);
+
+/// Rules out what [_analyzeWorker] cannot find, with its matcher, scorer and
+/// limits. Each of its results needs the first picture to match the one the
+/// loop ends on; on top of that a correction needs the camera to have moved,
+/// and a cut needs a better seam.
+LoopRepairOutlook _outlookOf(_OutlookInput input) {
+  final head = input.head;
+  final tail = input.tail;
+  final limits = input.limits;
+  final first = head.first;
+  final firstCut = tail.indexWhere((f) => f.time >= input.earliestCut);
+  // A cut ends the loop on the picture before it.
+  final firstEnd = firstCut < 0 ? tail.length - 1 : math.max(0, firstCut - 1);
+  if (!input.isWholeClip && firstCut == 0) return .possible;
+
+  final matcher = PveLoopFrameMatcher();
+  final matches = <int, LoopFrameMatch>{};
+  for (var i = tail.length - 1; i >= firstEnd; i--) {
+    final match = matcher.match(first, tail[i]);
+    if (match != null &&
+        limits.acceptsMatch(match, first.width, first.height)) {
+      matches[i] = match;
+    }
+  }
+  if (matches.isEmpty) return .noMatch;
+  if (head.length < 4 ||
+      tail.length < 4 ||
+      (!input.isWholeClip && firstEnd < 2)) {
+    return .possible;
+  }
+
+  const scorer = LoopSeamScorer();
+  Duration atSpeed(Duration source) =>
+      Duration(microseconds: (source.inMicroseconds / input.tailSpeed).round());
+  final start = _playbackFrames(head.take(4).toList(), input.headSpeed);
+  final end = _playbackFrames(tail.sublist(tail.length - 4), input.tailSpeed);
+  final baseline = scorer.score(
+    start,
+    end,
+    seamInterval: atSpeed(input.sourceEnd - tail.last.time),
+  );
+  final ordinary = scorer.motionReference(start, end);
+  final frameCount =
+      tail.length + head.where((f) => f.time < tail.first.time).length;
+  final seam = LoopAnalysis(
+    baselineScores: baseline,
+    candidates: const [],
+    endpointRegistration: matches[tail.length - 1],
+    endpointWidth: first.width,
+    endpointHeight: first.height,
+    ordinaryMotionP95: ordinary.p95,
+    ordinaryMotionSamples: input.isSingleClip
+        ? math.min(ordinary.samples, math.max(0, frameCount - 2))
+        : ordinary.samples,
+  );
+  if (seam.isAlreadySmooth(limits)) return .alreadySmooth;
+
+  for (final MapEntry(key: i, value: match) in matches.entries) {
+    if (match.pose.maximumCornerDisplacement(first.width, first.height) > .5) {
+      return .possible;
+    }
+    if (i == tail.length - 1 || i < 1) continue;
+    final trimmed = scorer.score(
+      start,
+      _playbackFrames(tail.sublist(math.max(0, i - 2), i + 1), input.tailSpeed),
+      seamInterval: atSpeed(tail[i + 1].time - tail[i].time),
+    );
+    if (limits.acceptsScores(baseline, trimmed)) return .possible;
+  }
+  return .noMatch;
+}
+
 typedef _WorkerInput = ({
   LoopRepairInput input,
   LoopAlignmentLimits limits,

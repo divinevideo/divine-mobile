@@ -426,6 +426,7 @@ void main() {
       expect(find.text('Restore purchases'), findsOneWidget);
       final l10n = lookupAppLocalizations(const Locale('en'));
       expect(find.text(l10n.supporterMembershipBody), findsOneWidget);
+      expect(find.text(l10n.supporterStickerPacks), findsOneWidget);
     });
 
     testWidgets('shows active badge when entitlement is active', (

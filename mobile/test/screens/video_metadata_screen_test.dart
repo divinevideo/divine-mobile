@@ -537,6 +537,62 @@ void main() {
         });
       });
 
+      group('a look that did not download', () {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final tableHash = 'a' * 64;
+
+        Future<_MockVideoEditorNotifier> pumpFailed(WidgetTester tester) async {
+          final notifier = _MockVideoEditorNotifier(VideoEditorProviderState());
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                sharedPreferencesProvider.overrideWithValue(prefs),
+                clipManagerProvider.overrideWith(
+                  () => _MockClipManagerNotifier([testClip]),
+                ),
+                videoEditorProvider.overrideWith(() => notifier),
+              ],
+              child: const MaterialApp(
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: VideoMetadataScreen(),
+              ),
+            ),
+          );
+          await tester.pump();
+          notifier.state = VideoEditorProviderState(
+            renderFailed: true,
+            renderFailureReason: VideoRenderFailureReason.lookUnavailable,
+            unavailableLooks: {tableHash},
+          );
+          await tester.pumpAndSettle();
+          return notifier;
+        }
+
+        testWidgets('is asked about, and downloaded again on Retry', (
+          tester,
+        ) async {
+          final notifier = await pumpFailed(tester);
+          expect(find.text(l10n.videoMetadataLooksMissingBody), findsOneWidget);
+
+          await tester.tap(find.text(l10n.commonRetry));
+          await tester.pumpAndSettle();
+
+          expect(notifier.rendersWithoutLooks, [isEmpty]);
+        });
+
+        testWidgets('is left out when asked to', (tester) async {
+          final notifier = await pumpFailed(tester);
+
+          await tester.tap(find.text(l10n.videoMetadataLooksMissingLeaveOut));
+          await tester.pumpAndSettle();
+
+          expect(notifier.rendersWithoutLooks, [
+            {tableHash},
+          ]);
+        });
+      });
+
       testWidgets('blames the service when the device has a network', (
         tester,
       ) async {
@@ -1054,8 +1110,14 @@ class _MockVideoEditorNotifier extends VideoEditorNotifier {
   /// What a render was started with: the stickers to keep still.
   final List<Set<String>> renders = [];
 
+  /// What a render was started with: the looks to leave out.
+  final List<Set<String>> rendersWithoutLooks = [];
+
   @override
-  Future<void> startRenderVideo() async => renders.add(state.stillStickers);
+  Future<void> startRenderVideo() async {
+    renders.add(state.stillStickers);
+    rendersWithoutLooks.add(state.leftOutLooks);
+  }
 
   @override
   VideoEditorProviderState build() => _initialState;

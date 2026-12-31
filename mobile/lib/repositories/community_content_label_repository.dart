@@ -6,7 +6,6 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart' show AId, Event, EventKind, Filter;
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/services/community_content_warning_constants.dart';
-import 'package:profile_repository/profile_repository.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Thrown when publishing a community content-warning suggestion fails.
@@ -70,6 +69,10 @@ class CommunityLabelLookupOutcome {
   final String? unavailableReason;
 }
 
+/// Whether an account has a Divine identity, or null when that could not be
+/// determined. `ProfileRepository.resolveDivineIdentity` has this signature.
+typedef DivineIdentityReader = Future<bool?> Function(String pubkey);
+
 /// Repository for viewer-suggested (community) content-warning labels.
 ///
 /// Reads all-author NIP-32 (kind 1985) labels targeting a video, counts the
@@ -83,12 +86,12 @@ class CommunityContentLabelRepository {
   /// Creates the repository.
   CommunityContentLabelRepository({
     required NostrClient nostrClient,
-    required ProfileRepository profileRepository,
+    required DivineIdentityReader resolveDivineIdentity,
   }) : _nostrClient = nostrClient,
-       _profileRepository = profileRepository;
+       _resolveDivineIdentity = resolveDivineIdentity;
 
   final NostrClient _nostrClient;
-  final ProfileRepository _profileRepository;
+  final DivineIdentityReader _resolveDivineIdentity;
 
   /// Labels this session successfully published, keyed by video event id.
   /// The relay's read model lags writes by a few seconds, so a reopened
@@ -471,7 +474,7 @@ class CommunityContentLabelRepository {
             .map(
               (author) async => MapEntry(
                 author,
-                await _profileRepository.resolveDivineIdentity(author),
+                await _resolveDivineIdentity(author),
               ),
             ),
       );

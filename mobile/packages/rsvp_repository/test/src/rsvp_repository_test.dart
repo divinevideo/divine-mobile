@@ -205,14 +205,23 @@ void main() {
       verifyNever(() => nostrClient.publishEventAwaitOk(any()));
     });
 
-    test('publishes nothing when a relay did not answer the read', () async {
-      stubCurrent(const CurrentVersionFailed(noRelay: false));
-
-      await expectLater(
-        repository().publishCalendarEvent(_event),
-        throwsA(isA<RsvpException>()),
+    test('publishes the event stamped now when a relay did not answer the '
+        'read', () async {
+      stubCurrent(
+        const CurrentVersionFailed(
+          noRelay: false,
+          answeredRelays: [_relay],
+          unansweredRelays: ['wss://silent.example'],
+        ),
       );
-      expect(signed, isEmpty);
+      stubPublish();
+
+      final address = await repository().publishCalendarEvent(_event);
+
+      expect(address, equals(_address));
+      expect(signed.single.tags, equals(_event.toTags()));
+      expect(signed.single.createdAt, isNull);
+      verify(() => nostrClient.publishEventAwaitOk(any())).called(1);
     });
 
     test('throws without an account to publish as', () async {

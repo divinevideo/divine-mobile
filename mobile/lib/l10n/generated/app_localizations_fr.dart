@@ -8041,6 +8041,16 @@ class AppLocalizationsFr extends AppLocalizations {
       'Utiliser la version fixe';
 
   @override
+  String get videoMetadataLooksMissingTitle => 'Look non téléchargé';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'Nous n’avons pas pu télécharger un look de cette vidéo. Réessaie ou continue sans lui.';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'Continuer sans le look';
+
+  @override
   String get videoMetadataGenerationFailed => 'Échec de la génération';
 
   @override
@@ -10685,9 +10695,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Vois la première image de ta vidéo et termine dessus pour une boucle sans accroc.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Grille';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Double caméra';
 
   @override
@@ -10710,6 +10717,13 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Viseur';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Grille';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Affiche des lignes qui divisent l\'image en tiers';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Niveau';
@@ -14403,7 +14417,29 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible de vérifier la boucle. Réessaie.';
 
   @override
-  String get videoEditorLoopNoMatch => 'Impossible d’améliorer cette boucle';
+  String get videoEditorLoopUnavailableTitle =>
+      'Impossible d’aligner cette boucle';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Aligner la boucle fait correspondre la fin de ta vidéo à son début, pour qu’elle se répète sans saut visible.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Ici, la dernière image est trop différente de la première. Ça marche mieux quand la vidéo finit comme elle a commencé.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Il faut des clips vidéo simples, sans transitions, courbes de vitesse, masques, images clés, photos ni stop-motion.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Ça marche seulement avec des vidéos de $seconds secondes maximum.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Ta dernière modification est encore en cours de traitement. Réessaie dans un instant.';
 
   @override
   String get videoEditorKeyframeEffect => 'Effet';
@@ -14589,6 +14625,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return 'Nous n’avons pas pu télécharger l’animation de $names.';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'Nous n’avons pas pu télécharger un look de cette vidéo. L’aperçu se lit sans lui.';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'Un look de cette vidéo n’est plus disponible et ne s’affiche plus.';
 
   @override
   String get videoEditorStickersStill => 'Fixes';
@@ -17646,6 +17690,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get supporterBadgeLabel => 'Supporter';
+
+  @override
+  String get supporterStickerPacks =>
+      'Les supporters débloquent des packs de stickers supplémentaires pour les vidéos et les discussions.';
 
   @override
   String get supporterJoinLabel => 'Devenir supporter';
@@ -20857,29 +20905,6 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get cameraTipsQuickTipEditorEffects =>
       'Combine effets visuels, filtres et réglages couleur pour donner un style unique à ta boucle.';
-
-  @override
-  String get videoRecorderModeHintCapture => 'Multi-clips avec sons et effets';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'Capture une animation image par image';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Filme une boucle en écran partagé entre amis';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Maintiens n\'importe où pour une boucle carrée 6 s';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Jusqu\'à une minute, publiée en série';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Pourquoi les vidéos Divine sont filmées dans l\'app';
 
   @override
   String get videoRecorderShutterHintCapture =>

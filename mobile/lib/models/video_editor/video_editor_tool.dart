@@ -14,11 +14,13 @@ enum VideoEditorTool {
   text,
   filter,
   effects,
-  alignLoop,
   tune,
   draw,
   censor,
   stickers,
   audioVisualizer,
   captions,
+
+  /// Last, as it can do nothing for most videos.
+  alignLoop,
 }

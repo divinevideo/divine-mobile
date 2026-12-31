@@ -1,6 +1,8 @@
 // ABOUTME: Top overlay actions for the video editor with close and done buttons.
 // ABOUTME: Hides when the music sub-editor is open.
 
+import 'dart:math' as math;
+
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -22,6 +24,8 @@ import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/editor_metadata_flight/editor_metadata_flight_host.dart';
+import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_landing.dart';
 import 'package:openvine/widgets/video_editor/audio_editor/video_editor_audio_chip.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas_inset.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_main_bottom_bar.dart';
@@ -30,6 +34,7 @@ import 'package:openvine/widgets/video_editor/main_editor/video_editor_text_wrap
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
 import 'package:openvine/widgets/video_editor/stop_motion/stop_motion_frame_commands.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_control_bar.dart';
+import 'package:openvine/widgets/video_editor/video_editor_edge_slide_builder.dart';
 import 'package:openvine/widgets/video_editor/video_editor_tips_button.dart';
 import 'package:openvine/widgets/video_editor/video_editor_toolbar.dart';
 import 'package:openvine/widgets/video_editor/video_editor_toolbar_chip.dart';
@@ -57,14 +62,55 @@ class VideoEditorMainOverlayActions extends StatelessWidget {
         child: const Stack(
           fit: .expand,
           children: [
-            _QuickShade(),
-            _QuickPlayback(),
-            Align(alignment: .topCenter, child: _TopActions()),
+            _DepartingVideoControls(
+              child: RecorderEditorLandedReveal(
+                child: Stack(
+                  fit: .expand,
+                  children: [_QuickShade(), _QuickPlayback()],
+                ),
+              ),
+            ),
+            Align(alignment: .topCenter, child: _ArrivingTopActions()),
           ],
         ),
       ),
     );
   }
+}
+
+/// Fades [child], which lies over the video, out as the video leaves for the
+/// post details. Quickly: it stays in place, and the video shrinks away under
+/// it.
+class _DepartingVideoControls extends StatelessWidget {
+  const _DepartingVideoControls({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => EditorMetadataDepartureBuilder(
+    builder: (context, departure, child) =>
+        Opacity(opacity: math.max(0, 1 - 4 * departure), child: child),
+    child: child,
+  );
+}
+
+/// Slides the top row in from above while the editor opens out of the
+/// recorder, as the dock comes from below, and back out when it is left for
+/// the post details.
+///
+/// It must not fade: its buttons share their blur with the dock, which would
+/// then blur the fading layer instead of the video and flash.
+class _ArrivingTopActions extends StatelessWidget {
+  const _ArrivingTopActions();
+
+  @override
+  Widget build(BuildContext context) => VideoEditorEdgeSlideBuilder(
+    builder: (context, away, topActions) => FractionalTranslation(
+      translation: Offset(0, -away),
+      child: topActions,
+    ),
+    child: const _TopActions(),
+  );
 }
 
 /// Top row actions: close and done buttons, plus the stop-motion frames chip

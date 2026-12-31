@@ -183,8 +183,8 @@ recorder selectors:
   classic's next button stays mounted and goes disabled on an empty session
   rather than fading out of the tree, so `enabled` is the only thing that moves
   when a clip lands.
-- **`checked:` is how an on/off control reads.** The ghost-frame and grid
-  toggles carry a Semantics `toggled` flag rather than a `value`, and Flutter
+- **`checked:` is how an on/off control reads.** The ghost frame and
+  the grid carry a Semantics `toggled` flag rather than a `value`, and Flutter
   maps that to the accessibility node's checked state, so
   `stopMotionModeControls` and `classicModeControls` drive them with
   `checked: true` / `checked: false`.
@@ -214,7 +214,8 @@ bar, its own action rows, and no record button at all.
 | `camera_timer_button` | ✅ | ✅ | — |
 | `camera_stabilization_button` | ✅ | — | — |
 | `camera_ghost_frame_button` | ✅ | ✅ | ✅ |
-| `camera_grid_button` | ✅ | ✅ | ✅ |
+| `camera_grid_button` | — | — | ✅ |
+| `camera_settings_button` | ✅ | ✅ | — |
 | `camera_dual_camera_button` | device | — | — |
 | `camera_color_mask_button` | device | — | — |
 | `camera_settings_button` | ✅ | ✅ | — |
@@ -234,7 +235,7 @@ cameras at once, so no assert mentions either. While the mask is on, the rail
 also drops stabilization, the ghost frame and dual camera.
 
 Stop-motion's rail is **contained in capture's** — both have the timer, the
-ghost frame and the grid, and only capture has stabilization — so
+ghost frame and the settings button, and only capture has stabilization — so
 `assertCaptureMode` fails on a stop-motion viewfinder on the rail alone, and
 `assertStopMotionMode` fails on a capture one through its stabilization leak
 guard. What settles
@@ -256,15 +257,15 @@ rail*, the two capture-stack modes drive them with the same three files —
 `utils/driveAspectRatioControl`, `utils/driveLensControl`,
 `utils/driveFlashControl`. Capture wraps those in
 `utils/driveCaptureRail.yaml`, which adds the stabilization control it alone
-renders, the timer, the grid and the ghost control. The grid toggle
-(`supportGridLines`) and the ghost control (`supportsGhostFrame`, which opens
-a menu of frames to ghost) are shared by
-capture, stop-motion and classic, so they are
-per-control utils on the same rule — `utils/driveGridControl`,
-`utils/driveGhostFrameControl`. Each mode's
+renders, the timer, the grid and the ghost control. The ghost control
+(`supportsGhostFrame`, which opens a menu of frames to ghost) is shared by
+capture, stop-motion and classic, so it is a per-control util on the same
+rule, `utils/driveGhostFrameControl`. The grid (`supportGridLines`) is a
+switch on the camera settings page in the capture stack, driven by
+`utils/driveGridSetting`, and a button of its own in classic, which has no
+settings page, driven by `utils/driveGridControl`. Each mode's
 `…Controls` test is a sequence of those utils plus its own mode assert, and
-what it owns is the **order**, not the sequences. `classicModeControls` is the
-worked example: the same three utils stop-motion runs, in classic's own order.
+what it owns is the **order**, not the sequences.
 
 Classic is the case none of the above covers, because it is a different stack
 rather than the same one with a different rail. Two consequences for its

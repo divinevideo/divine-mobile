@@ -6,20 +6,28 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:openvine/models/atproto_provisioning_state.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/crash_reporting_provider.dart';
 import 'package:openvine/providers/overlay_visibility_provider.dart';
 import 'package:openvine/providers/playback_eligibility_provider.dart';
+import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/route_feed_providers.dart';
 import 'package:openvine/providers/shell_obscured_provider.dart';
 import 'package:openvine/providers/upload_media_providers.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/crash_reporting_service.dart';
+import 'package:openvine/services/crosspost_api_client.dart';
+import 'package:profile_repository/profile_repository.dart';
 
 class _MockAuthService extends Mock implements AuthService {}
 
 class _MockBlossomUploadService extends Mock implements BlossomUploadService {}
+
+class _MockCrosspostApiClient extends Mock implements CrosspostApiClient {}
+
+class _MockProfileRepository extends Mock implements ProfileRepository {}
 
 void main() {
   group('blossomAuthServiceProvider', () {
@@ -35,6 +43,37 @@ void main() {
         container.dispose();
         expect(async.periodicTimerCount, isZero);
       });
+    });
+  });
+
+  group('blueskyCrosspostRepositoryProvider', () {
+    test('looks usernames up in the profile repository', () async {
+      const pubkey =
+          '79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798';
+      final api = _MockCrosspostApiClient();
+      when(api.getStatus).thenAnswer(
+        (_) async => const CrosspostStatus(
+          crosspostEnabled: false,
+          provisioningState: AtprotoProvisioningState.pending,
+        ),
+      );
+      final profiles = _MockProfileRepository();
+      when(() => profiles.lookupUsernameByPubkey(pubkeyHex: pubkey)).thenAnswer(
+        (_) async =>
+            const DivineUsernameFound(name: 'claimed', canonical: 'claimed'),
+      );
+      final container = ProviderContainer.test(
+        overrides: [
+          crosspostApiClientProvider.overrideWithValue(api),
+          profileRepositoryProvider.overrideWithValue(profiles),
+        ],
+      );
+
+      final status = await container
+          .read(blueskyCrosspostRepositoryProvider)
+          .loadStatus(pubkey: pubkey);
+
+      expect(status.username, equals('claimed'));
     });
   });
 

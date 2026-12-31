@@ -25,6 +25,7 @@ environment:
   flutter: ^3.47.0
 
 workspace:
+  - packages/account_state
   - packages/account_state_repository
   - packages/analytics
   - packages/app_update_repository
@@ -58,6 +59,7 @@ workspace:
   - packages/divine_status_client
   - packages/divine_text_looks
   - packages/dm_repository
+  - packages/effect_catalog_repository
   - packages/challenge_protocol
   - packages/challenges_repository
   - packages/concord_protocol
@@ -288,6 +290,9 @@ dependencies:
 
   # Feed Tuning Repository - publishes swipe "more/less like this" signals
   feed_tuning_repository:
+
+  # Effect Catalog Repository - color looks published without an app release
+  effect_catalog_repository:
 
   # Creator Sync - cross-device sync for saved sounds, clips, and drafts
   creator_sync:

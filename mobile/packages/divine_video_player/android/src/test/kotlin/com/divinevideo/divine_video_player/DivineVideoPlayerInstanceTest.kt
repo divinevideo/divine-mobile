@@ -305,6 +305,29 @@ class DivineVideoPlayerInstanceTest {
         feed.dispose()
     }
 
+    /** The video is muted for that frame, a sound at the picture is not. */
+    @Test
+    fun `foreground does not let overlay sounds play while it redraws a paused picture`() {
+        val listener = capturePlayerListener()
+        every { mockPlayer.playWhenReady } returns false
+        every { mockPlayer.playbackState } returns Player.STATE_READY
+        // ExoPlayer reports the change from within the call.
+        every { mockPlayer.play() } answers {
+            every { mockPlayer.isPlaying } returns true
+            listener.onIsPlayingChanged(true)
+        }
+        instance.onAppBackgrounded()
+
+        instance.onAppForegrounded()
+
+        verify(exactly = 1) { mockAudioManager.update(any()) }
+        verify(exactly = 0) { mockAudioManager.update(match { it.isPlaying }) }
+
+        // A real play request has them play.
+        instance.onMethodCall(MethodCall("play", null), mockk(relaxed = true))
+        verify(exactly = 1) { mockAudioManager.update(match { it.isPlaying }) }
+    }
+
     @Test
     fun `backgrounding also pauses and restores a buffering playback request`() {
         materializePlayer()

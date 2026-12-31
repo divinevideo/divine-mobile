@@ -10,6 +10,7 @@ import 'package:openvine/blocs/video_editor/sticker/video_editor_sticker_bloc.da
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/repositories/sticker_repository.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/video_editor/sticker_editor/supporter_sticker_picker.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker_sheet.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -60,10 +61,13 @@ Future<StickerData?> showDmStickerPicker(BuildContext context) {
       )..add(VideoEditorStickerLoad(localeCode)),
       child: child,
     ),
-    buildScrollBody: (scrollController) => DmStickerGrid(
+    buildScrollBody: (scrollController) => SupporterStickerPicker(
       scrollController: scrollController,
-      onSelected: (gridContext, sticker) =>
-          Navigator.of(gridContext).pop(sticker),
+      originals: DmStickerGrid(
+        scrollController: scrollController,
+        onSelected: (gridContext, sticker) =>
+            Navigator.of(gridContext).pop(sticker),
+      ),
     ),
   );
 }

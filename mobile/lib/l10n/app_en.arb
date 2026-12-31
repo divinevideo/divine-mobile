@@ -3891,7 +3891,7 @@
   },
   "dmSticker": "Sticker",
   "@dmSticker": {
-    "description": "Screen-reader label of a sticker sent in a direct message conversation or as a comment, and the preview of a sticker message in the conversation list. A sticker is one of Divine's photographic cutouts, such as a balloon dog, sent on its own."
+    "description": "Screen-reader label of a sticker sent in a direct message conversation or as a comment, and the preview of a sticker message in the conversation list. A sticker is one of Divine's pictures, such as a balloon dog or a cartoon cat, sent on its own."
   },
   "dmStickerLabel": "Sticker: {name}",
   "@dmStickerLabel": {
@@ -6330,6 +6330,18 @@
   "@videoMetadataAnimatedStickersMissingUseStill": {
     "description": "Secondary button of the bottom sheet titled videoMetadataAnimatedStickersMissingTitle: generates the video with the still image of those stickers instead of the moving one."
   },
+  "videoMetadataLooksMissingTitle": "Look didn't download",
+  "@videoMetadataLooksMissingTitle": {
+    "description": "Title of the bottom sheet, and of the notice below the video preview, when a video could not be generated because one or more color looks the user put on it (see videoEditorEffectCategoryLooks) did not download."
+  },
+  "videoMetadataLooksMissingBody": "We couldn't download a look on this video. Try again, or continue without it.",
+  "@videoMetadataLooksMissingBody": {
+    "description": "Body of the bottom sheet titled videoMetadataLooksMissingTitle. Its buttons are commonRetry and videoMetadataLooksMissingLeaveOut."
+  },
+  "videoMetadataLooksMissingLeaveOut": "Continue without it",
+  "@videoMetadataLooksMissingLeaveOut": {
+    "description": "Secondary button of the bottom sheet titled videoMetadataLooksMissingTitle: generates the video without the looks that did not download."
+  },
   "videoMetadataGenerationFailed": "Generation failed",
   "@videoMetadataGenerationFailed": {
     "description": "Warning shown over the metadata screen preview when rendering (generating) the final video failed and no clip was produced. Sits above a retry icon button."
@@ -8337,10 +8349,6 @@
   "@videoRecorderGhostFrameLoopStartDescription": {
     "description": "Line under the 'Loop start' option in the recorder's ghost-frame menu: the overlay shows the video's first frame, so the last shot can end on it and the video loops without a jump."
   },
-  "videoRecorderRailGridLabel": "Grid",
-  "@videoRecorderRailGridLabel": {
-    "description": "Short visible name of the rule-of-thirds grid control, shown next to its icon while the recorder's control rail is unfolded."
-  },
   "videoRecorderRailDualCameraLabel": "Dual camera",
   "@videoRecorderRailDualCameraLabel": {
     "description": "Short visible name of the control that records with the front and the back camera at once, shown next to its icon while the recorder's control rail is unfolded."
@@ -8367,7 +8375,15 @@
   },
   "videoRecorderCameraSettingsViewfinderSection": "Viewfinder",
   "@videoRecorderCameraSettingsViewfinderSection": {
-    "description": "Section header on the camera settings page above the level switch: what the camera picture on the screen shows while filming."
+    "description": "Section header on the camera settings page above the grid and level switches: what the camera picture on the screen shows while filming."
+  },
+  "videoRecorderCameraSettingsGridLabel": "Grid",
+  "@videoRecorderCameraSettingsGridLabel": {
+    "description": "Switch on the camera settings page that shows a rule-of-thirds grid over the camera picture. Use the word a camera app uses for its grid lines."
+  },
+  "videoRecorderCameraSettingsGridHint": "Shows lines that split the picture into thirds",
+  "@videoRecorderCameraSettingsGridHint": {
+    "description": "Supporting line under the grid switch: two lines across and two down cut the camera picture into thirds."
   },
   "videoRecorderCameraSettingsLevelLabel": "Level",
   "@videoRecorderCameraSettingsLevelLabel": {
@@ -12445,9 +12461,35 @@
   "@videoEditorLoopFailed": {
     "description": "Snackbar when the loop point search failed because a clip could not be read or it stopped responding."
   },
-  "videoEditorLoopNoMatch": "Couldn't improve this loop",
-  "@videoEditorLoopNoMatch": {
-    "description": "No reliable improvement or unsupported composition. Nothing changed."
+  "videoEditorLoopUnavailableTitle": "Can't align this loop",
+  "@videoEditorLoopUnavailableTitle": {
+    "description": "Title of the sheet that opens from the dimmed Align loop tool when it cannot help with the video."
+  },
+  "videoEditorLoopUnavailableBody": "Align loop matches the end of your video to its start, so it repeats without a visible jump.",
+  "@videoEditorLoopUnavailableBody": {
+    "description": "Says what Align loop normally does, in the sheet that explains why it cannot help with this video. Align loop is the tool's name, as in videoEditorLoopLabel."
+  },
+  "videoEditorLoopUnavailableNoMatch": "Here, the last picture is too different from the first. It works best when the video ends the way it started.",
+  "@videoEditorLoopUnavailableNoMatch": {
+    "description": "Why Align loop cannot help: the end of the video looks too different from its start. 'It' is Align loop."
+  },
+  "videoEditorLoopUnavailableUnsupported": "It needs plain video clips, without transitions, speed curves, masks, keyframes, photos or stop motion.",
+  "@videoEditorLoopUnavailableUnsupported": {
+    "description": "Why Align loop cannot help: the video uses something it cannot work with. 'It' is Align loop."
+  },
+  "videoEditorLoopUnavailableTooLong": "It only works for videos of up to {seconds} seconds.",
+  "@videoEditorLoopUnavailableTooLong": {
+    "description": "Why Align loop cannot help: the video is longer than one post. seconds is locale-formatted, for example 6.3.",
+    "placeholders": {
+      "seconds": {
+        "type": "String",
+        "example": "6.3"
+      }
+    }
+  },
+  "videoEditorLoopUnavailableBusy": "Your last edit is still being processed. Try again in a moment.",
+  "@videoEditorLoopUnavailableBusy": {
+    "description": "Why Align loop cannot help right now: another change to a clip is still running."
   },
   "videoEditorKeyframeEffect": "Effect",
   "@videoEditorKeyframeEffect": {
@@ -12628,6 +12670,14 @@
         "example": "Heart, Fire"
       }
     }
+  },
+  "videoEditorLookDownloadFailed": "We couldn't download a look on this video, so the preview plays without it.",
+  "@videoEditorLookDownloadFailed": {
+    "description": "Snackbar in the video editor, with a Retry action, when a color look on the video (see videoEditorEffectCategoryLooks) could not be downloaded."
+  },
+  "videoEditorLookBlocked": "A look on this video is no longer available, so it won't show.",
+  "@videoEditorLookBlocked": {
+    "description": "Snackbar in the video editor when a color look on the video (see videoEditorEffectCategoryLooks) has been withdrawn by Divine, so neither the preview nor the finished video shows it any more."
   },
   "videoEditorStickersStill": "Still",
   "@videoEditorStickersStill": {
@@ -15428,6 +15478,7 @@
   "supporterMembershipBody": "Help keep Divine human, independent, and open. Your membership supports the network.",
   "supporterRecognitionDisclaimer": "Divine confirms supporter status after the store verifies your purchase. Public recognition is optional. A Supporter badge is not identity verification.",
   "supporterBadgeLabel": "Supporter",
+  "supporterStickerPacks": "Supporters unlock extra sticker packs for videos and chat.",
   "supporterJoinLabel": "Become a supporter",
   "supporterLightboxHeadline": "{name} is a {badge}",
   "@supporterLightboxHeadline": {
@@ -19101,30 +19152,6 @@
   "cameraTipsQuickTipEditorEffects": "Stack visual effects, filters, or color tweaks to give your loop its own look.",
   "@cameraTipsQuickTipEditorEffects": {
     "description": "Offline-ready quick tip shown when opening tips from effects, filters, or tune tools."
-  },
-  "videoRecorderModeHintCapture": "Multi-clip filming with sounds & effects",
-  "@videoRecorderModeHintCapture": {
-    "description": "Brief 1-line description shown above the camera mode wheel when switching to Capture mode."
-  },
-  "videoRecorderModeHintStopMotion": "Snap frame-by-frame animation",
-  "@videoRecorderModeHintStopMotion": {
-    "description": "Brief 1-line description shown above the camera mode wheel when switching to Stop Motion mode."
-  },
-  "videoRecorderModeHintTogether": "Film a split-screen loop with friends",
-  "@videoRecorderModeHintTogether": {
-    "description": "Brief 1-line description shown above the camera mode wheel when switching to Together mode."
-  },
-  "videoRecorderModeHintClassic": "Hold anywhere to shoot square 6s loops",
-  "@videoRecorderModeHintClassic": {
-    "description": "Brief 1-line description shown above the camera mode wheel when switching to Classic mode."
-  },
-  "videoRecorderModeHintSixtySeconds": "Film up to a minute, posted as a series",
-  "@videoRecorderModeHintSixtySeconds": {
-    "description": "Brief 1-line description shown above the camera mode wheel when switching to 60s Series mode, which records up to a minute and posts it as a series of parts."
-  },
-  "videoRecorderModeHintUpload": "Why Divine videos are filmed in-app",
-  "@videoRecorderModeHintUpload": {
-    "description": "Brief 1-line description shown above the camera mode wheel when switching to Upload mode."
   },
   "videoRecorderShutterHintCapture": "Tap or hold to film",
   "@videoRecorderShutterHintCapture": {

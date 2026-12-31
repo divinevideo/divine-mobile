@@ -124,12 +124,11 @@ class UploadRepository {
   // a disposed manager for up to 5 minutes.
   final Map<String, Timer> _processingPollTimers = {};
 
-  // Uploads the user cancelled while they were still running. Cancelling an OS
-  // background transfer emits a `cancelled` terminal event that resolves the
-  // in-flight [_performUpload] future as a failure; a marker here lets that path
-  // recognise a user-initiated stop and skip [_handleUploadFailure], so a pause
-  // is not overwritten with `failed` and a cancel does not emit a spurious
-  // failure crash report. Cleared when the owning [_performUpload] run settles.
+  // Uploads stopped while they were still running. Cancelling an OS background
+  // transfer resolves the in-flight [_performUpload] future as a failure; a mark
+  // here lets that path skip [_handleUploadFailure], so a stop sends no failure
+  // crash report. A failure that is already being handled keeps the stop message.
+  // Cleared when the owning [_performUpload] run settles.
   final Set<String> _userStoppedUploadIds = <String>{};
 
   // In-process single-flight guard. Every entry point that can drive an upload
@@ -1106,11 +1105,13 @@ class UploadRepository {
       isManagerInitialized: _isInitialized,
     );
 
-    // Store user-friendly error message instead of raw exception
+    // A stop that arrived during the checks above keeps its own message.
     await _store.update(
       latestUpload.copyWith(
         status: UploadStatus.failed,
-        errorMessage: userMessage,
+        errorMessage: _userStoppedUploadIds.contains(upload.id)
+            ? UploadProgressReporter.stoppedByUserMessage
+            : userMessage,
         retryCount: latestUpload.retryCount ?? 0,
         resumableSession: isExpiredResumableSessionError(error)
             ? null
@@ -1150,13 +1151,13 @@ class UploadRepository {
       _reporter.categorizeError(error);
 
   /// Retry a failed upload. Delegates to [UploadRetryPolicy.retryUpload].
-  Future<void> retryUpload(String uploadId) async {
-    // A stopped run uploads nothing more, so wait for it instead of joining it.
-    if (_userStoppedUploadIds.contains(uploadId)) {
-      await _inFlightUploads[uploadId];
-    }
-    await _retryPolicy.retryUpload(uploadId, performUpload: _performUpload);
-  }
+  Future<void> retryUpload(String uploadId) => _retryPolicy.retryUpload(
+    uploadId,
+    performUpload: _performUpload,
+    stoppedRun: _userStoppedUploadIds.contains(uploadId)
+        ? _inFlightUploads[uploadId]
+        : null,
+  );
 
   /// Resumes a single interrupted upload.
   ///
@@ -1300,12 +1301,12 @@ class UploadRepository {
       _store.update(
         upload.copyWith(
           status: UploadStatus.failed,
-          errorMessage: 'Upload cancelled by user',
+          errorMessage: UploadProgressReporter.stoppedByUserMessage,
         ),
       ),
       Future<void>.sync(() => _blossomService.cancelBackgroundUpload(uploadId)),
     ]);
-    _retryPolicy.wakeBackoff(uploadId);
+    _retryPolicy.stopRetries(uploadId);
     _reporter.cancelAndRemoveSubscription(uploadId);
     await stopping;
 

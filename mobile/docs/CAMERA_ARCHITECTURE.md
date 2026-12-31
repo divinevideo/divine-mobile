@@ -87,6 +87,8 @@ A change to the music mode or mirror setting therefore applies the next time the
 
 A Mac records only with its built-in camera or an iPhone through Continuity Camera. [`MacCameras.swift`](../packages/divine_camera/darwin/divine_camera/Sources/divine_camera/MacCameras.swift) orders the built-in camera before the iPhones. The first available camera occupies the `front` slot, and a second camera occupies `back`. The filter refuses USB webcams, capture cards and virtual cameras, because they can feed any picture to the app as if it were filmed there. Opening the recorder with no eligible camera shows `CameraInitializationError.noAllowedCamera`. Reopen the recorder to refresh the camera list after the available devices change.
 
+Both platforms report a started camera only once its first frames are on the preview texture, which is black until then, or after a timeout. [`VideoRecorderCameraCurtain`](../lib/widgets/video_recorder/preview/video_recorder_camera_curtain.dart) covers the preview and its guides until that moment. Back from the editor, Classic's metadata screen or the library the cover is what the preview showed last, blurred and darkened, and the camera's picture opens in a circle around the record button, or from the middle in Classic, where the picture is the shutter. It is taken when recording is locked for the navigation, stays in memory only and is dropped once the camera's picture is open. Without one, as on the first start, the cover is plain and fades. With reduced motion it goes at once.
+
 Startup is measured by the `camera_startup` performance trace, tagged with lens, quality and outcome. A failed start sets `initializationError` to a `CameraInitializationError` code rather than a message; `VideoRecorderCameraPreview` localizes it and shows it in `VideoRecorderCameraPlaceholder`.
 
 ### Remote control
@@ -215,9 +217,9 @@ A [`CaptureLook`](../lib/models/video_recorder/capture_look.dart) is one of the 
 1. Ignores a second tap while the first is still on its way (`editorNavigationInProgress`), and finishes a clip deletion that could still be undone. Without a signed-in account it saves a draft and opens the welcome screen instead.
 2. Mutes the clips when they were recorded against a sound picked in the recorder.
 3. Locks recording (`VideoRecorderRecordingLockedForNavigation`) so a volume or Bluetooth trigger racing the transition cannot leave a recording nobody can stop.
-4. Pushes the video editor, or in Classic the metadata screen while the video renders in the background.
+4. Pushes the video editor, or in Classic the metadata screen while the video renders in the background. The editor opens out of the clip button at the bottom left: the first frame of the video, extracted as soon as there is a clip, grows from it to where the editor shows the video ([`recorder_editor_flight`](../lib/widgets/recorder_editor_flight/)). With reduced motion it only fades in.
 5. Disposes the camera once the push transition has covered the preview (`VideoRecorderCameraPausedForNavigation`).
-6. Re-initializes the camera when the pushed route pops.
+6. Re-initializes the camera when the pushed route pops. Meanwhile the editor's video, as it shows now, shrinks back to the clip button. A discarded video flies too. With reduced motion, or when the recorder is not the page that comes back, the editor only fades out.
 
 `openRecorderLibrary` follows the same pattern. It shows only clips the current mode can use (stop motion or video), and offers the autosaved session back on return if a draft opened there replaced it. Closing the recorder (`closeVideoRecorder`, or a pop) calls `discardRecorderSession`: the clips stay in the clip library, and only the session and its autosave draft go. A recorder opened with `fromEditor` leaves the session to its caller.
 

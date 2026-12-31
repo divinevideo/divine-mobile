@@ -31,7 +31,7 @@ class LoopStartFrameCubit extends Cubit<LoopStartFrameState>
   LoopStartFrameCubit({
     required this.clip,
     LoopStartFrameExtractor? frameExtractor,
-  }) : _frameExtractor = frameExtractor ?? _extractLoopStartFrame,
+  }) : _frameExtractor = frameExtractor ?? extractStartFrame,
        super(const LoopStartFrameExtracting()) {
     unawaited(_resolve(clip));
   }
@@ -41,10 +41,13 @@ class LoopStartFrameCubit extends Cubit<LoopStartFrameState>
 
   final LoopStartFrameExtractor _frameExtractor;
 
-  /// Whether [other] starts on the same frame as [clip]: the same file, played
-  /// from the same position.
-  bool startsLike(DivineVideoClip other) =>
-      other.video == clip.video && other.trimStart == clip.trimStart;
+  /// Whether [other] starts on the same frame as [clip].
+  bool startsLike(DivineVideoClip other) => startAlike(clip, other);
+
+  /// Whether [a] and [b] start on the same frame: the same file, played from
+  /// the same position.
+  static bool startAlike(DivineVideoClip a, DivineVideoClip b) =>
+      a.video == b.video && a.trimStart == b.trimStart;
 
   Future<void> _resolve(DivineVideoClip clip) async {
     try {
@@ -65,9 +68,7 @@ class LoopStartFrameCubit extends Cubit<LoopStartFrameState>
 
   /// Extracts the frame at [DivineVideoClip.trimStart], where the clip starts
   /// playing in the video.
-  static Future<Uint8List?> _extractLoopStartFrame(
-    DivineVideoClip clip,
-  ) async {
+  static Future<Uint8List?> extractStartFrame(DivineVideoClip clip) async {
     final videoPath = await clip.requireVideo.safeFilePath();
     final result = await VideoThumbnailService.extractFrameBytesAt(
       videoPath: videoPath,

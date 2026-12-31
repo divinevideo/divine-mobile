@@ -8137,6 +8137,16 @@ class AppLocalizationsTe extends AppLocalizations {
       'స్థిర వెర్షన్ వాడండి';
 
   @override
+  String get videoMetadataLooksMissingTitle => 'లుక్ డౌన్‌లోడ్ కాలేదు';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'ఈ వీడియోలోని ఒక లుక్‌ను డౌన్‌లోడ్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి లేదా అది లేకుండా కొనసాగించండి.';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'లుక్ లేకుండా కొనసాగించండి';
+
+  @override
   String get videoMetadataGenerationFailed => 'జనరేషన్ విఫలమైంది';
 
   @override
@@ -10786,9 +10796,6 @@ class AppLocalizationsTe extends AppLocalizations {
       'మీ వీడియో మొదటి ఫ్రేమ్‌ను చూసి, అక్కడే ముగించండి, లూప్ సాఫీగా కలుస్తుంది.';
 
   @override
-  String get videoRecorderRailGridLabel => 'గ్రిడ్';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'డ్యూయల్ కెమెరా';
 
   @override
@@ -10809,6 +10816,13 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'వ్యూఫైండర్';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'గ్రిడ్';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'చిత్రాన్ని మూడు భాగాలుగా విభజించే గీతలను చూపిస్తుంది';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'లెవెల్';
@@ -14504,7 +14518,29 @@ class AppLocalizationsTe extends AppLocalizations {
       'లూప్‌ను తనిఖీ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి.';
 
   @override
-  String get videoEditorLoopNoMatch => 'ఈ లూప్‌ను మెరుగుపరచలేకపోయాం';
+  String get videoEditorLoopUnavailableTitle =>
+      'ఈ లూప్‌ను సమలేఖనం చేయడం కుదరదు';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'లూప్‌ను సమలేఖనం చేయి మీ వీడియో ముగింపును ప్రారంభంతో సరిపోల్చుతుంది, కాబట్టి అది కనిపించే జంప్ లేకుండా పునరావృతమవుతుంది.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'ఇక్కడ చివరి చిత్రం మొదటి దానికంటే చాలా భిన్నంగా ఉంది. వీడియో మొదలైనట్లుగానే ముగిసినప్పుడు ఇది బాగా పనిచేస్తుంది.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'దీనికి ట్రాన్సిషన్‌లు, వేగ వక్రాలు, మాస్క్‌లు, కీఫ్రేమ్‌లు, ఫోటోలు లేదా స్టాప్-మోషన్ లేని సాధారణ వీడియో క్లిప్‌లు కావాలి.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'ఇది $seconds సెకన్ల వరకు ఉన్న వీడియోలకు మాత్రమే పనిచేస్తుంది.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'మీ చివరి సవరణ ఇంకా ప్రాసెస్ అవుతోంది. కాసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.';
 
   @override
   String get videoEditorKeyframeEffect => 'ఎఫెక్ట్';
@@ -14689,6 +14725,14 @@ class AppLocalizationsTe extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return '$names యానిమేషన్‌ను డౌన్‌లోడ్ చేయలేకపోయాం.';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'ఈ వీడియోలోని ఒక లుక్‌ను డౌన్‌లోడ్ చేయలేకపోయాం. ప్రివ్యూ అది లేకుండా ప్లే అవుతుంది.';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'ఈ వీడియోలోని ఒక లుక్ ఇప్పుడు అందుబాటులో లేదు, కాబట్టి అది కనిపించదు.';
 
   @override
   String get videoEditorStickersStill => 'స్థిరం';
@@ -17737,6 +17781,10 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get supporterBadgeLabel => 'Supporter';
+
+  @override
+  String get supporterStickerPacks =>
+      'మద్దతుదారులకు వీడియోలు, చాట్‌ల కోసం అదనపు స్టిక్కర్ ప్యాక్‌లు లభిస్తాయి.';
 
   @override
   String get supporterJoinLabel => 'మద్దతుదారు అవ్వండి';
@@ -20941,30 +20989,6 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get cameraTipsQuickTipEditorEffects =>
       'మీ లూప్‌కు ప్రత్యేక రూపం ఇవ్వడానికి విజువల్ ఎఫెక్ట్స్, ఫిల్టర్లు లేదా రంగు మార్పులను జత చేయండి.';
-
-  @override
-  String get videoRecorderModeHintCapture =>
-      'శబ్దాలు & ఎఫెక్ట్‌లతో మల్టీ-క్లిప్ చిత్రీకరణ';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'ఫ్రేమ్-బై-ఫ్రేమ్ యానిమేషన్ తీయండి';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'స్నేహితులతో స్ప్లిట్-స్క్రీన్ లూప్ తీయండి';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'చతురస్ర 6సె లూప్‌ల కోసం ఎక్కడైనా పట్టుకోండి';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'ఒక నిమిషం వరకు చిత్రీకరించండి, సిరీస్‌గా పోస్ట్ అవుతుంది';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Divine వీడియోలు యాప్‌లోనే ఎందుకు తీస్తారు';
 
   @override
   String get videoRecorderShutterHintCapture =>

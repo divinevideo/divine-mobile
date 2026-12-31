@@ -11,8 +11,8 @@ environment:
   sdk: ^3.11.0
 
 dependencies:
-  account_state_repository:
-    path: ../account_state_repository
+  account_state:
+    path: ../account_state
   clock: ^1.1.2
   collection: ^1.19.1
   funnelcake_api_client:
@@ -29,6 +29,8 @@ dependencies:
     path: ../unified_logger
 
 dev_dependencies:
+  account_state_repository:
+    path: ../account_state_repository
   fake_async: ^1.3.3
   flutter_test:
     sdk: flutter

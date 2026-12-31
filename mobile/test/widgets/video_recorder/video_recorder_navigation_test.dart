@@ -23,7 +23,6 @@ import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_publish/video_publish_provider_state.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/models/video_reply_context.dart';
-import 'package:openvine/observability/editor_ready_trace.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
@@ -36,6 +35,7 @@ import 'package:openvine/screens/video_editor/video_editor_screen.dart';
 import 'package:openvine/screens/video_metadata/video_metadata_screen.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/draft_storage_service.dart';
+import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_opening.dart';
 import 'package:openvine/widgets/video_recorder/clip_delete_snackbar.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_navigation.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
@@ -472,9 +472,9 @@ void main() {
         final extra = GoRouterState.of(
           tester.element(find.text('editor')),
         ).extra;
-        expect(extra, isA<EditorOpenRequest>());
+        expect(extra, isA<RecorderEditorOpening>());
         expect(
-          (extra! as EditorOpenRequest).elapsedMs,
+          (extra! as RecorderEditorOpening).elapsedMs,
           greaterThanOrEqualTo(400),
         );
         await tester.pumpAndSettle();

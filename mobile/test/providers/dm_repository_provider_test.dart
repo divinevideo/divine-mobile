@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' show AppLifecycleState;
 
+import 'package:account_state_repository/account_state_repository.dart';
 import 'package:db_client/db_client.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:drift/native.dart';
@@ -423,11 +424,12 @@ void main() {
       NotificationPreferencesService? ticketPreferences,
       bool restricted = false,
       List<Override> extraOverrides = const [],
+      AccountStateRepository? accountState,
     }) {
       return ProviderContainer(
         overrides: [
           ...extraOverrides,
-          accountDmStateProvider.overrideWithValue(null),
+          accountDmStateProvider.overrideWithValue(accountState),
           if (ticketPreferences != null) ...[
             notificationPreferencesServiceProvider.overrideWithValue(
               ticketPreferences,
@@ -1248,6 +1250,35 @@ void main() {
     // when it is handed the DAO, and it defaults to none. A forgotten
     // injection here leaves every unit test green while the fix does nothing
     // in the app.
+    test(
+      "syncs a dismissed conversation through the account's DM state",
+      () async {
+        final participants = [testPubkey, _ordinaryPeerPubkey]..sort();
+        final conversationId = DmRepository.computeConversationId(participants);
+        await database.conversationsDao.upsertConversation(
+          id: conversationId,
+          participantPubkeys: jsonEncode(participants),
+          isGroup: false,
+          createdAt: 1,
+          ownerPubkey: testPubkey,
+        );
+        final accountState = FakeAccountState(testPubkey);
+        final container = createContainer(
+          readiness: const NostrSessionReadiness.identityKnown(
+            pubkey: testPubkey,
+          ),
+          accountState: accountState,
+        );
+        addTearDown(container.dispose);
+
+        await container
+            .read(dmRepositoryProvider)
+            .setConversationDismissed(conversationId, dismissed: true);
+
+        expect(accountState.data.keys, equals([participants.join(',')]));
+      },
+    );
+
     test('injects the DAO that records removed message ids', () async {
       const conversationId = 'removable-conversation';
       const messageId =

@@ -7994,6 +7994,16 @@ class AppLocalizationsBg extends AppLocalizations {
       'Използвай статичната версия';
 
   @override
+  String get videoMetadataLooksMissingTitle => 'Визията не се изтегли';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'Не успяхме да изтеглим визия от това видео. Опитай пак или продължи без нея.';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'Продължи без нея';
+
+  @override
   String get videoMetadataGenerationFailed => 'Генерирането е неуспешно';
 
   @override
@@ -10611,9 +10621,6 @@ class AppLocalizationsBg extends AppLocalizations {
       'Виж първия кадър на видеото си и завърши на него за плавен луп.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Мрежа';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Две камери';
 
   @override
@@ -10634,6 +10641,13 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Визьор';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Мрежа';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Показва линии, които делят картината на три части';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Нивелир';
@@ -14309,7 +14323,29 @@ class AppLocalizationsBg extends AppLocalizations {
       'Цикълът не можа да се провери. Опитай отново.';
 
   @override
-  String get videoEditorLoopNoMatch => 'Не успяхме да подобрим този цикъл';
+  String get videoEditorLoopUnavailableTitle =>
+      'Този цикъл не може да се подравни';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      '„Подравни цикъла“ напасва края на видеото ти към началото, за да се повтаря без видим скок.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Тук последният кадър е твърде различен от първия. Става най-добре, когато видеото завършва така, както е започнало.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Нужни са обикновени видеоклипове, без преходи, криви на скоростта, маски, ключови кадри, снимки или стоп-моушън.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Работи само за видеа до $seconds секунди.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Последната ти редакция още се обработва. Опитай пак след малко.';
 
   @override
   String get videoEditorKeyframeEffect => 'Ефект';
@@ -14496,6 +14532,14 @@ class AppLocalizationsBg extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return 'Не успяхме да изтеглим анимацията за $names.';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'Не успяхме да изтеглим визия от това видео. Прегледът се възпроизвежда без нея.';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'Визия от това видео вече не е налична и няма да се показва.';
 
   @override
   String get videoEditorStickersStill => 'Статични';
@@ -17515,6 +17559,10 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get supporterBadgeLabel => 'Supporter';
+
+  @override
+  String get supporterStickerPacks =>
+      'Поддръжниците получават още пакети със стикери за видеа и чат.';
 
   @override
   String get supporterJoinLabel => 'Подкрепи Divine';
@@ -20701,30 +20749,6 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get cameraTipsQuickTipEditorEffects =>
       'Комбинирай визуални ефекти, филтри и цветови настройки за уникална визия.';
-
-  @override
-  String get videoRecorderModeHintCapture =>
-      'Заснемане на клипове със звуци и ефекти';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'Снимай анимация кадър по кадър';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Заснеми цикъл на разделен екран с приятели';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Задръж някъде за квадратни 6-сек. цикли';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Снимай до минута, публикува се като поредица';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Защо видеата в Divine се снимат в приложението';
 
   @override
   String get videoRecorderShutterHintCapture => 'Докосни или задръж за запис';

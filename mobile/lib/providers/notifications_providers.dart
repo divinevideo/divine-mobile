@@ -19,6 +19,7 @@ import 'package:openvine/models/notification_preferences.dart';
 import 'package:openvine/notifications/routing/dm_message_visibility.dart';
 import 'package:openvine/notifications/services/notification_refresh_coordinator.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
+import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_version_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
@@ -90,6 +91,8 @@ final pushPermissionPromptWaiterProvider = Provider<PushPermissionPromptWaiter>(
     final gate = FirstPlaybackPushPromptGate(
       firstFrames: FeedFirstFrameMetrics.events,
       sessions: FeedFirstFrameMetrics.sessions,
+      isInForeground: () => ref.read(appForegroundProvider),
+      foregroundResumes: ref.read(appForegroundResumesProvider),
     );
     ref.onDispose(gate.dispose);
     return gate.waitForPrompt;

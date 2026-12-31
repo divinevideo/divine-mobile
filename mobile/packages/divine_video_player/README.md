@@ -455,8 +455,8 @@ The Windows backend supports:
   plugin's own audio effect with the same filters and -1 dBFS limiter as
   Android (see below)
 - Overlay audio tracks with their timeline window, fades, volume curve and
-  speed, kept in step with the video as on Android (moved back when they drift
-  more than 250 ms)
+  speed, kept in step with the video (moved back when they drift more than
+  250 ms)
 - Playback telemetry: a clip's `X-Playback-Load-Id` correlates its requests,
   each reported as `playback_network` events like Android's, until
   `clearPlaybackTelemetryContext` revokes it

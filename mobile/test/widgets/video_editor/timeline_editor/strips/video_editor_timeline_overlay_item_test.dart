@@ -398,6 +398,41 @@ void main() {
         expect(find.text('Fallback Label'), findsNothing);
       });
 
+      testWidgets('names the pack of a supporter sticker only once', (
+        tester,
+      ) async {
+        const sticker = StickerData.asset(
+          'assets/divine_stickers/miso_love.webp',
+          description: LocalizedText({'en': 'Miso · Love'}),
+          tags: ['miso'],
+          packData: StickerPackData(packId: 'miso', packName: 'Miso'),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: TimelineOverlayItemTile(
+                item: TimelineOverlayItem(
+                  id: 'sticker-1',
+                  type: TimelineOverlayType.layer,
+                  startTime: Duration.zero,
+                  endTime: const Duration(seconds: 3),
+                  label: 'Fallback Label',
+                  layer: buildStickerLayer(meta: sticker.toJson()),
+                ),
+                width: 120,
+                height: 40,
+                color: Colors.blue,
+              ),
+            ),
+          ),
+        );
+
+        expect(find.text('Miso · Love'), findsOneWidget);
+      });
+
       testWidgets('names an audio visualizer with its icon instead of '
           'mounting it', (tester) async {
         final visualizerItem = TimelineOverlayItem(

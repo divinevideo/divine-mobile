@@ -7465,6 +7465,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoMetadataAnimatedStickersMissingUseStill => '使用静态版本';
 
   @override
+  String get videoMetadataLooksMissingTitle => '调色未下载成功';
+
+  @override
+  String get videoMetadataLooksMissingBody => '无法下载此视频中的一个调色。请重试，或不带该调色继续。';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => '不带调色继续';
+
+  @override
   String get videoMetadataGenerationFailed => '生成失败';
 
   @override
@@ -9900,9 +9909,6 @@ class AppLocalizationsZh extends AppLocalizations {
       '查看视频的第一帧，在这一帧结束，循环就能无缝衔接。';
 
   @override
-  String get videoRecorderRailGridLabel => '网格';
-
-  @override
   String get videoRecorderRailDualCameraLabel => '双摄像头';
 
   @override
@@ -9922,6 +9928,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => '取景器';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => '网格';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint => '显示将画面三等分的线条';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => '水平仪';
@@ -13415,7 +13427,26 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorLoopFailed => '无法检查循环，请重试。';
 
   @override
-  String get videoEditorLoopNoMatch => '无法改善此循环';
+  String get videoEditorLoopUnavailableTitle => '无法对齐此循环';
+
+  @override
+  String get videoEditorLoopUnavailableBody => '“对齐循环”会让视频的结尾与开头吻合，重复播放时看不出跳跃。';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      '这里最后的画面和最初的画面相差太大。视频结尾和开头的画面相近时，效果最好。';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      '它需要普通的视频片段，不能有转场、速度曲线、蒙版、关键帧、照片或定格动画。';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return '仅适用于不超过 $seconds 秒的视频。';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy => '你的上一次编辑仍在处理中。请稍后再试。';
 
   @override
   String get videoEditorKeyframeEffect => '效果';
@@ -13589,6 +13620,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return '无法下载$names的动画。';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed => '无法下载此视频中的一个调色，预览将不显示它。';
+
+  @override
+  String get videoEditorLookBlocked => '此视频中的一个调色已不可用，因此不会显示。';
 
   @override
   String get videoEditorStickersStill => '静态';
@@ -16349,6 +16386,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get supporterBadgeLabel => 'Supporter';
+
+  @override
+  String get supporterStickerPacks => '支持者可解锁更多用于视频和聊天的贴纸包。';
 
   @override
   String get supporterJoinLabel => '成为支持者';
@@ -19338,24 +19378,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cameraTipsQuickTipEditorEffects => '叠加视觉特效、滤镜或调色，为循环打造专属风格。';
-
-  @override
-  String get videoRecorderModeHintCapture => '多片段拍摄，支持音效与特效';
-
-  @override
-  String get videoRecorderModeHintStopMotion => '逐帧拍摄定格动画';
-
-  @override
-  String get videoRecorderModeHintTogether => '与好友合拍分屏循环';
-
-  @override
-  String get videoRecorderModeHintClassic => '任意位置长按拍摄方形6秒循环';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds => '最长拍摄一分钟，作为系列发布';
-
-  @override
-  String get videoRecorderModeHintUpload => '为什么 Divine 视频都在应用内拍摄';
 
   @override
   String get videoRecorderShutterHintCapture => '轻点或长按即可拍摄';

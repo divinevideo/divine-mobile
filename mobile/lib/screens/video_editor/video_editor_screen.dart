@@ -15,12 +15,14 @@ import 'package:openvine/blocs/video_editor/audio_visualizer/video_editor_audio_
 import 'package:openvine/blocs/video_editor/captions_editor/captions_editor_cubit.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/draw_editor/video_editor_draw_bloc.dart';
+import 'package:openvine/blocs/video_editor/effect_catalog/effect_catalog_cubit.dart';
 import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/blocs/video_editor/filter_editor/video_editor_filter_bloc.dart';
 import 'package:openvine/blocs/video_editor/filter_favorites/filter_favorites_cubit.dart';
 import 'package:openvine/blocs/video_editor/last_editor_tool/last_editor_tool_cubit.dart';
 import 'package:openvine/blocs/video_editor/layer_tracking/layer_tracking_cubit.dart';
+import 'package:openvine/blocs/video_editor/loop_availability/loop_availability_cubit.dart';
 import 'package:openvine/blocs/video_editor/loop_suggestion/loop_suggestion_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/blocs/video_editor/social_sticker/social_sticker_cubit.dart';
@@ -94,9 +96,11 @@ import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/await_push_transition.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/editor_text_fonts.dart';
+import 'package:openvine/utils/effect_catalog.dart';
 import 'package:openvine/utils/emoji_picture.dart';
 import 'package:openvine/utils/mounted_post_frame.dart';
 import 'package:openvine/utils/path_resolver.dart';
+import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_opening.dart';
 import 'package:openvine/widgets/screen_frame_trace_scope.dart';
 import 'package:openvine/widgets/video_editor/audio_editor/audio_selection_bottom_sheet.dart';
 import 'package:openvine/widgets/video_editor/audio_visualizer/audio_visualizer_layer_actions.dart';
@@ -114,6 +118,7 @@ import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_inpu
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_layer_actions.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_sheet.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/sticker_samples.dart';
+import 'package:openvine/widgets/video_editor/sticker_editor/supporter_sticker_picker.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker_sheet.dart';
 import 'package:openvine/widgets/video_editor/text_editor/open_video_text_editor.dart';
@@ -914,24 +919,27 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       minChildSize: VineTheme.bottomSheetDismissFloor,
       buildScrollBody: (scrollController) => BlocProvider.value(
         value: _stickerBloc,
-        child: VideoEditorStickerSheet(
+        child: SupporterStickerPicker(
           scrollController: scrollController,
-          sampleOptions: StickerSampleOptions(
-            soundCredit: soundCredits.firstOrNull,
-            challenge: challenge,
-            reply: _replySticker,
-            hasInteractiveCard: _hasInteractiveCard,
-            // A protected minor messages Divine alone, so answers could never
-            // reach them.
-            canAskQuestion: !ref.read(isDmRestrictedProvider),
-            // Protected minors are kept out of events, as out of messages.
-            canPlanEvent: !ref.read(isDmRestrictedProvider),
-          ),
-          setUpInfoSticker: _setUpInfoSticker,
-          setUpSocialSticker: (kind) => _setUpSocialSticker(
-            kind,
-            soundCredits: soundCredits,
-            challenge: challenge,
+          originals: VideoEditorStickerSheet(
+            scrollController: scrollController,
+            sampleOptions: StickerSampleOptions(
+              soundCredit: soundCredits.firstOrNull,
+              challenge: challenge,
+              reply: _replySticker,
+              hasInteractiveCard: _hasInteractiveCard,
+              // A protected minor messages Divine alone, so answers could never
+              // reach them.
+              canAskQuestion: !ref.read(isDmRestrictedProvider),
+              // Protected minors are kept out of events, as out of messages.
+              canPlanEvent: !ref.read(isDmRestrictedProvider),
+            ),
+            setUpInfoSticker: _setUpInfoSticker,
+            setUpSocialSticker: (kind) => _setUpSocialSticker(
+              kind,
+              soundCredits: soundCredits,
+              challenge: challenge,
+            ),
           ),
         ),
       ),
@@ -1720,6 +1728,11 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
           lazy: widget.draftId != null || !_startsOnVideo,
           create: (_) => LoopStartFrameCubit(
             clip: ref.read(clipManagerProvider).clips.first,
+            // The recorder extracts it ahead of time.
+            frameExtractor: switch (widget.openRequest) {
+              final RecorderEditorOpening opening => opening.startFrameOf,
+              _ => null,
+            },
           ),
         ),
         BlocProvider.value(value: _stickerBloc),
@@ -1758,8 +1771,22 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         BlocProvider(create: (_) => TextWrapHintCubit()),
         BlocProvider(create: (_) => AnimatedStickersCubit()),
         BlocProvider(
+          // Read right away: a draft's looks show their names on the timeline.
+          lazy: false,
+          create: (_) {
+            final cubit = EffectCatalogCubit(repository: openVineEffectCatalog);
+            _runDetached(cubit.loadStored(), 'read the effect catalog');
+            return cubit;
+          },
+        ),
+        BlocProvider(
           create: (_) =>
               LoopSuggestionCubit(repository: createLoopAlignmentRepository()),
+        ),
+        BlocProvider(
+          create: (_) => LoopAvailabilityCubit(
+            repository: createLoopAlignmentRepository(),
+          ),
         ),
       ],
       child: BlocListener<TimelineOverlayBloc, TimelineOverlayState>(

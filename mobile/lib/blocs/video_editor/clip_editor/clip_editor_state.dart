@@ -547,13 +547,17 @@ class ClipEditorState extends Equatable {
     return clip.canBoomerang && !clip.hasPendingCaptureChromaKey;
   }
 
-  /// Whether the loop can be aligned: a video as long as one post, with no
-  /// other edit running.
-  bool get canAlignLoop =>
-      clips.isNotEmpty &&
-      !hasPendingClipOperation &&
-      (maxOutputDuration <= VideoEditorConstants.maxDuration ||
-          totalDuration <= VideoEditorConstants.maxDuration);
+  /// Why the loop cannot be aligned whatever its pictures show, or `null` for
+  /// a video as long as one post with no other edit running.
+  LoopUnavailableReason? get loopUnavailableReason {
+    if (hasPendingClipOperation) return .busy;
+    if (clips.isEmpty) return .unsupported;
+    if (maxOutputDuration > VideoEditorConstants.maxDuration &&
+        totalDuration > VideoEditorConstants.maxDuration) {
+      return .tooLong;
+    }
+    return null;
+  }
 
   /// Whether [clip] can be split at [position], measured from its trimmed
   /// start. A still has nothing to split, and neither half may be too short.

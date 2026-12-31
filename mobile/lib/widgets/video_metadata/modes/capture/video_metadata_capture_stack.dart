@@ -6,13 +6,13 @@ import 'package:openvine/blocs/video_series_parts/video_series_parts_cubit.dart'
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
+import 'package:openvine/widgets/editor_metadata_flight/editor_metadata_arrival.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_app_bar.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_bottom_bar.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_clip_preview.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_flashing_notice.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_form_fields.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_layout.dart';
-import 'package:openvine/widgets/video_metadata/video_metadata_recovery_notice.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_render_failure_banner.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_series_episode_strip.dart';
 
@@ -75,46 +75,63 @@ class _CaptureStackView extends ConsumerWidget {
       // The form's text fields keep focus across episodes otherwise, and the
       // keyboard would cover the one the user just opened.
       listener: (_, _) => FocusManager.instance.primaryFocus?.unfocus(),
-      child: Scaffold(
-        backgroundColor: context.vineColors.surfaceContainerHigh,
-        appBar: const VideoMetadataCaptureAppBar(),
-        body: VideoMetadataLayout(
-          // The episodes lead the screen: the cover and the form below are
-          // the open one's. The strip stays in reach while the form scrolls
-          // under it.
-          pinnedHeader: plan.count > 1 && plan.windows.isNotEmpty
-              ? ColoredBox(
-                  color: context.vineColors.surfaceContainerHigh,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: VideoMetadataSeriesEpisodeStrip(plan: plan),
-                  ),
-                )
-              : null,
-          preview: const Padding(
-            padding: EdgeInsets.only(top: 8, bottom: 16),
-            child: VideoMetadataCaptureClipPreview(),
+      child: EditorMetadataSeeThroughBuilder(
+        builder: (context, {required isSeeThrough}) => Scaffold(
+          backgroundColor: isSeeThrough
+              ? VineTheme.transparent
+              : context.vineColors.surfaceContainerHigh,
+          appBar: const PreferredSize(
+            preferredSize: Size.fromHeight(kToolbarHeight),
+            child: EditorMetadataHeaderArrival(
+              child: VideoMetadataCaptureAppBar(),
+            ),
           ),
-          sidePreview: (maxSize) =>
-              VideoMetadataCaptureClipPreview(maxSize: maxSize),
-          details: [
-            // Why the render failed, when the card is too small to say
-            const VideoMetadataRenderFailureBanner(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+          body: VideoMetadataLayout(
+            // The episodes lead the screen: the cover and the form below are
+            // the open one's. The strip stays in reach while the form scrolls
+            // under it.
+            pinnedHeader: plan.count > 1 && plan.windows.isNotEmpty
+                ? EditorMetadataHeaderArrival(
+                    child: ColoredBox(
+                      color: context.vineColors.surfaceContainerHigh,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: VideoMetadataSeriesEpisodeStrip(plan: plan),
+                      ),
+                    ),
+                  )
+                : null,
+            preview: const Padding(
+              padding: EdgeInsets.only(top: 8, bottom: 16),
+              child: VideoMetadataCaptureClipPreview(),
             ),
-            // The flashing lights warning the flash check added
-            const VideoMetadataFlashingNotice(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+            sidePreview: (maxSize) =>
+                VideoMetadataCaptureClipPreview(maxSize: maxSize),
+            details: [
+              EditorMetadataFormArrival(
+                child: Column(
+                  crossAxisAlignment: .stretch,
+                  children: [
+                    // Why the render failed, when the card is too small to say
+                    const VideoMetadataRenderFailureBanner(
+                      padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    ),
+                    // The flashing lights warning the flash check added
+                    const VideoMetadataFlashingNotice(
+                      padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    ),
+                    VideoMetadataFormFields(
+                      enableIdeas: true,
+                      seriesPartIndex: plan.openIndex(activeIndex),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            bottomBar: const EditorMetadataFooterArrival(
+              child: VideoMetadataCaptureBottomBar(),
             ),
-            const VideoMetadataRecoveryNotice(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
-            ),
-            VideoMetadataFormFields(
-              enableIdeas: true,
-              seriesPartIndex: plan.openIndex(activeIndex),
-            ),
-          ],
-          bottomBar: const VideoMetadataCaptureBottomBar(),
+          ),
         ),
       ),
     );

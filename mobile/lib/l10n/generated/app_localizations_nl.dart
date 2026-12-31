@@ -7967,6 +7967,16 @@ class AppLocalizationsNl extends AppLocalizations {
       'Statische versie gebruiken';
 
   @override
+  String get videoMetadataLooksMissingTitle => 'Look niet gedownload';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'We konden een look in deze video niet downloaden. Probeer het opnieuw of ga verder zonder.';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'Verdergaan zonder look';
+
+  @override
   String get videoMetadataGenerationFailed => 'Genereren mislukt';
 
   @override
@@ -10569,9 +10579,6 @@ class AppLocalizationsNl extends AppLocalizations {
       'Zie het eerste beeld van je video en eindig erop voor een naadloze loop.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Raster';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Twee camera\'s';
 
   @override
@@ -10592,6 +10599,13 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Zoeker';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Raster';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Toont lijnen die het beeld in drieën verdelen';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Waterpas';
@@ -14252,7 +14266,29 @@ class AppLocalizationsNl extends AppLocalizations {
       'Loop controleren is niet gelukt. Probeer het opnieuw.';
 
   @override
-  String get videoEditorLoopNoMatch => 'Deze loop kon niet worden verbeterd';
+  String get videoEditorLoopUnavailableTitle =>
+      'Deze loop kan niet worden uitgelijnd';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Loop uitlijnen laat het einde van je video aansluiten op het begin, zodat hij zonder zichtbare sprong herhaalt.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Hier verschilt het laatste beeld te veel van het eerste. Het werkt het best als de video eindigt zoals hij begon.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Hiervoor zijn gewone videoclips nodig, zonder overgangen, snelheidscurves, maskers, keyframes, foto\'s of stop-motion.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Dit werkt alleen voor video\'s tot $seconds seconden.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Je laatste bewerking wordt nog verwerkt. Probeer het zo opnieuw.';
 
   @override
   String get videoEditorKeyframeEffect => 'Effect';
@@ -14436,6 +14472,14 @@ class AppLocalizationsNl extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return 'We konden de animatie voor $names niet downloaden.';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'We konden een look in deze video niet downloaden. Het voorbeeld speelt zonder.';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'Een look in deze video is niet meer beschikbaar en wordt niet meer getoond.';
 
   @override
   String get videoEditorStickersStill => 'Statisch';
@@ -17453,6 +17497,10 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get supporterBadgeLabel => 'Supporter';
+
+  @override
+  String get supporterStickerPacks =>
+      'Supporters krijgen extra stickerpakketten voor video\'s en chats.';
 
   @override
   String get supporterJoinLabel => 'Word supporter';
@@ -20640,30 +20688,6 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get cameraTipsQuickTipEditorEffects =>
       'Stapel effecten, filters of kleuraanpassingen om je loop een eigen uitstraling te geven.';
-
-  @override
-  String get videoRecorderModeHintCapture =>
-      'Meerdere clips met geluid & effecten';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'Maak beeld-voor-beeld animatie';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Film een split-screen loop met vrienden';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Houd overal vast voor vierkante 6s-loops';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Film tot een minuut, gepost als serie';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Waarom Divine-video\'s in de app worden gefilmd';
 
   @override
   String get videoRecorderShutterHintCapture => 'Tik of houd vast om te filmen';

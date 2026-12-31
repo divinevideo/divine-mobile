@@ -8025,6 +8025,16 @@ class AppLocalizationsIt extends AppLocalizations {
       'Usa la versione statica';
 
   @override
+  String get videoMetadataLooksMissingTitle => 'Look non scaricato';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'Non siamo riusciti a scaricare un look di questo video. Riprova o continua senza.';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'Continua senza look';
+
+  @override
   String get videoMetadataGenerationFailed => 'Generazione non riuscita';
 
   @override
@@ -10654,9 +10664,6 @@ class AppLocalizationsIt extends AppLocalizations {
       'Guarda il primo fotogramma del tuo video e chiudi lì per un loop senza stacchi.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Griglia';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Doppia fotocamera';
 
   @override
@@ -10677,6 +10684,13 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Mirino';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Griglia';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Mostra linee che dividono l\'immagine in terzi';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Livella';
@@ -14358,8 +14372,29 @@ class AppLocalizationsIt extends AppLocalizations {
       'Impossibile controllare il loop. Riprova.';
 
   @override
-  String get videoEditorLoopNoMatch =>
-      'Non è stato possibile migliorare questo loop';
+  String get videoEditorLoopUnavailableTitle =>
+      'Non è possibile allineare questo loop';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Allinea loop fa combaciare la fine del tuo video con l’inizio, così si ripete senza un salto visibile.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Qui l’ultima immagine è troppo diversa dalla prima. Funziona meglio quando il video finisce com’è iniziato.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Servono clip video semplici, senza transizioni, curve di velocità, maschere, fotogrammi chiave, foto o stop-motion.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Funziona solo con video fino a $seconds secondi.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'La tua ultima modifica è ancora in elaborazione. Riprova tra un momento.';
 
   @override
   String get videoEditorKeyframeEffect => 'Effetto';
@@ -14547,6 +14582,14 @@ class AppLocalizationsIt extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return 'Non siamo riusciti a scaricare l’animazione di $names.';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'Non siamo riusciti a scaricare un look di questo video. L’anteprima va avanti senza.';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'Un look di questo video non è più disponibile e non viene più mostrato.';
 
   @override
   String get videoEditorStickersStill => 'Statici';
@@ -17600,6 +17643,10 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get supporterBadgeLabel => 'Supporter';
+
+  @override
+  String get supporterStickerPacks =>
+      'Chi sostiene Divine sblocca altri pacchetti di sticker per video e chat.';
 
   @override
   String get supporterJoinLabel => 'Sostieni Divine';
@@ -20807,30 +20854,6 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get cameraTipsQuickTipEditorEffects =>
       'Combina effetti visivi, filtri o regolazioni colore per dare al tuo loop uno stile unico.';
-
-  @override
-  String get videoRecorderModeHintCapture =>
-      'Riprese multi-clip con suoni ed effetti';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'Scatta un\'animazione fotogramma per fotogramma';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Gira un loop a schermo diviso con amici';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Tieni premuto ovunque per loop quadrati da 6s';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Fino a un minuto, pubblicato come serie';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Perché i video Divine si girano nell\'app';
 
   @override
   String get videoRecorderShutterHintCapture =>

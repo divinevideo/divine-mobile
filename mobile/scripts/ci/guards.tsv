@@ -202,6 +202,12 @@
 # graph; dev-only test-fixture edges are deliberately excluded.
 🔄 Verify workspace package dependencies remain acyclic	-	bash scripts/check_package_dependency_cycles.sh
 
+# Issue #12167: a repository must not depend on another repository, neither a
+# *_repository package on another nor a *Repository class in mobile/lib. Reads
+# imports as well as pubspecs, because an undeclared import still resolves in
+# the pub workspace. The baseline may only shrink.
+🧱 Verify no repository depends on another repository (shrink-only ratchet)	-	bash scripts/check_repository_dependencies.sh
+
 🕸️ Verify focused service-suite dependency scopes	-	bash scripts/check_service_suite_scope_drift.sh
 
 📊 Verify pinned product analytics contract	-	dart run tools/check_product_analytics_contract.dart

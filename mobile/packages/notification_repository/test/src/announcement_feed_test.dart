@@ -6,13 +6,10 @@ import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:notification_repository/notification_repository.dart';
-import 'package:profile_repository/profile_repository.dart';
 import 'package:rxdart/rxdart.dart' hide NotificationKind;
 import 'package:test/test.dart';
 
 class _Api extends Mock implements FunnelcakeApiClient {}
-
-class _Profiles extends Mock implements ProfileRepository {}
 
 class _Dao extends Mock implements NotificationsDao {}
 
@@ -44,7 +41,7 @@ void main() {
     when(announcements.close).thenAnswer((_) async {});
     repository = NotificationRepository(
       funnelcakeApiClient: api,
-      profileRepository: _Profiles(),
+      fetchProfiles: ({required pubkeys}) async => {},
       notificationsDao: dao,
       userPubkey:
           '45f311307ca34091492a80b694b624e780e65655de49396b6f788e09303e9f5a',
@@ -76,7 +73,7 @@ void main() {
         ).thenAnswer((_) async => throw StateError('offline'));
         final durable = NotificationRepository(
           funnelcakeApiClient: api,
-          profileRepository: _Profiles(),
+          fetchProfiles: ({required pubkeys}) async => {},
           notificationsDao: dao,
           userPubkey: owner,
           readStateDao: database.accountSyncDao,

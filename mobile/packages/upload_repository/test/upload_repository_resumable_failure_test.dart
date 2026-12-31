@@ -475,6 +475,98 @@ void main() {
       expect(repository.getUpload(id)?.status, UploadStatus.failed);
     });
 
+    for (final retryAgain in [false, true]) {
+      test('a second stop drops the retry that is still waiting '
+          '(retried again: $retryAgain)', () async {
+        final repository = buildRepository();
+        await repository.initialize();
+        final attempts = recordAttempts();
+        final thumbnail = Completer<BlossomUploadResult>();
+        when(
+          () => blossom.uploadImageBytes(
+            bytes: any(named: 'bytes'),
+            nostrPubkey: any(named: 'nostrPubkey'),
+            filename: any(named: 'filename'),
+            allowResumable: any(named: 'allowResumable'),
+          ),
+        ).thenAnswer((_) => thumbnail.future);
+        final running = Completer<void>();
+        final lookup = Completer<bool>();
+        when(() => blossom.isBlossomEnabled()).thenAnswer((_) {
+          if (!running.isCompleted) running.complete();
+          return lookup.future;
+        });
+        when(
+          () => blossom.cancelBackgroundUpload(any()),
+        ).thenAnswer((_) async {});
+
+        final stopped = expectLater(
+          repository.startUpload(videoFile: videoFile, nostrPubkey: _pubkey),
+          throwsA(isA<Exception>()),
+        );
+        await running.future;
+        final id = repository.pendingUploads.single.id;
+        await repository.cancelUpload(id);
+        lookup.complete(false);
+        final retries = [repository.retryUpload(id)];
+        await repository.cancelUpload(id);
+        if (retryAgain) retries.add(repository.retryUpload(id));
+
+        thumbnail.complete(
+          const BlossomUploadResult(success: true, url: _thumbnailUrl),
+        );
+        await stopped;
+        await Future.wait(retries);
+
+        // Only a retry asked for after the last stop may upload.
+        expect(attempts, hasLength(retryAgain ? 3 : 0));
+        final upload = repository.getUpload(id);
+        expect(upload?.status, UploadStatus.failed);
+        expect(upload?.retryCount, retryAgain ? 1 : 0);
+        expect(
+          upload?.errorMessage,
+          retryAgain
+              ? isNot('Upload cancelled by user')
+              : 'Upload cancelled by user',
+        );
+      });
+    }
+
+    test(
+      'a stop while a failure is being handled keeps the stop message',
+      () async {
+        final handlingFailure = Completer<void>();
+        final connectivity = Completer<UploadConnectivity>();
+        final repository = buildRepository(
+          connectivity: () {
+            if (!handlingFailure.isCompleted) handlingFailure.complete();
+            return connectivity.future;
+          },
+        );
+        await repository.initialize();
+        final attempts = recordAttempts();
+        when(
+          () => blossom.cancelBackgroundUpload(any()),
+        ).thenAnswer((_) async {});
+
+        final failed = expectLater(
+          repository.startUpload(videoFile: videoFile, nostrPubkey: _pubkey),
+          throwsA(isA<Exception>()),
+        );
+        await handlingFailure.future;
+        expect(attempts, hasLength(3), reason: '1 try + 2 retries');
+        final id = repository.pendingUploads.single.id;
+        expect(repository.isUploadInFlight(id), isTrue);
+        await repository.cancelUpload(id);
+        connectivity.complete(UploadConnectivity.wifi);
+        await failed;
+
+        final upload = repository.getUpload(id);
+        expect(upload?.status, UploadStatus.failed);
+        expect(upload?.errorMessage, 'Upload cancelled by user');
+      },
+    );
+
     test('an interrupted upload that was stopped can be retried', () async {
       final repository = buildRepository();
       await repository.initialize();

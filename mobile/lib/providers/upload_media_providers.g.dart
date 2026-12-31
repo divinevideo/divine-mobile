@@ -367,7 +367,7 @@ final class BlueskyCrosspostRepositoryProvider
 }
 
 String _$blueskyCrosspostRepositoryHash() =>
-    r'b628946204b48356106b28c09485a54378b6aaea';
+    r'c5823499bf163b00ef4ff51fa5f4714577370572';
 
 /// Audio playback service for sound playback during recording and preview
 ///

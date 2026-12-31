@@ -18,6 +18,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' show NativeProofData, UserProfile;
 import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/extensions/complete_parameters_extensions.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -29,6 +30,8 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
+import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/remote_look.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_publish/publish_result.dart';
 import 'package:openvine/models/video_publish/video_publish_state.dart';
@@ -2569,6 +2572,75 @@ void main() {
             VideoPublishState.error,
           );
         });
+      });
+
+      testWidgets('goes on without a look that did not download when asked '
+          'to', (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final tableHash = 'a' * 64;
+        final container = await pumpHarness(tester);
+        final renders = <int>[];
+        VideoEditorRenderService.renderVideoToClipOverride =
+            ({
+              required clips,
+              required editorStateHistory,
+              maxOutputDuration,
+              parameters,
+              taskId,
+            }) async {
+              renders.add(
+                parameters!.customVideoEffectsFromCompleteMeta.length,
+              );
+              // Stop the publish at the second one; what it was given is the
+              // assertion.
+              throw renders.length == 1
+                  ? LooksUnavailableException({tableHash})
+                  : const VideoRenderFailedException(
+                      VideoRenderFailureReason.nativeRender,
+                    );
+            };
+        final draft = DivineVideoDraft.create(
+          clips: [
+            DivineVideoClip(
+              id: 'clip-1',
+              video: EditorVideo.file('/tmp/clip.mp4'),
+              duration: const Duration(seconds: 2),
+              recordedAt: DateTime(2026),
+              targetAspectRatio: .vertical,
+              originalAspectRatio: 9 / 16,
+            ),
+          ],
+          title: 'With a look',
+          description: '',
+          hashtags: const {},
+          selectedApproach: 'video',
+          editorEditingParameters: {
+            'meta': {
+              VideoEditorConstants.effectsStateHistoryKey: [
+                EditorVideoEffect.of(
+                  id: 'sunset',
+                  type: const EditorEffectType.custom(
+                    'divine.remoteLook.sunset',
+                  ),
+                  intensity: 1,
+                  remoteLook: RemoteLook(version: 1, tableHash: tableHash),
+                ).toMap(),
+              ],
+            },
+          },
+        );
+        final context = tester.element(find.byType(SizedBox).first);
+        unawaited(
+          container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(context, draft),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text(l10n.videoMetadataLooksMissingLeaveOut));
+        await tester.pumpAndSettle();
+
+        expect(renders, [1, 0]);
       });
 
       testWidgets('tells the user to put detached clips back when the device '

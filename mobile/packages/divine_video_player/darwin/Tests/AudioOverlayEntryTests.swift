@@ -11,6 +11,7 @@ enum AudioOverlayEntryTests {
         playsTheFileOneToOneAtNormalSpeed()
         advancesTheFileFasterThanTheVideoWhenSpedUp()
         advancesTheFileSlowerThanTheVideoWhenSlowedDown()
+        handsTheTrackToItsStandbyAndBack()
         print("Audio overlay entry tests passed")
     }
 
@@ -35,6 +36,27 @@ enum AudioOverlayEntryTests {
         precondition(entry.audioSec(atVideoSec: 7) == 11, "\(entry.audioSec(atVideoSec: 7))")
         precondition(entry.fileSec(ofVideoSec: 3) == 1.5)
         precondition(entry.videoSec(ofFileSec: 1.5) == 3)
+    }
+
+    /// Every lap the two players of a track swap, so one is always free to be
+    /// made ready for the next.
+    static func handsTheTrackToItsStandbyAndBack() {
+        let first = entry(speed: 1)
+        first.baseVolume = 0.4
+        let second = first.copy(player: AVPlayer())
+        precondition(second.baseVolume == 0.4 && second.window.videoStartSec == 5)
+
+        let track = AudioOverlayTrack(sounding: first)
+        var stopped: [AudioOverlayEntry] = []
+        track.handOver { stopped.append($0) }
+        precondition(track.sounding === first && stopped.isEmpty, "no standby to take over")
+
+        track.standby = second
+        track.handOver { stopped.append($0) }
+        precondition(track.sounding === second && track.standby === first)
+        track.handOver { stopped.append($0) }
+        precondition(track.sounding === first && track.standby === second)
+        precondition(stopped.count == 2 && stopped[0] === first && stopped[1] === second)
     }
 
     /// A track whose slot starts at video second 5 and whose trim starts at

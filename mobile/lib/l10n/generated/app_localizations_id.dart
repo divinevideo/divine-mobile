@@ -7851,6 +7851,16 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoMetadataAnimatedStickersMissingUseStill => 'Pakai versi diam';
 
   @override
+  String get videoMetadataLooksMissingTitle => 'Nuansa tidak terunduh';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'Kami tidak bisa mengunduh salah satu nuansa di video ini. Coba lagi, atau lanjutkan tanpanya.';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'Lanjutkan tanpa nuansa';
+
+  @override
   String get videoMetadataGenerationFailed => 'Pembuatan gagal';
 
   @override
@@ -10424,9 +10434,6 @@ class AppLocalizationsId extends AppLocalizations {
       'Lihat frame pertama videomu dan akhiri di sana agar loop-nya mulus.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Grid';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Kamera ganda';
 
   @override
@@ -10446,6 +10453,13 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Jendela bidik';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Grid';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Menampilkan garis yang membagi gambar menjadi tiga bagian';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Waterpas';
@@ -14099,7 +14113,29 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorLoopFailed => 'Loop tidak bisa diperiksa. Coba lagi.';
 
   @override
-  String get videoEditorLoopNoMatch => 'Loop ini belum bisa diperbaiki';
+  String get videoEditorLoopUnavailableTitle =>
+      'Loop ini tidak bisa diselaraskan';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Selaraskan loop mencocokkan akhir videomu dengan awalnya, supaya berulang tanpa lompatan yang terlihat.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Di sini, gambar terakhir terlalu berbeda dari yang pertama. Hasilnya paling bagus kalau akhir videonya mirip dengan awalnya.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Fitur ini butuh klip video biasa, tanpa transisi, kurva kecepatan, masking, keyframe, foto, atau stop-motion.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Fitur ini hanya bisa untuk video hingga $seconds detik.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Editan terakhirmu masih diproses. Coba lagi sebentar lagi.';
 
   @override
   String get videoEditorKeyframeEffect => 'Efek';
@@ -14281,6 +14317,14 @@ class AppLocalizationsId extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return 'Kami tidak bisa mengunduh animasi untuk $names.';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'Kami tidak bisa mengunduh salah satu nuansa di video ini. Pratinjau diputar tanpanya.';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'Salah satu nuansa di video ini sudah tidak tersedia, jadi tidak ditampilkan.';
 
   @override
   String get videoEditorStickersStill => 'Diam';
@@ -17242,6 +17286,10 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get supporterBadgeLabel => 'Supporter';
+
+  @override
+  String get supporterStickerPacks =>
+      'Pendukung mendapat paket stiker tambahan untuk video dan obrolan.';
 
   @override
   String get supporterJoinLabel => 'Jadi pendukung';
@@ -20406,30 +20454,6 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get cameraTipsQuickTipEditorEffects =>
       'Gabungkan efek visual, filter, atau penyesuaian warna untuk tampilan loop yang unik.';
-
-  @override
-  String get videoRecorderModeHintCapture =>
-      'Rekam multi-klip dengan suara & efek';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'Ambil animasi frame demi frame';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Rekam loop layar terbagi bersama teman';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Tahan di mana saja untuk loop persegi 6 dtk';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Rekam hingga satu menit, diposting sebagai seri';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Alasan video Divine direkam di dalam aplikasi';
 
   @override
   String get videoRecorderShutterHintCapture =>

@@ -4,6 +4,31 @@ import 'package:test/test.dart';
 import 'helpers/generated_scene.dart';
 
 void main() {
+  group('LoopAlignmentRepository.outlook', () {
+    test('passes on what the client saw and finishes', () async {
+      final client = FakeClient()..seen = LoopRepairOutlook.alreadySmooth;
+      expect(await look(client), LoopRepairOutlook.alreadySmooth);
+      expect(client.finished, ['look']);
+    });
+    test('declines an unsupported edit without reading its video', () async {
+      final client = FakeClient();
+      expect(
+        await look(client, capability: LoopRepairCapability.unsupported),
+        LoopRepairOutlook.unsupported,
+      );
+      expect(client.looks, 0);
+    });
+    test('a cancelled look has no result', () async {
+      final client = FakeClient();
+      final repository = LoopAlignmentRepository(client: client);
+      client.duringLook = () => repository.cancel('look');
+      await expectLater(
+        look(client, repository: repository),
+        throwsA(isA<LoopAlignmentCancelled>()),
+      );
+      expect(client.finished, ['look']);
+    });
+  });
   group('LoopAlignmentRepository.repair', () {
     test('uncertain blank scene is no match and always finishes', () async {
       final client = FakeClient();
@@ -156,6 +181,18 @@ void main() {
   });
 }
 
+Future<LoopRepairOutlook> look(
+  FakeClient client, {
+  LoopRepairCapability capability = LoopRepairCapability.supported,
+  LoopAlignmentRepository? repository,
+}) => (repository ?? LoopAlignmentRepository(client: client)).outlook(
+  LoopRepairInput(
+    clips: [clip('a', end: const Duration(seconds: 1))],
+    revision: 'a',
+    capability: capability,
+  ),
+  taskId: 'look',
+);
 Future<LoopRepairResult> run(FakeClient c) =>
     LoopAlignmentRepository(client: c).repair(
       LoopRepairInput(
@@ -198,12 +235,24 @@ class FakeClient implements LoopAlignmentClient {
   List<LoopAlignmentPlan> candidates = [];
   List<LoopAlignmentPlan> rejected = [];
   bool smooth = false, inspectionFails = false, badDuration = false;
-  int samples = 4;
-  Future<void> Function()? duringInspection;
+  int samples = 4, looks = 0;
+  LoopRepairOutlook seen = LoopRepairOutlook.possible;
+  Future<void> Function()? duringInspection, duringLook;
   LoopSeamScores inspectionScores = const LoopSeamScores(
     difference: .01,
     motion: 0,
   );
+  @override
+  Future<LoopRepairOutlook> outlook(
+    LoopRepairInput i,
+    LoopAlignmentLimits l,
+    String id,
+  ) async {
+    looks++;
+    await duringLook?.call();
+    return seen;
+  }
+
   @override
   Future<LoopAnalysis> analyze(
     LoopRepairInput i,

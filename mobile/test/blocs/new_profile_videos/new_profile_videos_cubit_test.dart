@@ -12,12 +12,13 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart' show Event, Filter;
 import 'package:openvine/blocs/new_profile_videos/new_profile_videos_cubit.dart';
 import 'package:openvine/repositories/new_profile_videos_repository.dart';
+import 'package:openvine/repositories/profile_playback_history.dart';
 import 'package:openvine/repositories/profile_visits_repository.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../../helpers/test_pubkeys.dart';
 
-class _History extends Mock implements ProfileVisitsRepository {}
+class _History extends Mock implements ProfilePlaybackHistory {}
 
 class _Videos extends Mock implements VideosRepository {}
 
@@ -93,7 +94,7 @@ void main() {
     });
     repository = NewProfileVideosRepository(
       history: history,
-      videos: () => videos,
+      videos: () => videos.watchVideosByAuthors,
     );
     addTearDown(repository.close);
   });
@@ -465,7 +466,7 @@ void main() {
         expect(avatar.state.videos, isEmpty);
         final reopened = NewProfileVideosRepository(
           history: history,
-          videos: () => videos,
+          videos: () => videos.watchVideosByAuthors,
         );
         addTearDown(reopened.close);
         stub(Stream.value([first]));
@@ -488,7 +489,7 @@ void main() {
         now = DateTime.fromMillisecondsSinceEpoch(4500);
         NewProfileVideosRepository open() => NewProfileVideosRepository(
           history: stored,
-          videos: () => videos,
+          videos: () => videos.watchVideosByAuthors,
         );
         final original = open();
         final addressed = first.copyWith(addressableDTag: 'publication');
@@ -592,7 +593,7 @@ void main() {
     NewProfileVideosRepository open() {
       final pending = NewProfileVideosRepository(
         history: history,
-        videos: () => source,
+        videos: () => source.watchVideosByAuthors,
       );
       addTearDown(pending.close);
       return pending;
@@ -626,7 +627,7 @@ void main() {
       );
       final pending = NewProfileVideosRepository(
         history: history,
-        videos: () => filtered,
+        videos: () => filtered.watchVideosByAuthors,
       );
       addTearDown(pending.close);
       respond([cached], []);
@@ -705,7 +706,7 @@ void main() {
         );
         final pending = NewProfileVideosRepository(
           history: history,
-          videos: () => filtered,
+          videos: () => filtered.watchVideosByAuthors,
         );
         addTearDown(pending.close);
 

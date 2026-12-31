@@ -3,13 +3,10 @@ import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:notification_repository/notification_repository.dart';
-import 'package:profile_repository/profile_repository.dart';
 import 'package:rxdart/rxdart.dart' hide NotificationKind;
 import 'package:test/test.dart';
 
 class _Api extends Mock implements FunnelcakeApiClient {}
-
-class _Profiles extends Mock implements ProfileRepository {}
 
 class _Dao extends Mock implements NotificationsDao {}
 
@@ -50,7 +47,7 @@ void main() {
       when(local.refresh).thenAnswer((_) async {});
       repository = NotificationRepository(
         funnelcakeApiClient: api,
-        profileRepository: _Profiles(),
+        fetchProfiles: ({required pubkeys}) async => {},
         notificationsDao: dao,
         userPubkey: 'a' * 64,
         localNotifications: local,

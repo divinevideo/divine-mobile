@@ -24,7 +24,7 @@ final communityContentLabelRepositoryProvider =
       if (profileRepository == null) return null;
       return CommunityContentLabelRepository(
         nostrClient: ref.watch(nostrServiceProvider),
-        profileRepository: profileRepository,
+        resolveDivineIdentity: profileRepository.resolveDivineIdentity,
       );
     });
 

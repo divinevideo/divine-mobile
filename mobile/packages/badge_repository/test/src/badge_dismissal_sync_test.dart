@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:account_state_repository/account_state_repository.dart';
 import 'package:badge_repository/src/badge_account_state_closed_exception.dart';
 import 'package:badge_repository/src/badge_dismissal_sync.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -112,15 +113,82 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     phonePreferences = await SharedPreferences.getInstance();
     phone = BadgeDismissalSync(
+      createAccountState: AccountStateRepository.new,
       client: client,
       preferences: phonePreferences,
       signer: () => signer,
     );
     SharedPreferences.setMockInitialValues({});
     desktop = BadgeDismissalSync(
+      createAccountState: AccountStateRepository.new,
       client: client,
       preferences: await SharedPreferences.getInstance(),
       signer: () => signer,
+    );
+  });
+
+  group('account state settings', () {
+    test(
+      'keep reading and writing the dismissals that are already saved',
+      () async {
+        final opened = <Map<String, Object?>>[];
+        final sync = BadgeDismissalSync(
+          client: client,
+          preferences: phonePreferences,
+          signer: () => signer,
+          createAccountState:
+              ({
+                required nostrClient,
+                required sharedPreferences,
+                required pubkey,
+                required signer,
+                required namespace,
+                required payloadEntriesKey,
+                required entryValueKey,
+                required cacheKeyPrefix,
+              }) {
+                opened.add({
+                  'pubkey': pubkey,
+                  'namespace': namespace,
+                  'payloadEntriesKey': payloadEntriesKey,
+                  'entryValueKey': entryValueKey,
+                  'cacheKeyPrefix': cacheKeyPrefix,
+                });
+                return AccountStateRepository(
+                  nostrClient: nostrClient,
+                  sharedPreferences: sharedPreferences,
+                  pubkey: pubkey,
+                  signer: signer,
+                  namespace: namespace,
+                  payloadEntriesKey: payloadEntriesKey,
+                  entryValueKey: entryValueKey,
+                  cacheKeyPrefix: cacheKeyPrefix,
+                );
+              },
+        );
+        addTearDown(sync.close);
+
+        await sync.setHidden(pubkey, const {}, coordinate, hidden: true);
+        await sync.synchronize(pubkey);
+
+        // Installed apps and other devices already use these exact values.
+        expect(
+          opened,
+          equals([
+            {
+              'pubkey': pubkey,
+              'namespace': 'divine:badge-dismissals',
+              'payloadEntriesKey': 'decisions',
+              'entryValueKey': 'hidden',
+              'cacheKeyPrefix': 'badge_dismissal_event_',
+            },
+          ]),
+        );
+        expect(
+          phonePreferences.getKeys(),
+          contains(startsWith('badge_dismissal_event_$pubkey')),
+        );
+      },
     );
   });
 
@@ -135,6 +203,7 @@ void main() {
           () => preferences.setStringList(any(), any()),
         ).thenAnswer((_) async => saved);
         final sync = BadgeDismissalSync(
+          createAccountState: AccountStateRepository.new,
           client: client,
           preferences: preferences,
           signer: () => signer,
@@ -177,6 +246,7 @@ void main() {
         });
         final closers = <String, Future<void> Function()>{};
         final sync = BadgeDismissalSync(
+          createAccountState: AccountStateRepository.new,
           client: client,
           preferences: preferences,
           signer: () => signer,
@@ -212,6 +282,7 @@ void main() {
         ).thenAnswer((_) async => true);
         final drains = <Future<void>>[];
         final sync = BadgeDismissalSync(
+          createAccountState: AccountStateRepository.new,
           client: client,
           preferences: preferences,
           signer: () => signer,
@@ -233,6 +304,7 @@ void main() {
       final drains = <Future<void>>[];
       final registered = <String>[];
       final sync = BadgeDismissalSync(
+        createAccountState: AccountStateRepository.new,
         client: client,
         preferences: preferences,
         signer: () => signer,
@@ -256,6 +328,7 @@ void main() {
       () async {
         final closers = <String, Future<void> Function()>{};
         final sync = BadgeDismissalSync(
+          createAccountState: AccountStateRepository.new,
           client: client,
           preferences: phonePreferences,
           signer: () => signer,
@@ -290,6 +363,7 @@ void main() {
     setUp(() {
       closers = {};
       sync = BadgeDismissalSync(
+        createAccountState: AccountStateRepository.new,
         client: client,
         preferences: phonePreferences,
         signer: () => signer,
@@ -401,6 +475,7 @@ void main() {
           coordinate,
         });
         phone = BadgeDismissalSync(
+          createAccountState: AccountStateRepository.new,
           client: client,
           preferences: phonePreferences,
           signer: () => signer,
@@ -621,6 +696,7 @@ void main() {
         await flushedSetHidden(phone, pubkey, {}, coordinate, hidden: true);
         relayEvents.clear();
         phone = BadgeDismissalSync(
+          createAccountState: AccountStateRepository.new,
           client: client,
           preferences: phonePreferences,
           signer: () => signer,
@@ -665,6 +741,7 @@ void main() {
         final otherSigner = LocalNostrSigner('2'.padLeft(64, '0'));
         final otherPubkey = (await otherSigner.getPublicKey())!;
         final otherAccount = BadgeDismissalSync(
+          createAccountState: AccountStateRepository.new,
           client: client,
           preferences: phonePreferences,
           signer: () => otherSigner,
@@ -817,6 +894,7 @@ void main() {
 
     test('an unavailable signer does not prevent viewing badges', () async {
       final unavailable = BadgeDismissalSync(
+        createAccountState: AccountStateRepository.new,
         client: client,
         preferences: phonePreferences,
         signer: () => throw StateError('no active signer'),
@@ -826,6 +904,7 @@ void main() {
 
     test('a signer for another identity cannot publish a decision', () async {
       final mismatch = BadgeDismissalSync(
+        createAccountState: AccountStateRepository.new,
         client: client,
         preferences: phonePreferences,
         signer: () => LocalNostrSigner('2'.padLeft(64, '0')),
@@ -886,6 +965,7 @@ void main() {
         ).thenAnswer((_) async => false);
         when(() => preferences.remove(any())).thenAnswer((_) async => true);
         final brokenCache = BadgeDismissalSync(
+          createAccountState: AccountStateRepository.new,
           client: client,
           preferences: preferences,
           signer: () => signer,
@@ -994,6 +1074,7 @@ void main() {
         timedOut = true;
         expect(await phone.load(pubkey, {}), {otherCoordinate});
         final restarted = BadgeDismissalSync(
+          createAccountState: AccountStateRepository.new,
           client: client,
           preferences: phonePreferences,
           signer: () => signer,

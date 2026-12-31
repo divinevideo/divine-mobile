@@ -58,6 +58,7 @@ import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/mention_resolution_service.dart';
 import 'package:openvine/services/video_editor/captured_chroma_key_baker.dart';
 import 'package:openvine/services/video_editor/draft_render_parameters_service.dart';
+import 'package:openvine/services/video_editor/look_tables.dart';
 import 'package:openvine/services/video_editor/sticker_frames.dart';
 import 'package:openvine/services/video_editor/stop_motion_render_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
@@ -68,6 +69,7 @@ import 'package:openvine/services/video_publish/series_part_cutter.dart';
 import 'package:openvine/services/video_publish/series_parts_publish.dart';
 import 'package:openvine/services/video_publish/video_publish_service.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/video_editor/effects_editor/looks_missing_sheet.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/animated_stickers_missing_sheet.dart';
 import 'package:pro_image_editor/pro_image_editor.dart' show CompleteParameters;
 import 'package:pro_video_editor/pro_video_editor.dart'
@@ -791,7 +793,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
 
         final (DivineVideoClip, String?) result;
         try {
-          result = await _renderAskingAboutStickers(
+          result = await _renderAskingAboutMissingFiles(
             clips: await bakePendingCapturedChromaKeys(
               draft.clips,
               ref.read(clipManagerProvider.notifier).bakeCapturedChromaKey,
@@ -808,8 +810,9 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
           // A draft whose stop-motion assembly failed has its own copy, a
           // device out of storage gets the same message an upload would
           // (#7125), a sound that could not be fetched gets the
-          // server-unreachable one, an animated sticker the user chose neither
-          // to retry nor to keep still says it is missing, and more detached
+          // server-unreachable one, an animated sticker or a look the user
+          // chose neither to retry nor to do without says it is missing, and
+          // more detached
           // clips than the device can decode send the user to the editor to put
           // some back: there is no timeline here (#10141).
           final l10n = currentAppL10n(sharedPreferences);
@@ -830,6 +833,10 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
             VideoRenderFailureReason.stickerUnavailable => (
               l10n.videoMetadataAnimatedStickersMissingTitle,
               'render_sticker_unavailable',
+            ),
+            VideoRenderFailureReason.lookUnavailable => (
+              l10n.videoMetadataLooksMissingTitle,
+              'render_look_unavailable',
             ),
             VideoRenderFailureReason.tooManyDetachedClips => (
               l10n.publishErrorDraftTooManyDetachedClips,
@@ -1106,31 +1113,41 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     }
   }
 
-  /// Renders the draft, asking what to do each time animated stickers did not
-  /// download: try again, or go on with their still version.
+  /// Renders the draft, asking what to do each time a look or animated
+  /// stickers did not download: try again, or go on without the look and with
+  /// the stickers' still version.
   ///
   /// Throws as [VideoEditorRenderService.renderVideoToClip] does. The
-  /// [StickersUnavailableException] only gets through once the user dismissed
-  /// the question, or where there is no screen to ask on.
-  Future<(DivineVideoClip, String?)> _renderAskingAboutStickers({
+  /// [LooksUnavailableException] and the [StickersUnavailableException] only
+  /// get through once the user dismissed the question, or where there is no
+  /// screen to ask on.
+  Future<(DivineVideoClip, String?)> _renderAskingAboutMissingFiles({
     required List<DivineVideoClip> clips,
     required Map<String, dynamic> editorStateHistory,
     required CompleteParameters? parameters,
     required String taskId,
     required Duration maxOutputDuration,
-  }) => renderWithStickerFallback(
+  }) => renderWithLookFallback(
     parameters: parameters,
-    render: (parameters) => VideoEditorRenderService.renderVideoToClip(
-      clips: clips,
+    render: (parameters) => renderWithStickerFallback(
       parameters: parameters,
-      editorStateHistory: editorStateHistory,
-      taskId: taskId,
-      maxOutputDuration: maxOutputDuration,
+      render: (parameters) => VideoEditorRenderService.renderVideoToClip(
+        clips: clips,
+        parameters: parameters,
+        editorStateHistory: editorStateHistory,
+        taskId: taskId,
+        maxOutputDuration: maxOutputDuration,
+      ),
+      choose: (missing) async {
+        final context = NavigatorKeys.root.currentContext;
+        if (context == null || !context.mounted) return null;
+        return showAnimatedStickersMissingSheet(context, missing);
+      },
     ),
-    choose: (missing) async {
+    choose: () async {
       final context = NavigatorKeys.root.currentContext;
       if (context == null || !context.mounted) return null;
-      return showAnimatedStickersMissingSheet(context, missing);
+      return showLooksMissingSheet(context);
     },
   );
 

@@ -22,7 +22,7 @@ void main() {
       profileRepository = _MockProfileRepository();
       repository = BlueskyCrosspostRepository(
         apiClient: apiClient,
-        profileRepository: profileRepository,
+        lookupUsername: profileRepository.lookupUsernameByPubkey,
       );
       when(
         () => profileRepository.lookupUsernameByPubkey(

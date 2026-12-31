@@ -13,9 +13,11 @@ import 'package:openvine/features/creator_highlights/invite_friends_screen.dart'
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/observability/editor_ready_trace.dart';
 import 'package:openvine/router/back_swipe_page.dart';
+import 'package:openvine/router/editor_metadata_page.dart';
 import 'package:openvine/router/fade_upwards_page.dart';
 import 'package:openvine/router/navigator_keys.dart';
 import 'package:openvine/router/pooled_fullscreen_feed_route.dart';
+import 'package:openvine/router/recorder_editor_page.dart';
 import 'package:openvine/router/recorder_sound_selection.dart';
 import 'package:openvine/router/route_error_screen.dart';
 import 'package:openvine/router/routes/route_extras.dart';
@@ -35,6 +37,8 @@ import 'package:openvine/screens/video_metadata/video_metadata_edit_screen.dart'
 import 'package:openvine/screens/video_metadata/video_metadata_screen.dart';
 import 'package:openvine/screens/video_recorder_screen.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/widgets/editor_metadata_flight/editor_metadata_flight.dart';
+import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_opening.dart';
 import 'package:openvine/widgets/release_cached_images_on_dispose.dart';
 import 'package:videos_repository/videos_repository.dart';
 
@@ -309,8 +313,21 @@ class VideoEditorRouteData extends GoRouteData with $VideoEditorRouteData {
   final String? from;
 
   /// The in-memory analytics session of a confirmed library reaction, or the
-  /// [EditorOpenRequest] of the recorder's "Next", if any.
+  /// [RecorderEditorOpening] of the recorder's "Next", if any.
   final Object? $extra;
+
+  /// Opened from the recorder, the editor grows out of its clip button. Any
+  /// other way it takes the platform's page transition.
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) {
+    final opening = extraAs<RecorderEditorOpening>($extra);
+    if (kIsWeb || opening == null) return super.buildPage(context, state);
+    return recorderEditorPage(
+      state: state,
+      opening: opening,
+      child: build(context, state),
+    );
+  }
 
   /// Drafts and clips live on the device, so on the web this answers as the
   /// Library does there. That also keeps the editor out of the web bundle,
@@ -365,11 +382,28 @@ class VideoMetadataRouteData extends GoRouteData with $VideoMetadataRouteData {
   const VideoMetadataRouteData({
     @TypedQueryParameter(name: VideoMetadataScreen.draftModeQueryParameter)
     this.mode,
+    this.$extra,
   });
 
   /// The draft editor's recorder mode, as read by
   /// [VideoMetadataScreen.draftModeFromName]; absent for a recorder flow.
   final String? mode;
+
+  /// The [EditorMetadataFlight] of the editor's "Done", if any.
+  final Object? $extra;
+
+  /// Opened from the editor, its video shrinks to the cover. Any other way the
+  /// screen takes the platform's page transition.
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) {
+    final flight = extraAs<EditorMetadataFlight>($extra);
+    if (flight == null) return super.buildPage(context, state);
+    return editorMetadataPage(
+      state: state,
+      flight: flight,
+      child: build(context, state),
+    );
+  }
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>

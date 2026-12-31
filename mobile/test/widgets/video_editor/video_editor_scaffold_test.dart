@@ -19,6 +19,7 @@ import 'package:openvine/blocs/video_editor/filter_editor/video_editor_filter_bl
 import 'package:openvine/blocs/video_editor/filter_favorites/filter_favorites_cubit.dart';
 import 'package:openvine/blocs/video_editor/last_editor_tool/last_editor_tool_cubit.dart';
 import 'package:openvine/blocs/video_editor/layer_tracking/layer_tracking_cubit.dart';
+import 'package:openvine/blocs/video_editor/loop_availability/loop_availability_cubit.dart';
 import 'package:openvine/blocs/video_editor/loop_suggestion/loop_suggestion_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/blocs/video_editor/style_clipboard/style_clipboard_cubit.dart';
@@ -30,12 +31,17 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
+import 'package:openvine/providers/recorder_start_frame_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/repositories/editor_view_repository.dart';
 import 'package:openvine/repositories/effect_shortcuts_repository.dart';
 import 'package:openvine/repositories/filter_favorites_repository.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/widgets/branded_loading_scaffold.dart';
+import 'package:openvine/widgets/editor_metadata_flight/editor_metadata_flight_host.dart';
+import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_flying_picture.dart';
+import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_landing.dart';
+import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_opening.dart';
 import 'package:openvine/widgets/video_editor/captions_editor/captions_editor_layout.dart';
 import 'package:openvine/widgets/video_editor/draw_editor/video_editor_draw_bottom_bar.dart';
 import 'package:openvine/widgets/video_editor/draw_editor/video_editor_draw_censor_tools.dart';
@@ -44,6 +50,7 @@ import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect
 import 'package:openvine/widgets/video_editor/filter_editor/video_editor_filter_bottom_bar.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas_inset.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_finish_listener.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_glass.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_main_bottom_bar.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_main_overlay_actions.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_remove_area.dart';
@@ -60,6 +67,8 @@ import 'package:pro_video_editor/pro_video_editor.dart'
     show ChromaKey, EditorVideo;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../helpers/editor_metadata_flight.dart';
+import '../../helpers/fake_effect_catalog.dart';
 import '../../helpers/video_editor/loop_repair.dart';
 
 class _MockClipEditorBloc extends MockBloc<ClipEditorEvent, ClipEditorState>
@@ -214,11 +223,18 @@ void main() {
                   create: (_) =>
                       LoopSuggestionCubit(repository: noMatchLoopRepository()),
                 ),
+              BlocProvider(
+                create: (_) =>
+                    LoopAvailabilityCubit(repository: noMatchLoopRepository()),
+              ),
               if (drawBloc != null)
                 BlocProvider<VideoEditorDrawBloc>.value(value: drawBloc),
               if (tuneBloc != null)
                 BlocProvider<VideoEditorTuneBloc>.value(value: tuneBloc),
-              if (effectsCubit != null) ...[
+              emptyEffectCatalogProvider(),
+              if (effectsCubit == null)
+                BlocProvider(create: (_) => VideoEditorEffectsCubit())
+              else ...[
                 BlocProvider<VideoEditorEffectsCubit>.value(
                   value: effectsCubit,
                 ),
@@ -273,6 +289,237 @@ void main() {
 
       expect(find.byType(BrandedLoadingScaffold), findsOneWidget);
       expect(find.byType(VideoEditorMainBottomBar), findsNothing);
+    });
+
+    group('opened out of the recorder', () {
+      /// The scaffold in a flight whose surroundings arrive with [arrival].
+      Future<RecorderEditorFlight> pumpInFlight(
+        WidgetTester tester,
+        AnimationController arrival,
+      ) async {
+        addTearDown(arrival.dispose);
+        final flight = RecorderEditorFlight(
+          opening: RecorderEditorOpening(
+            firstClip: null,
+            startFrame: RecorderStartFrame(),
+          ),
+          motion: kAlwaysCompleteAnimation,
+          pictureOpacity: kAlwaysCompleteAnimation,
+          arrival: arrival,
+        );
+        addTearDown(flight.dispose);
+        await tester.pumpWidget(
+          RecorderEditorFlightScope(
+            flight: flight,
+            child: buildWidget(
+              isLoading: true,
+              clipBlocOverride: clipBlocWithClip(),
+            ),
+          ),
+        );
+        await tester.pump();
+        return flight;
+      }
+
+      testWidgets('draws the flying picture below the dock', (tester) async {
+        final arrival = AnimationController(vsync: tester);
+        await pumpInFlight(tester, arrival);
+        final dock = find.byType(VideoEditorMainBottomBar);
+        Color? background() => tester
+            .widget<Scaffold>(find.byType(Scaffold).first)
+            .backgroundColor;
+
+        // Later in the tree is drawn on top, throughout the scaffold.
+        final layers = find
+            .byWidgetPredicate(
+              (widget) =>
+                  widget is RecorderEditorFlyingPicture ||
+                  widget is VideoEditorMainBottomBar,
+            )
+            .evaluate()
+            .map((element) => element.widget.runtimeType);
+        expect(layers.last, VideoEditorMainBottomBar);
+        expect(layers, contains(RecorderEditorFlyingPicture));
+
+        // The background fades in under the picture, the dock slides over it.
+        expect(background()?.a, equals(0));
+        expect(tester.getRect(dock).top, greaterThanOrEqualTo(600));
+
+        arrival.value = 1;
+        await tester.pump();
+        expect(background()?.a, equals(1));
+        expect(tester.getRect(dock).bottom, lessThanOrEqualTo(600));
+      });
+
+      testWidgets('draws it over the timeline too, but only there', (
+        tester,
+      ) async {
+        final arrival = AnimationController(vsync: tester, value: 0.5);
+        await pumpInFlight(tester, arrival);
+        final overTimeline = find.descendant(
+          of: find.byType(ClipRect),
+          matching: find.byType(RecorderEditorFlyingPicture),
+        );
+
+        expect(find.byType(RecorderEditorFlyingPicture), findsNWidgets(2));
+        expect(overTimeline, findsOneWidget);
+        // Not faded along with the timeline below it.
+        expect(
+          find.ancestor(
+            of: overTimeline,
+            matching: find.descendant(
+              of: find.byType(RecorderEditorFlightScope),
+              matching: find.byWidgetPredicate(
+                (widget) => widget is Opacity && widget.opacity < 1,
+              ),
+            ),
+          ),
+          findsNothing,
+        );
+      });
+
+      testWidgets('leaves the picture to one copy once the timeline is gone', (
+        tester,
+      ) async {
+        final arrival = AnimationController(vsync: tester);
+        await pumpInFlight(tester, arrival);
+        bool hasAncestor(Element copy, bool Function(Widget) test) {
+          var found = false;
+          copy.visitAncestorElements((ancestor) {
+            found = test(ancestor.widget);
+            return !found;
+          });
+          return found;
+        }
+
+        bool hidden(Element copy) => hasAncestor(
+          copy,
+          (widget) => widget is Opacity && widget.opacity == 0,
+        );
+        final copies = find
+            .byType(RecorderEditorFlyingPicture)
+            .evaluate()
+            .toList();
+        final overTimeline = copies
+            .where((copy) => hasAncestor(copy, (widget) => widget is ClipRect))
+            .toList();
+        final belowTimeline = copies
+            .where((copy) => !overTimeline.contains(copy))
+            .toList();
+
+        // Nothing of the timeline hides the copy below it now. Both would
+        // double the picture where it fades into the clip button.
+        expect(overTimeline, hasLength(1));
+        expect(belowTimeline, hasLength(1));
+        expect(hidden(belowTimeline.single), isFalse);
+        expect(hidden(overTimeline.single), isTrue);
+      });
+
+      // The dock and the buttons at the top share one blur. Fading one of them
+      // makes it the blur of the fading layer, and the dock flashes.
+      testWidgets('never fades a part that shares its blur', (tester) async {
+        final arrival = AnimationController(vsync: tester, value: 0.5);
+        final flight = await pumpInFlight(tester, arrival);
+        Iterable<double> fades() => find
+            .ancestor(
+              of: find.byType(VideoEditorGlass),
+              matching: find.descendant(
+                of: find.byType(RecorderEditorFlightScope),
+                matching: find.byWidgetPredicate(
+                  (widget) => widget is FadeTransition || widget is Opacity,
+                ),
+              ),
+            )
+            .evaluate()
+            .map(
+              (element) => switch (element.widget) {
+                FadeTransition(:final opacity) => opacity.value,
+                Opacity(:final opacity) => opacity,
+                _ => 1,
+              },
+            );
+        expect(find.byType(VideoEditorGlass), findsAtLeast(2));
+        expect(fades(), isNotEmpty);
+        expect(fades(), everyElement(equals(1)));
+
+        flight.land();
+        await tester.pump();
+        await tester.pump(RecorderEditorFlight.handOverDuration ~/ 2);
+
+        expect(fades(), everyElement(equals(1)));
+      });
+    });
+
+    group('left for the post details', () {
+      /// The scaffold with its video on the way along [route].
+      Future<void> pumpInFlight(
+        WidgetTester tester,
+        AnimationController route,
+      ) async {
+        addTearDown(route.dispose);
+        await tester.pumpWidget(
+          buildWidget(isLoading: true, clipBlocOverride: clipBlocWithClip()),
+        );
+        await tester.pump();
+        tester
+            .state<EditorMetadataFlightHostState>(
+              find.byType(EditorMetadataFlightHost),
+            )
+            .show(
+              testEditorMetadataFlight(
+                route: route,
+                canvasFrame: const Rect.fromLTWH(300, 0, 200, 400),
+              ),
+            );
+        await tester.pump();
+      }
+
+      testWidgets('draws the leaving video below the dock, which slides away', (
+        tester,
+      ) async {
+        final route = AnimationController(vsync: tester);
+        await pumpInFlight(tester, route);
+        final dock = find.byType(VideoEditorMainBottomBar);
+
+        final layers = find
+            .byWidgetPredicate(
+              (widget) =>
+                  widget is EditorMetadataFlyingPicture ||
+                  widget is VideoEditorMainBottomBar,
+            )
+            .evaluate()
+            .map((element) => element.widget.runtimeType);
+        expect(layers, [EditorMetadataFlyingPicture, VideoEditorMainBottomBar]);
+        expect(tester.getRect(dock).bottom, lessThanOrEqualTo(600));
+
+        route.value = 0.5;
+        await tester.pump();
+        expect(tester.getRect(dock).top, greaterThanOrEqualTo(600));
+      });
+
+      testWidgets('never fades a part that shares its blur', (tester) async {
+        final route = AnimationController(vsync: tester);
+        await pumpInFlight(tester, route);
+        route.value = 0.2;
+        await tester.pump();
+
+        final fades = [
+          for (final glass in find.byType(VideoEditorGlass).evaluate())
+            for (final fade
+                in find
+                    .ancestor(
+                      of: find.byElementPredicate((e) => identical(e, glass)),
+                      matching: find.descendant(
+                        of: find.byType(EditorMetadataFlightHost),
+                        matching: find.byType(Opacity),
+                      ),
+                    )
+                    .evaluate())
+              (fade.widget as Opacity).opacity,
+        ];
+        expect(find.byType(VideoEditorGlass), findsAtLeast(2));
+        expect(fades, everyElement(equals(1)));
+      });
     });
 
     for (final (name, theme, ink) in [

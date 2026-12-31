@@ -17,6 +17,7 @@ import 'package:models/models.dart' show AudioEvent, AudioSourceKind;
 import 'package:openvine/blocs/video_editor/audio_visualizer/video_editor_audio_visualizer_cubit.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/draw_editor/video_editor_draw_bloc.dart';
+import 'package:openvine/blocs/video_editor/effect_catalog/effect_catalog_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/blocs/video_editor/filter_editor/video_editor_filter_bloc.dart';
 import 'package:openvine/blocs/video_editor/loop_suggestion/loop_suggestion_cubit.dart';
@@ -50,6 +51,7 @@ import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/interactive_card_placement.dart';
 import 'package:openvine/models/video_editor/live_equalizer.dart';
 import 'package:openvine/models/video_editor/live_volume.dart';
+import 'package:openvine/models/video_editor/remote_look.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/observability/editor_ready_trace.dart';
@@ -77,6 +79,8 @@ import 'package:openvine/utils/mounted_post_frame.dart';
 import 'package:openvine/utils/path_resolver.dart';
 import 'package:openvine/utils/video_editor_playhead.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/editor_metadata_flight/editor_metadata_flight_host.dart';
+import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_landing.dart';
 import 'package:openvine/widgets/video_editor/detached_clip/detached_clip_player.dart';
 import 'package:openvine/widgets/video_editor/detached_clip/detached_clip_player_registry.dart';
 import 'package:openvine/widgets/video_editor/draw_editor/paint_editor_stroke_width.dart';
@@ -2804,6 +2808,9 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   /// and `adjustVideoEffectsOf`); while the Adjust editor is open its sliders
   /// stand in for them.
   ///
+  /// A look that is not in the app shows once its color table is here (see
+  /// `RemoteLookListener`).
+  ///
   /// An effect limited to a shape brings it along (see [_frameEffectMaskPieces]).
   /// Unlike in the export, the effects run through every clip, also past
   /// where the export stops (see `TransitionTimelineMap.throughAllClips`).
@@ -2813,8 +2820,13 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     final isTuning =
         context.read<VideoEditorMainBloc>().state.openSubEditor ==
         SubEditorType.tune;
+    final looks = context.read<EffectCatalogCubit>().state;
     final effects = [
-      ...customVideoEffectsInRenderOrder(state.previewCustomEffects),
+      ...withLookTables(
+        customVideoEffectsInRenderOrder(state.previewCustomEffects),
+        tablePaths: looks.tablePaths,
+        blocked: looks.blockedLooks,
+      ),
       ...previewAdjustVideoEffects(
         applied:
             VideoEditorScope.of(
@@ -3631,6 +3643,12 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
       category: LogCategory.video,
     );
     final done = ++_doneGeneration;
+    // A collaborative room's part goes back to its room, not to a post.
+    final part = ref.read(collabRoomPartProvider);
+    final partRoomId = part != null && part.isActive ? part.roomId : null;
+    // Taken first, while the video still shows.
+    final host = EditorMetadataFlightHost.maybeOf(context);
+    final flight = partRoomId == null ? host?.takeOff() : null;
     // A stop-motion composition has no native player — its playback is
     // [_stopMotionClock], whose playing state lives in the bloc. Read before
     // _stopMotionClock.pause() below clears it.
@@ -3667,18 +3685,20 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     final previewReleased = scope.previewReleasedNotifier;
     final gate = _decoderReleaseGate = Completer<void>();
     _isMetadataRouteActive = true;
-    // A collaborative room's part goes back to its room, not to a post.
-    final part = ref.read(collabRoomPartProvider);
-    final partRoomId = part != null && part.isActive ? part.roomId : null;
     final navigation = context.push(
       partRoomId != null
           ? RoutePaths.collabRoomPartFor(partRoomId)
           : VideoMetadataScreen.pathForDraft(
               isStopMotion: _isStopMotionComposition,
             ),
+      extra: flight,
     );
     try {
-      await (awaitCover?.call() ??
+      await (flight?.covered.timeout(
+            VideoEditorConstants.coverTransitionTimeout,
+            onTimeout: () {},
+          ) ??
+          awaitCover?.call() ??
           awaitPushTransition(
             context,
             timeout: VideoEditorConstants.coverTransitionTimeout,
@@ -3702,6 +3722,28 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
       if (mounted) layerCapture?.value = false;
     }
     if (!mounted) return;
+    try {
+      await _resumeAfterMetadata(
+        done: done,
+        wasPlaying: wasPlaying,
+        resumePosition: resumePosition,
+        previewReleased: previewReleased,
+      );
+    } finally {
+      if (flight != null) {
+        _runDetached(host!.handBack(flight), 'show the video again');
+      }
+    }
+  }
+
+  /// Rebuilds the preview at [resumePosition] once the editor is back from the
+  /// metadata screen, and lets it play on if it [wasPlaying].
+  Future<void> _resumeAfterMetadata({
+    required int done,
+    required bool wasPlaying,
+    required Duration resumePosition,
+    required ValueNotifier<bool>? previewReleased,
+  }) async {
     // Stop-motion has no player to rebuild (_clipPaths is empty, which the
     // guard below would take as "nothing to resume"); restarting
     // [_stopMotionClock] is the whole resume, apart from the detached clips.
@@ -3739,6 +3781,11 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     if (mounted && wasPlaying) {
       await _videoPlayer?.play();
     }
+    // Until then the canvas shows the clip's first frame.
+    await _videoPlayer?.firstFrameRendered.timeout(
+      VideoEditorConstants.previewFirstFrameTimeout,
+      onTimeout: () => false,
+    );
   }
 
   /// Keeps an [InterruptedRenderMonitor] marker open while pro_image_editor
@@ -4006,6 +4053,18 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                 current.previewCustomEffects,
               ) ||
               !listEquals(previous.beats, current.beats),
+          listener: (context, state) => _syncFrameEffects(),
+        ),
+        // A look that is not in the app shows as soon as its table is here.
+        BlocListener<EffectCatalogCubit, EffectCatalogState>(
+          listenWhen: (previous, current) =>
+              context
+                  .read<VideoEditorEffectsCubit>()
+                  .state
+                  .previewCustomEffects
+                  .any((effect) => isRemoteLookId(effect.id)) &&
+              (previous.tablePaths != current.tablePaths ||
+                  previous.catalog != current.catalog),
           listener: (context, state) => _syncFrameEffects(),
         ),
         // An effect that follows the sound needs it read.
@@ -4705,6 +4764,15 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                   renderSize: widget.renderSize,
                   bodySize: widget.bodySize,
                   targetAspectRatio: targetAspectRatio,
+                  // A new session shows its takes the way they were recorded;
+                  // one with a history has filters of its own. The picture
+                  // flying in from the recorder shows the recorded look either
+                  // way, so it stays until the video takes over.
+                  look:
+                      _initStateHistory == null ||
+                          RecorderEditorFlightScope.maybeOf(context) != null
+                      ? clip.captureLook
+                      : null,
                 ),
               ),
             ),
@@ -5086,13 +5154,19 @@ class _CanvasFitter extends ConsumerWidget {
             child: VideoEditorCutAreaOverlay(
               child: HitTestExpander(
                 visibleSize: geometry.targetSize,
-                child: VideoEditorCanvasFit(
+                child: RecorderEditorLandingTarget(
                   geometry: geometry,
-                  child: Navigator(
-                    clipBehavior: Clip.none,
-                    onGenerateRoute: (_) => PageRouteBuilder(
-                      pageBuilder: (_, _, _) =>
-                          builder(bodySize, geometry.renderSize),
+                  child: EditorMetadataCanvasTarget(
+                    geometry: geometry,
+                    child: VideoEditorCanvasFit(
+                      geometry: geometry,
+                      child: Navigator(
+                        clipBehavior: Clip.none,
+                        onGenerateRoute: (_) => PageRouteBuilder(
+                          pageBuilder: (_, _, _) =>
+                              builder(bodySize, geometry.renderSize),
+                        ),
+                      ),
                     ),
                   ),
                 ),

@@ -22,7 +22,7 @@ import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/router/route_error_screen.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/utils/detached_future.dart';
-import 'package:openvine/widgets/video_editor/sticker_editor/animated_sticker_render_prompt.dart';
+import 'package:openvine/widgets/video_editor/missing_files_render_prompt.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Wires the editor's render and a [CollabRoomPartCubit] for [roomId].
@@ -117,7 +117,7 @@ class _CollabRoomPartPageState extends ConsumerState<CollabRoomPartPage> {
               category: LogCategory.video,
             );
           },
-          child: AnimatedStickerRenderPrompt(
+          child: MissingFilesRenderPrompt(
             child: _UploadsAhead(
               videoPath: shown?.video?.file?.path,
               child: CollabRoomPartView(

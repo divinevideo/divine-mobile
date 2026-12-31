@@ -2473,19 +2473,21 @@ final class DivineVideoPlayerPlaybackEndTests: XCTestCase {
     let manager = try XCTUnwrap(
       Mirror(reflecting: instance).descendant("audioOverlayManager") as? AudioOverlayManager
     )
-    let entries = try XCTUnwrap(
-      Mirror(reflecting: manager).descendant("overlays") as? [AudioOverlayEntry]
+    let tracks = try XCTUnwrap(
+      Mirror(reflecting: manager).descendant("tracks") as? [AudioOverlayTrack]
     )
-    let overlay = try XCTUnwrap(entries.first?.player)
+    let track = try XCTUnwrap(tracks.first)
+    // Its two players take turns, as it sounds on through the loop.
+    func overlayRate() -> Float { track.entries.map(\.player.rate).max() ?? 0 }
     let video = try playLooping()
     try pollUntil("the real audio overlay clock is playing") {
-      overlay.rate > 0 && overlay.currentTime().seconds > 0.02
+      track.entries.contains { $0.player.rate > 0 && $0.player.currentTime().seconds > 0.02 }
     }
 
     _ = try invoke("setLooping", ["looping": false])
-    XCTAssertEqual(overlay.rate, 0, "the overlay must pause with the rebuilding picture")
+    XCTAssertEqual(overlayRate(), 0, "the overlay must pause with the rebuilding picture")
     _ = try invoke("setPlaybackSpeed", ["speed": 2.0])
-    XCTAssertEqual(overlay.rate, 0, "a pending speed change must not restart the overlay")
+    XCTAssertEqual(overlayRate(), 0, "a pending speed change must not restart the overlay")
     let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
     let sought = expectation(description: "the winning seek answers after restoring transport")
     var videoRateWhenAnswered: Float = 0
@@ -2494,7 +2496,7 @@ final class DivineVideoPlayerPlaybackEndTests: XCTestCase {
       methodName: "seekTo", arguments: ["positionMs": 400]
     ))) { _ in
       videoRateWhenAnswered = video.rate
-      overlayRateWhenAnswered = overlay.rate
+      overlayRateWhenAnswered = overlayRate()
       sought.fulfill()
     }
     wait(for: [sought], timeout: Self.mediaTimeout)
@@ -11391,34 +11393,10 @@ final class LookVideoEffectTests: XCTestCase {
   }
 
   func testReadsATableAsTheGeneratorLaysItOut() throws {
-    // The identity: pixel (b * 33 + r, g) holds (r, g, b) / 32.
-    let width = points * points
-    var bytes = [UInt8](repeating: 255, count: width * points * 4)
     func level(_ index: Int) -> UInt8 { UInt8((Double(index) * 255 / 32).rounded()) }
-    for b in 0..<points {
-      for g in 0..<points {
-        for r in 0..<points {
-          let i = (g * width + b * points + r) * 4
-          bytes[i] = level(r)
-          bytes[i + 1] = level(g)
-          bytes[i + 2] = level(b)
-        }
-      }
-    }
-    let image = try XCTUnwrap(
-      CGImage(
-        width: width, height: points, bitsPerComponent: 8, bitsPerPixel: 32,
-        bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
-        provider: CGDataProvider(data: Data(bytes) as CFData)!, decode: nil,
-        shouldInterpolate: false, intent: .defaultIntent))
-    let url = FileManager.default.temporaryDirectory
-      .appendingPathComponent("identity_look_\(UUID().uuidString).png")
+    // The identity: pixel (b * 33 + r, g) holds (r, g, b) / 32.
+    let url = try writeTable { r, g, b in [level(r), level(g), level(b)] }
     defer { try? FileManager.default.removeItem(at: url) }
-    let destination = try XCTUnwrap(
-      CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil))
-    CGImageDestinationAddImage(destination, image, nil)
-    XCTAssertTrue(CGImageDestinationFinalize(destination))
 
     let cube = try XCTUnwrap(LookVideoEffect.cubeData(fromTableAt: url))
     let table: [Float] = cube.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
@@ -11494,6 +11472,91 @@ final class LookVideoEffectTests: XCTestCase {
     let output = LookVideoEffect(look: .tealOrange, params: ["intensity": 0])
       .render(frame, history: [], timeUs: 0, effectTimeUs: 0)
     XCTAssertTrue(output === frame)
+  }
+
+  func testDrawsALookFromATableFile() throws {
+    let url = try writeTable { r, g, b in
+      [r, g, b].map { UInt8(((1 - Double($0) / 32) * 255).rounded()) }
+    }
+    defer { try? FileManager.default.removeItem(at: url) }
+
+    let half = try draw(["tablePath": url.path, "intensity": 0.5])
+    let full = try draw(["tablePath": url.path, "intensity": 1])
+    // The frame is 0.2, 0.5, 0.7, and the table inverts it.
+    for (channel, expected) in [0.8, 0.5, 0.3].enumerated() {
+      XCTAssertEqual(Double(full[channel]), expected, accuracy: 0.003)
+    }
+    XCTAssertEqual(Double(half[0]), 0.5, accuracy: 0.003)
+  }
+
+  func testLeavesTheFrameAloneWithoutAReadableTableFile() throws {
+    let missing = FileManager.default.temporaryDirectory
+      .appendingPathComponent("missing_look_\(UUID().uuidString).png")
+    for params in [["intensity": 1.0], ["intensity": 1.0, "tablePath": missing.path]] {
+      let drawn = try draw(params)
+      for (channel, expected) in [0.2, 0.5, 0.7].enumerated() {
+        XCTAssertEqual(Double(drawn[channel]), expected, accuracy: 0.001)
+      }
+    }
+  }
+
+  func testKeepsOnlyTheTableFilesUsedLast() throws {
+    let urls = try (0..<3).map { level in try writeTable { _, _, _ in [UInt8(level), 0, 0] } }
+    defer { urls.forEach { try? FileManager.default.removeItem(at: $0) } }
+    let cache = LookTableFileCache(capacity: 2)
+
+    XCTAssertNotNil(cache.cube(at: urls[0].path))
+    XCTAssertNotNil(cache.cube(at: urls[1].path))
+    XCTAssertNotNil(cache.cube(at: urls[0].path))
+    XCTAssertNotNil(cache.cube(at: urls[2].path))
+
+    XCTAssertEqual(cache.paths, [urls[0].path, urls[2].path])
+  }
+
+  /// The colour a look from a table file, with `params`, draws a frame of
+  /// 0.2, 0.5, 0.7 in.
+  private func draw(_ params: [String: Any]) throws -> [Float] {
+    let frame = CIImage(color: CIColor(red: 0.2, green: 0.5, blue: 0.7))
+      .cropped(to: CGRect(x: 0, y: 0, width: 4, height: 4))
+    let output = LookVideoEffect(tableFileParams: params)
+      .render(frame, history: [], timeUs: 0, effectTimeUs: 0)
+    XCTAssertEqual(output.extent, frame.extent)
+    var pixel = [Float](repeating: 0, count: 4)
+    pixel.withUnsafeMutableBytes {
+      CIContext(options: [.workingColorSpace: NSNull()]).render(
+        output, toBitmap: $0.baseAddress!, rowBytes: 16,
+        bounds: CGRect(x: 1, y: 1, width: 1, height: 1), format: .RGBAf, colorSpace: nil)
+    }
+    return pixel
+  }
+
+  /// Writes the table that maps each point's red, green and blue index to
+  /// `color`, laid out as the generator lays it out, and returns its file.
+  private func writeTable(_ color: (Int, Int, Int) -> [UInt8]) throws -> URL {
+    let width = points * points
+    var bytes = [UInt8](repeating: 255, count: width * points * 4)
+    for b in 0..<points {
+      for g in 0..<points {
+        for r in 0..<points {
+          let i = (g * width + b * points + r) * 4
+          for (channel, value) in color(r, g, b).enumerated() { bytes[i + channel] = value }
+        }
+      }
+    }
+    let image = try XCTUnwrap(
+      CGImage(
+        width: width, height: points, bitsPerComponent: 8, bitsPerPixel: 32,
+        bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+        provider: CGDataProvider(data: Data(bytes) as CFData)!, decode: nil,
+        shouldInterpolate: false, intent: .defaultIntent))
+    let url = FileManager.default.temporaryDirectory
+      .appendingPathComponent("look_table_\(UUID().uuidString).png")
+    let destination = try XCTUnwrap(
+      CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil))
+    CGImageDestinationAddImage(destination, image, nil)
+    XCTAssertTrue(CGImageDestinationFinalize(destination))
+    return url
   }
 
   /// `color` looked up in `table`, `CIColorCube` data with red changing

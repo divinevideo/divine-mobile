@@ -17,7 +17,9 @@ import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/widgets/video_editor/chroma_key/chroma_keyed_video.dart';
+import 'package:openvine/widgets/video_recorder/preview/video_recorder_camera_curtain.dart';
 import 'package:openvine/widgets/video_recorder/preview/video_recorder_camera_preview.dart';
+import 'package:openvine/widgets/video_recorder/preview/video_recorder_level.dart';
 import 'package:openvine/widgets/video_recorder/preview/video_recorder_mobile_preview.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_camera_placeholder.dart';
 
@@ -163,6 +165,22 @@ void main() {
         find.byType(VideoRecorderCameraPlaceholder),
       );
       expect(placeholder.errorMessage, isNull);
+    });
+
+    testWidgets('covers the picture, its guides included, while it starts', (
+      tester,
+    ) async {
+      when(() => recorderBloc.state).thenReturn(const VideoRecorderBlocState());
+
+      await tester.pumpWidget(buildSubject());
+
+      expect(
+        find.descendant(
+          of: find.byType(VideoRecorderCameraCurtain),
+          matching: find.byType(VideoRecorderLevel),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('applies no blur filter when not switching cameras', (

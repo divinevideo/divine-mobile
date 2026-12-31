@@ -42,6 +42,8 @@ class VideoEditorProviderState {
     this.renderFailureReason,
     this.unavailableStickers = const [],
     this.stillStickers = const {},
+    this.unavailableLooks = const {},
+    this.leftOutLooks = const {},
     this.c2paSigningFailed = false,
     this.isSavingDraft = false,
     this.isPosting = false,
@@ -122,6 +124,20 @@ class VideoEditorProviderState {
   /// Holds until the user is done in the editor again, and is never stored with
   /// the draft, which keeps them animated.
   final Set<String> stillStickers;
+
+  /// The hashes of the color tables that did not download, when that is why
+  /// the last render failed. Follows [renderFailed]'s lifecycle.
+  final Set<String> unavailableLooks;
+
+  /// The hashes of the color tables whose looks the user chose to render the
+  /// video without, because they did not download. Holds as long as
+  /// [stillStickers] does.
+  final Set<String> leftOutLooks;
+
+  /// Whether the video renders with less than the editor shows, as the user
+  /// chose for this export: a sticker standing still, or without a look.
+  bool get hasRenderFallback =>
+      stillStickers.isNotEmpty || leftOutLooks.isNotEmpty;
 
   /// Whether the render produced a clip but no usable content credential /
   /// provenance manifest was attached.
@@ -625,6 +641,8 @@ class VideoEditorProviderState {
     VideoRenderFailureReason? renderFailureReason,
     List<StickerData>? unavailableStickers,
     Set<String>? stillStickers,
+    Set<String>? unavailableLooks,
+    Set<String>? leftOutLooks,
     bool? c2paSigningFailed,
     bool? isSavingDraft,
     bool? isPosting,
@@ -719,6 +737,10 @@ class VideoEditorProviderState {
           ? unavailableStickers ?? this.unavailableStickers
           : const [],
       stillStickers: stillStickers ?? this.stillStickers,
+      unavailableLooks: nextRenderFailed
+          ? unavailableLooks ?? this.unavailableLooks
+          : const {},
+      leftOutLooks: leftOutLooks ?? this.leftOutLooks,
       // Invalidating the rendered clip also drops any pending C2PA prompt.
       c2paSigningFailed:
           !clearFinalRenderedClip &&

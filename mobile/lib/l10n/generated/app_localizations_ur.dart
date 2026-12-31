@@ -7936,6 +7936,16 @@ class AppLocalizationsUr extends AppLocalizations {
       'ساکن ورژن استعمال کریں';
 
   @override
+  String get videoMetadataLooksMissingTitle => 'انداز ڈاؤن لوڈ نہیں ہوا';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'ہم اس ویڈیو کا ایک انداز ڈاؤن لوڈ نہیں کر سکے۔ دوبارہ کوشش کریں، یا اس کے بغیر جاری رکھیں۔';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'اس کے بغیر جاری رکھیں';
+
+  @override
   String get videoMetadataGenerationFailed => 'بنانا ناکام';
 
   @override
@@ -10530,9 +10540,6 @@ class AppLocalizationsUr extends AppLocalizations {
       'اپنی ویڈیو کا پہلا فریم دیکھیں اور اسی پر ختم کریں تاکہ لوپ بغیر رکاوٹ چلے۔';
 
   @override
-  String get videoRecorderRailGridLabel => 'گرڈ';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'ڈوئل کیمرہ';
 
   @override
@@ -10552,6 +10559,13 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'ویو فائنڈر';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'گرڈ';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'تصویر کو تین حصوں میں بانٹنے والی لکیریں دکھاتا ہے';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'لیول';
@@ -14205,7 +14219,28 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorLoopFailed => 'لوپ چیک نہیں ہو سکا۔ دوبارہ کوشش کریں۔';
 
   @override
-  String get videoEditorLoopNoMatch => 'اس لوپ کو بہتر نہیں کیا جا سکا';
+  String get videoEditorLoopUnavailableTitle => 'یہ لوپ سیدھا نہیں ہو سکتا';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'لوپ سیدھا کریں آپ کی ویڈیو کے اختتام کو اس کے آغاز سے ملاتا ہے، تاکہ وہ کسی نمایاں جھٹکے کے بغیر دہرائی جائے۔';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'یہاں آخری تصویر پہلی سے بہت مختلف ہے۔ یہ تب بہترین کام کرتا ہے جب ویڈیو ویسے ہی ختم ہو جیسے شروع ہوئی تھی۔';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'اس کے لیے سادہ ویڈیو کلپس چاہییں، جن میں ٹرانزیشن، رفتار کا خم، ماسک، کی فریمز، تصاویر یا اسٹاپ موشن نہ ہو۔';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'یہ صرف $seconds سیکنڈ تک کی ویڈیوز کے لیے کام کرتا ہے۔';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'آپ کی آخری ترمیم پر ابھی کام جاری ہے۔ تھوڑی دیر میں دوبارہ کوشش کریں۔';
 
   @override
   String get videoEditorKeyframeEffect => 'ایفیکٹ';
@@ -14386,6 +14421,14 @@ class AppLocalizationsUr extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return 'ہم $names کی اینیمیشن ڈاؤن لوڈ نہیں کر سکے۔';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'ہم اس ویڈیو کا ایک انداز ڈاؤن لوڈ نہیں کر سکے۔ پیش منظر اس کے بغیر چلتا ہے۔';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'اس ویڈیو کا ایک انداز اب دستیاب نہیں، اس لیے وہ نظر نہیں آئے گا۔';
 
   @override
   String get videoEditorStickersStill => 'ساکن';
@@ -17369,6 +17412,10 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get supporterBadgeLabel => 'Supporter';
+
+  @override
+  String get supporterStickerPacks =>
+      'سپورٹرز کو ویڈیوز اور چیٹ کے لیے اضافی اسٹیکر پیک ملتے ہیں۔';
 
   @override
   String get supporterJoinLabel => 'سپورٹر بنیں';
@@ -20546,29 +20593,6 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get cameraTipsQuickTipEditorEffects =>
       'اپنے لوپ کو منفرد انداز دینے کے لیے بصری ایفیکٹس، فلٹرز یا رنگ کی ترتیبات یکجا کریں۔';
-
-  @override
-  String get videoRecorderModeHintCapture =>
-      'آوازوں اور ایفیکٹس کے ساتھ ملٹی کلپ فلم بندی';
-
-  @override
-  String get videoRecorderModeHintStopMotion => 'فریم بہ فریم اینیمیشن بنائیں';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'دوستوں کے ساتھ اسپلٹ اسکرین لوپ فلمائیں';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'مربع 6 سیکنڈ لوپس کے لیے کہیں بھی دبا کر رکھیں';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'ایک منٹ تک فلم بنائیں، سیریز کے طور پر پوسٹ ہوگی';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Divine ویڈیوز ایپ میں کیوں فلمائی جاتی ہیں';
 
   @override
   String get videoRecorderShutterHintCapture =>

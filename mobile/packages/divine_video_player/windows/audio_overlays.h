@@ -38,8 +38,9 @@ struct AudioTrackSpec {
 // the Android AudioOverlayManager: a track plays while the video position is
 // inside its window, starts at the matching file position, and is moved
 // again only when it drifts more than 250 ms of video time. Unlike Android,
-// it does not aim its seeks ahead of the stall a seek causes. All calls
-// happen on the platform thread.
+// it starts a track at the first update inside its window rather than ahead
+// of time from a cue, and does not aim its seeks ahead of the stall a seek
+// causes. All calls happen on the platform thread.
 class AudioOverlays {
  public:
   AudioOverlays() = default;
