@@ -17389,6 +17389,10 @@ class AppLocalizationsUr extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks =>
+      'حامیوں کو ویڈیوز اور چیٹ کے لیے اضافی اسٹیکر پیک ملتے ہیں۔';
+
+  @override
   String get supporterJoinLabel => 'سپورٹر بنیں';
 
   @override

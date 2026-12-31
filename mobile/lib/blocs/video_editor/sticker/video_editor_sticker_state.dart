@@ -46,6 +46,11 @@ class VideoEditorStickerLoaded extends VideoEditorStickerState {
   /// animated carries its `animation` here in either mode.
   final List<StickerData> allStickers;
 
+  /// Additional packs are previewable separately from Divine Originals.
+  Map<StickerPackData, List<StickerData>> get supporterPacks => allStickers
+      .where((s) => s.packData != StickerPackData.fallback)
+      .groupListsBy((s) => s.packData);
+
   /// The stickers used last, newest first, in the version [mode] shows; empty
   /// where they are not kept.
   final List<StickerData> recent;

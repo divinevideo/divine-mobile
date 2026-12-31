@@ -17291,6 +17291,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks =>
+      'Destekçiler videolarda ve sohbetlerde ek çıkartma paketleri kullanabilir.';
+
+  @override
   String get supporterJoinLabel => 'Destekçi ol';
 
   @override

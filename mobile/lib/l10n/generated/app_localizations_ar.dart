@@ -17467,6 +17467,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks =>
+      'يحصل الداعمون على حزم ملصقات إضافية للفيديوهات والدردشة.';
+
+  @override
   String get supporterJoinLabel => 'الانضمام إلى داعمي Divine';
 
   @override

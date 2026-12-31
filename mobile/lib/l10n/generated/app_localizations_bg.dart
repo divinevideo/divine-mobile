@@ -17535,6 +17535,10 @@ class AppLocalizationsBg extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks =>
+      'Поддръжниците получават още пакети със стикери за видеа и чат.';
+
+  @override
   String get supporterJoinLabel => 'Подкрепи Divine';
 
   @override

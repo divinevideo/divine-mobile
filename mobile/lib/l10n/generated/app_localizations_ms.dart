@@ -17359,6 +17359,10 @@ class AppLocalizationsMs extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks =>
+      'Penyokong mendapat pek pelekat tambahan untuk video dan sembang.';
+
+  @override
   String get supporterJoinLabel => 'Jadi penyokong';
 
   @override

@@ -4684,6 +4684,7 @@
   "supporterPricePerMonth": "на месец",
   "supporterPricePerYear": "на година",
   "supporterSavePercent": "Спести {percent}",
+  "supporterStickerPacks": "Поддръжниците получават още пакети със стикери за видеа и чат.",
   "supporterJoinLabel": "Подкрепи Divine",
   "supporterRestorePurchases": "Възстанови покупките",
   "@supporterRestorePurchases": {

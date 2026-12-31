@@ -50,7 +50,7 @@ Never include: any text, letters or numbers other than exactly what the Subject 
 
 ## Stickers
 
-Each prompt is `Subject: ` followed by the text below, a blank line, and the named style block.
+For the original photographic set, each prompt is `Subject: ` followed by the text below, a blank line, and the named style block.
 
 ### `ac_remote.webp`
 
@@ -1672,3 +1672,133 @@ a big bold X made of two thick crossing bars of glossy red acrylic with rounded 
 - Generated: 2026-11-11T21:45:44.046284885Z
 - Original: `sticker-regeneration-full/originals/x-2.png`, 1263 × 1246 PNG, sha256 `6e929bf3e06089343e3eb46cb5d53ef5d27fd09aeac372dac39cd9b4866c02b2`
 - Shipped: 510 × 512 WebP, 128,176 bytes, sha256 `8afe3242f332059a52384612542a53cce6bfb68b8634e010093fa72282133abd`
+
+## Supporter reaction packs
+
+Each pack came from one transparent PNG sheet generated with the built-in OpenAI image tool from text alone. The prompt below substitutes the corresponding character description for CHARACTER. ImageMagick split each sheet into a four-by-two grid in reading order with `-crop 4x2@ +repage -strip PNG32:`. Each cell then went through the same `tools/process_divine_sticker.dart` pipeline as the photographic originals.
+
+A single production sprite sheet for a mobile chat sticker pack. Wide landscape 2:1 aspect ratio. Exactly 8 separate die-cut cartoon stickers, perfectly even invisible grid, FOUR columns and TWO rows, centered in equal square cells. Keep each sticker within the middle 80% of its cell with GENEROUS TRANSPARENT GUTTERS. Each features the same adorable original character: CHARACTER. Style: expressive Japanese stationery doodles, chunky slightly uneven very dark aubergine outlines, flat bright colors, 2 tone cel shadows, thin crisp white outer die-cut rim so it reads on black. Big simple faces readable small, no text, no lettering, no numbers or other characters or logos. Each is a different lively pose and reaction, with props touching the character. Top row left to right: hugging a big hot pink heart and blushing; laughing hard eyes shut tears of joy; shocked wide open mouth and lightning bolt; sleeping curled up on a blue pillow. Bottom row left to right: bawling rivers of tears; grumpy angry with little steam puffs; partying wearing a striped cone party hat blowing a party horn; looking cool wearing black sunglasses. Transparent background, no shadows, no frame or gridlines, no overlap or touching between designs. All stickers fully visible.
+
+- Miso — a tangerine orange tabby kitten with two brown forehead stripes, peach cheeks, cream muzzle and triangular ears. Sheet sha256 `e3514a7aef6fbad9b4688bc4b06e3cbcb963835c3c6b9c09a6882fd9bca0d946`
+- Pip — a mint green baby pond frog with yellow cheeks and big round eyes on top. Sheet sha256 `993b8358a29767f1c275c1b39b0eb82a44041f65cde5a668eaf0383ec9d26b17`
+- Boo — a fluffy white little ghost with a wavy sheet bottom, periwinkle shading, pink cheeks and two tiny arms. Sheet sha256 `1bdaea21971f265a681f1931ccb6a01af1a7d7599944076a717914e252f0f0d4`
+
+### `miso_love.webp`
+
+- Miso, cell 1 (love)
+- Shipped: 384 × 414 px, sha256 `6878750338cebeb04632beb6cf34d65e90049f7d827a2135616571c7224db471`
+
+### `miso_laugh.webp`
+
+- Miso, cell 2 (laugh)
+- Shipped: 382 × 403 px, sha256 `641537567ed6a65ace68ab1a7af8cb8b59ae6f5589d95b5f33fc6935352065bb`
+
+### `miso_shock.webp`
+
+- Miso, cell 3 (shock)
+- Shipped: 430 × 405 px, sha256 `85caf8c017b94f8e5fff22e056b0f3c59124fab17555fa84454e12b94ec32d2a`
+
+### `miso_sleep.webp`
+
+- Miso, cell 4 (sleep)
+- Shipped: 421 × 363 px, sha256 `093feee86d603f43406975603c563ec34923c2c08e3d12aa7301bd069c9b6eb9`
+
+### `miso_cry.webp`
+
+- Miso, cell 5 (cry)
+- Shipped: 409 × 379 px, sha256 `687d8169fedc5210645374b81235b88f2ef7089b0394c42f965eb39efacd31c4`
+
+### `miso_angry.webp`
+
+- Miso, cell 6 (angry)
+- Shipped: 416 × 404 px, sha256 `6a7b7ce9f5ad38cf335c91c1c33451b45929c68c5cf997c7e1390b0c3d4e835b`
+
+### `miso_party.webp`
+
+- Miso, cell 7 (party)
+- Shipped: 426 × 435 px, sha256 `d5b9701b75fdddf7e2e465a8aa582d695a0a2d4d89cde9003d533fd719b73924`
+
+### `miso_cool.webp`
+
+- Miso, cell 8 (cool)
+- Shipped: 394 × 405 px, sha256 `4c4abdbc1c5dda4c8996112f2ff01943d5cdb7ddca78da74819a61d5c7c5d88c`
+
+### `pip_love.webp`
+
+- Pip, cell 1 (love)
+- Shipped: 333 × 370 px, sha256 `9823bedadbd186ebce906e65eb2ca661e8cd8c9a5feebefe8396ea0d96750452`
+
+### `pip_laugh.webp`
+
+- Pip, cell 2 (laugh)
+- Shipped: 400 × 346 px, sha256 `b0e929b67fbb7dbd7920c148538f3242a22b1ca4d0015ab92cf592898a2d2152`
+
+### `pip_shock.webp`
+
+- Pip, cell 3 (shock)
+- Shipped: 383 × 393 px, sha256 `3a8878e2d5ec5e6a0a521f2de82045f6404d8b67fc391b418035c786df60320d`
+
+### `pip_sleep.webp`
+
+- Pip, cell 4 (sleep)
+- Shipped: 400 × 329 px, sha256 `7df7d44adac8f7a0a64b1406af575aff86463cf775d331270da2cff4a6bd70ba`
+
+### `pip_cry.webp`
+
+- Pip, cell 5 (cry)
+- Shipped: 411 × 342 px, sha256 `b86b4706b22c3ff7a01fefdd79f02c623d8bed7e396bffdee7c12fc127d1de61`
+
+### `pip_angry.webp`
+
+- Pip, cell 6 (angry)
+- Shipped: 417 × 392 px, sha256 `9ac8c2f3e720f118c1806624ad1fd70fb613ca1655abf3c9da52df0802451410`
+
+### `pip_party.webp`
+
+- Pip, cell 7 (party)
+- Shipped: 411 × 419 px, sha256 `995cad2ab3e221ac21f60fdcbfed2d0d09fe0e662523c99af3814e7e7751aeae`
+
+### `pip_cool.webp`
+
+- Pip, cell 8 (cool)
+- Shipped: 405 × 373 px, sha256 `d1766172ea2a8b17b70129e0568ae0e2b94dfc9803a7e66b0ca1e97fd4b11594`
+
+### `boo_love.webp`
+
+- Boo, cell 1 (love)
+- Shipped: 374 × 388 px, sha256 `b9b8986cd30f75a8f8490f24171ce4bfd1e41ab556092ec82b3ec16dd8972d50`
+
+### `boo_laugh.webp`
+
+- Boo, cell 2 (laugh)
+- Shipped: 398 × 389 px, sha256 `8825dc4111e1b3d0edf8e4ea6ce686ad38362c6269c4fd37c17f83d826b92690`
+
+### `boo_shock.webp`
+
+- Boo, cell 3 (shock)
+- Shipped: 402 × 411 px, sha256 `50929f6af173081d59711506a9b6cc2f8f32fda3935b5e43470c450d54c85480`
+
+### `boo_sleep.webp`
+
+- Boo, cell 4 (sleep)
+- Shipped: 436 × 339 px, sha256 `bb5643bc06126d97df70e3bd9d3fa9b3acf7cd399a7453af37e3839737f29741`
+
+### `boo_cry.webp`
+
+- Boo, cell 5 (cry)
+- Shipped: 429 × 360 px, sha256 `cbbb80b6deb9fb227ee3481d33cb47dbc259529334fbb34ca06682cee2b4c015`
+
+### `boo_angry.webp`
+
+- Boo, cell 6 (angry)
+- Shipped: 410 × 399 px, sha256 `d08e38cceed64aa44adae6faf28ff14187a4d8de04a2d8c7a44fc6a71aad9551`
+
+### `boo_party.webp`
+
+- Boo, cell 7 (party)
+- Shipped: 432 × 415 px, sha256 `c8eb510b1c14624156a5ae2b634e2c7b8a0532054d7c5c662f5940a8fa328cb6`
+
+### `boo_cool.webp`
+
+- Boo, cell 8 (cool)
+- Shipped: 434 × 374 px, sha256 `0af1bb96b619d263e412a7ce2b5475dfa3b0636f6b5a5e3b4218834beb70a4fc`

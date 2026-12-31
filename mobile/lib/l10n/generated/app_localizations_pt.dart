@@ -17573,6 +17573,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks =>
+      'Apoiadores desbloqueiam pacotes extras de figurinhas para vídeos e conversas.';
+
+  @override
   String get supporterJoinLabel => 'Apoiar o Divine';
 
   @override

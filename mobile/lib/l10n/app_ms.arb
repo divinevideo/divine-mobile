@@ -7661,6 +7661,7 @@
   "supporterPricePerMonth": "sebulan",
   "supporterPricePerYear": "setahun",
   "supporterSavePercent": "Jimat {percent}",
+  "supporterStickerPacks": "Penyokong mendapat pek pelekat tambahan untuk video dan sembang.",
   "supporterJoinLabel": "Jadi penyokong",
   "supporterRestorePurchases": "Pulihkan pembelian",
   "@supporterRestorePurchases": {

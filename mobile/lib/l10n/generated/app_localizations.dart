@@ -29356,6 +29356,12 @@ abstract class AppLocalizations {
   /// **'Supporter'**
   String get supporterBadgeLabel;
 
+  /// No description provided for @supporterStickerPacks.
+  ///
+  /// In en, this message translates to:
+  /// **'Supporters unlock extra sticker packs for videos and chat.'**
+  String get supporterStickerPacks;
+
   /// No description provided for @supporterJoinLabel.
   ///
   /// In en, this message translates to:

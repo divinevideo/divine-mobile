@@ -4577,6 +4577,7 @@
   "supporterPricePerMonth": "miesięcznie",
   "supporterPricePerYear": "rocznie",
   "supporterSavePercent": "Oszczędź {percent}",
+  "supporterStickerPacks": "Osoby wspierające Divine zyskują dodatkowe zestawy naklejek do filmów i czatów.",
   "supporterJoinLabel": "Wesprzyj Divine",
   "supporterRestorePurchases": "Przywróć zakupy",
   "@supporterRestorePurchases": {

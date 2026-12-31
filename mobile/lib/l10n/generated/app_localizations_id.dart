@@ -17262,6 +17262,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks =>
+      'Pendukung mendapat paket stiker tambahan untuk video dan obrolan.';
+
+  @override
   String get supporterJoinLabel => 'Jadi pendukung';
 
   @override

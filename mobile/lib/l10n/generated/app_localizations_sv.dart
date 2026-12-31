@@ -17420,6 +17420,10 @@ class AppLocalizationsSv extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks =>
+      'Supportrar får extra dekalpaket för videor och chattar.';
+
+  @override
   String get supporterJoinLabel => 'Bli supporter';
 
   @override

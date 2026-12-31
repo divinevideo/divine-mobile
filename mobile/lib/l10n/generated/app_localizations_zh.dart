@@ -16366,6 +16366,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks => '支持者可解锁更多用于视频和聊天的贴纸包。';
+
+  @override
   String get supporterJoinLabel => '成为支持者';
 
   @override

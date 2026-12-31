@@ -4577,6 +4577,7 @@
   "supporterPricePerMonth": "per månad",
   "supporterPricePerYear": "per år",
   "supporterSavePercent": "Spara {percent}",
+  "supporterStickerPacks": "Supportrar får extra dekalpaket för videor och chattar.",
   "supporterJoinLabel": "Bli supporter",
   "supporterRestorePurchases": "Återställ köp",
   "@supporterRestorePurchases": {

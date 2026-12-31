@@ -16593,6 +16593,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks => 'サポーターになると、動画やチャットで使えるスタンプパックが増えます。';
+
+  @override
   String get supporterJoinLabel => 'サポーターになる';
 
   @override

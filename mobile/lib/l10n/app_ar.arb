@@ -4570,6 +4570,7 @@
   "supporterPricePerMonth": "شهريًا",
   "supporterPricePerYear": "سنويًا",
   "supporterSavePercent": "توفير {percent}",
+  "supporterStickerPacks": "يحصل الداعمون على حزم ملصقات إضافية للفيديوهات والدردشة.",
   "supporterJoinLabel": "الانضمام إلى داعمي Divine",
   "supporterRestorePurchases": "استعادة المشتريات",
   "@supporterRestorePurchases": {

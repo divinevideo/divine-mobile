@@ -3879,6 +3879,7 @@
   "supporterPricePerMonth": "kada buwan",
   "supporterPricePerYear": "kada taon",
   "supporterSavePercent": "Makatipid ng {percent}",
+  "supporterStickerPacks": "May dagdag na sticker pack ang mga supporter para sa mga video at chat.",
   "supporterJoinLabel": "Maging supporter",
   "supporterRestorePurchases": "I-restore ang mga purchase",
   "@supporterRestorePurchases": {

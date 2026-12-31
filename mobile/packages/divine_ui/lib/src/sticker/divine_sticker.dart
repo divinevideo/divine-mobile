@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// Sticker names from the Divine design system sticker set.
 ///
-/// Each value maps to a photographic cutout in `assets/divine_stickers/`: a
+/// Each value maps to a cutout in `assets/divine_stickers/`: a
 /// near-lossless WebP with transparency, at most 512 px on its long edge, in
 /// its original proportions. The artwork was generated from text prompts and
 /// is dedicated to the public domain. `assets/divine_stickers/PROVENANCE.md`
@@ -230,7 +230,33 @@ enum DivineStickerName {
   wetWipes('wet_wipes'),
   wheyProtein('whey_protein'),
   wirelessEarbuds('wireless_earbuds'),
-  x('x');
+  x('x'),
+
+  // Still reactions from the supporter packs.
+  misoLove('miso_love'),
+  misoLaugh('miso_laugh'),
+  misoShock('miso_shock'),
+  misoSleep('miso_sleep'),
+  misoCry('miso_cry'),
+  misoAngry('miso_angry'),
+  misoParty('miso_party'),
+  misoCool('miso_cool'),
+  pipLove('pip_love'),
+  pipLaugh('pip_laugh'),
+  pipShock('pip_shock'),
+  pipSleep('pip_sleep'),
+  pipCry('pip_cry'),
+  pipAngry('pip_angry'),
+  pipParty('pip_party'),
+  pipCool('pip_cool'),
+  booLove('boo_love'),
+  booLaugh('boo_laugh'),
+  booShock('boo_shock'),
+  booSleep('boo_sleep'),
+  booCry('boo_cry'),
+  booAngry('boo_angry'),
+  booParty('boo_party'),
+  booCool('boo_cool');
 
   const DivineStickerName(this.fileName);
 

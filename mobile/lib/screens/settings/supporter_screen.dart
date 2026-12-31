@@ -157,6 +157,29 @@ class _SupporterContentState extends State<SupporterContent> {
                 color: context.vineColors.secondaryText,
               ),
             ),
+            const SizedBox(height: 16),
+            Row(
+              spacing: 12,
+              children: [
+                const ExcludeSemantics(
+                  child: Row(
+                    children: [
+                      DivineSticker(sticker: .misoLove, size: 32),
+                      DivineSticker(sticker: .pipParty, size: 32),
+                      DivineSticker(sticker: .booCool, size: 32),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    context.l10n.supporterStickerPacks,
+                    style: VineTheme.bodyMediumFont(
+                      color: context.vineColors.primaryText,
+                    ),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 28),
             if (showPurchaseStatus) ...[
               _PurchaseStatusNote(status: state.status),

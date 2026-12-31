@@ -17757,6 +17757,10 @@ class AppLocalizationsTe extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks =>
+      'మద్దతుదారులకు వీడియోలు, చాట్‌ల కోసం అదనపు స్టిక్కర్ ప్యాక్‌లు లభిస్తాయి.';
+
+  @override
   String get supporterJoinLabel => 'మద్దతుదారు అవ్వండి';
 
   @override

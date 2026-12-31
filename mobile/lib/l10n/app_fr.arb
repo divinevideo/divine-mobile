@@ -4577,6 +4577,7 @@
   "supporterPricePerMonth": "par mois",
   "supporterPricePerYear": "par an",
   "supporterSavePercent": "Économise {percent}",
+  "supporterStickerPacks": "Les supporters débloquent des packs de stickers supplémentaires pour les vidéos et les discussions.",
   "supporterJoinLabel": "Devenir supporter",
   "supporterRestorePurchases": "Restaurer les achats",
   "@supporterRestorePurchases": {

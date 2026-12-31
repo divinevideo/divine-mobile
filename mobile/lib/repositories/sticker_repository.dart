@@ -61,6 +61,7 @@ class StickerRepository {
       final networkUrl = map['networkUrl'] as String?;
       final animation = map['animation'] as Map<String, dynamic>?;
       final category = map['category'] as String?;
+      final pack = map['pack'] as String?;
       final key = assetPath ?? networkUrl ?? '';
 
       return StickerData(
@@ -78,7 +79,9 @@ class StickerRepository {
           if (localeStrings[key] != null) localeCode: localeStrings[key]!,
         }),
         tags: (map['tags'] as List<dynamic>).cast<String>(),
-        packData: StickerPackData.fallback,
+        packData: pack == null
+            ? StickerPackData.fallback
+            : StickerPackData(packId: pack.toLowerCase(), packName: pack),
       );
     }).toList();
     // Within its category a sticker keeps its place in the manifest, and one

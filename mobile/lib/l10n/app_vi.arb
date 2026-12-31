@@ -7661,6 +7661,7 @@
   "supporterPricePerMonth": "mỗi tháng",
   "supporterPricePerYear": "mỗi năm",
   "supporterSavePercent": "Tiết kiệm {percent}",
+  "supporterStickerPacks": "Người ủng hộ được mở khóa thêm các bộ nhãn dán cho video và tin nhắn.",
   "supporterJoinLabel": "Trở thành người ủng hộ",
   "supporterRestorePurchases": "Khôi phục giao dịch mua",
   "@supporterRestorePurchases": {
