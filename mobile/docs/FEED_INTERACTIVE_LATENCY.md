@@ -2,9 +2,18 @@
 
 Status: Current
 
-The `feed_load_*` Firebase Analytics events measure the user-visible home-feed
-load owned by `VideoFeedBloc`. They complement the relay-subscription Firebase
-Performance traces documented in [FEED_LOAD_TRACES.md](FEED_LOAD_TRACES.md).
+The `feed_load_*` Firebase Analytics events measure how long people wait for a
+feed. They complement the relay-subscription Firebase Performance traces
+documented in [FEED_LOAD_TRACES.md](FEED_LOAD_TRACES.md).
+
+The contract below is the home feed's, owned by `VideoFeedBloc`. The Explore
+tabs (New, Popular, Classics and For You), other people's profiles, and hashtag
+and people search send these events too, with three differences:
+
+- `load_reason` is always `appStart`;
+- a load ends with `feed_load_complete` alone, without
+  `feed_fresh_result_complete`;
+- the two searches never send `feed_first_content_visible`.
 
 ## Event contract
 
