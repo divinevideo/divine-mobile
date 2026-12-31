@@ -310,8 +310,8 @@ void main() {
       });
     });
 
-    test('holds release when grace or fallback timers expire while '
-        'backgrounded until the app resumes or is cancelled', () {
+    test('holds release when the grace timer expires in the background until '
+        'the app resumes', () {
       fakeAsync((async) {
         final firstFrames = StreamController<FeedFirstFrameMetric>.broadcast(
           sync: true,
@@ -329,7 +329,6 @@ void main() {
           foregroundResumes: resumes.stream,
         );
 
-        // 1. Grace timer expires while backgrounded -> waits for resume.
         var graceCompleted = false;
         unawaited(
           gate
@@ -352,7 +351,10 @@ void main() {
         unawaited(sessions.close());
         unawaited(resumes.close());
       });
+    });
 
+    test('still aborts on cancel after the fallback timer expired in the '
+        'background', () {
       fakeAsync((async) {
         final firstFrames = StreamController<FeedFirstFrameMetric>.broadcast(
           sync: true,
@@ -370,7 +372,6 @@ void main() {
           foregroundResumes: resumes.stream,
         );
 
-        // 2. Fallback timer expires while backgrounded -> cancel still aborts.
         final cancel = Completer<void>();
         var fallbackCompleted = false;
         unawaited(
