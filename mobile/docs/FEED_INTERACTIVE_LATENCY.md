@@ -7,13 +7,17 @@ feed. They complement the relay-subscription Firebase Performance traces
 documented in [FEED_LOAD_TRACES.md](FEED_LOAD_TRACES.md).
 
 The contract below is the home feed's, owned by `VideoFeedBloc`. The Explore
-tabs (New, Popular, Classics and For You), other people's profiles, and hashtag
-and people search send these events too, with three differences:
+tabs (Latest, New, Popular, Classics and For You), other people's profiles, and
+hashtag and people search send these events too, with these differences:
 
 - `load_reason` is always `appStart`;
 - a load ends with `feed_load_complete` alone, without
   `feed_fresh_result_complete`;
-- the two searches never send `feed_first_content_visible`.
+- the two searches never send `feed_first_content_visible`;
+- Classics and For You start no load for a reload behind videos already on
+  screen, while Latest, New and Popular complete one at about 0 ms;
+- Latest and New complete a load that the app going inactive cuts short, with
+  zero videos, instead of abandoning it.
 
 ## Event contract
 
