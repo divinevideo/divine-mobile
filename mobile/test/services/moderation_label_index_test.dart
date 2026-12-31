@@ -135,6 +135,15 @@ void main() {
           ['not-safe-for-work', 'nudity'],
         );
       });
+
+      test('keeps a not- warning whose metadata does not reject it', () {
+        expect(
+          warningsFrom([
+            labelEvent('not-safe-for-work', metadata: {'verified': true}),
+          ]),
+          ['not-safe-for-work'],
+        );
+      });
     });
   });
 }
