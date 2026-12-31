@@ -2650,6 +2650,11 @@ void main() {
         answeredRelays: ['wss://divine.example'],
         unansweredRelays: ['wss://silent.example'],
       );
+      const divineRelaySilent = CurrentVersionFailed(
+        noRelay: false,
+        answeredRelays: ['wss://other.example'],
+        unansweredRelays: ['wss://divine.example'],
+      );
 
       void stubReads({
         required CurrentVersionRead identity,
@@ -2708,12 +2713,19 @@ void main() {
       });
 
       test("says so when it was Divine's own relay", () async {
+        stubReads(identity: divineRelaySilent);
+
+        await expectLater(
+          () => repo.publishClaim(claim),
+          refusedWith(const DefaultRelayUnanswered()),
+        );
+      });
+
+      test("says so when Divine's own relay did not answer the kind-0 "
+          'read', () async {
         stubReads(
-          identity: const CurrentVersionFailed(
-            noRelay: false,
-            answeredRelays: ['wss://other.example'],
-            unansweredRelays: ['wss://divine.example'],
-          ),
+          identity: const CurrentVersionAbsent(),
+          kind0: divineRelaySilent,
         );
 
         await expectLater(

@@ -1206,6 +1206,33 @@ void main() {
         errors: () => [isA<IdentityClaimReadException>()],
       );
 
+      test('forgets the last failure once the next check starts', () async {
+        when(() => repository.publishClaim(any())).thenThrow(
+          const IdentityClaimReadException(
+            'a relay went quiet',
+            gap: RelaysUnanswered(['wss://silent.example']),
+          ),
+        );
+        final cubit = build(_github)
+          ..identityChanged('octocat')
+          ..proofChanged('abc');
+        addTearDown(cubit.close);
+        await cubit.submitProof();
+        expect(cubit.state.error, equals(VerifyConnectError.linksUnreadable));
+        final verdict = Completer<VerificationResult>();
+        when(
+          () => repository.verifyClaim(any()),
+        ).thenAnswer((_) => verdict.future);
+
+        final submit = cubit.submitProof();
+
+        expect(cubit.state.error, isNull);
+        expect(cubit.state.relayGap, isNull);
+
+        verdict.complete(_result(verified: true));
+        await submit;
+      });
+
       blocTest<VerifyConnectCubit, VerifyConnectState>(
         'does nothing without an account name',
         build: () => build(_github),

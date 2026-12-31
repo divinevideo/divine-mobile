@@ -201,6 +201,22 @@ void main() {
         );
       });
 
+      test("says so when it was Divine's own relay", () async {
+        stubSilentRelay();
+        when(() => client.defaultRelayUrl).thenReturn(silentRelay);
+
+        await expectLater(
+          repository.readSubscriptions(ownerPubkey: ownerPubkey),
+          throwsA(
+            isA<NotifySubscriptionsUnavailableException>().having(
+              (exception) => exception.gap,
+              'gap',
+              equals(const DefaultRelayUnanswered()),
+            ),
+          ),
+        );
+      });
+
       test('throws when the query timed out', () async {
         stubRead(const [], timedOut: true);
 

@@ -150,6 +150,19 @@ void main() {
       expect(namesTheRelay, findsOneWidget);
     });
 
+    testWidgets('says so when the list still cannot be read and no relay is '
+        'to blame', (tester) async {
+      stubReads(
+        () async => throw NotifySubscriptionsUnavailableException(_viewer),
+      );
+      await pumpBell(tester);
+
+      await tester.tap(find.byType(ProfileNotifyBellButton));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.profileNotifyUpdateFailed), findsOneWidget);
+    });
+
     testWidgets('takes the message back when the next try is saved', (
       tester,
     ) async {

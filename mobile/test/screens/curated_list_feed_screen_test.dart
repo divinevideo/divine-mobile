@@ -1863,6 +1863,18 @@ void main() {
           expect(find.text(l10n.curatedListDeleteFailed), findsOneWidget);
           expect(find.text(l10n.relaysManageAction), findsNothing);
         });
+
+        testWidgets('ends without an error when the page was left meanwhile', (
+          tester,
+        ) async {
+          await confirmDeletion(tester);
+          await tester.pumpWidget(const SizedBox.shrink());
+
+          deletion.complete(false);
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+        });
       });
 
       testWidgets(

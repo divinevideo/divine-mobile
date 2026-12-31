@@ -847,6 +847,46 @@ void main() {
         errors: () => [isA<Exception>()],
       );
 
+      blocTest<BadgeDetailCubit, BadgeDetailState>(
+        'acceptAward forgets it when the next try fails for another reason',
+        setUp: () {
+          when(
+            () => repository.acceptAward(any()),
+          ).thenThrow(Exception('publish failed'));
+        },
+        build: buildCubit,
+        seed: () => BadgeDetailState(
+          coordinate: _coordinate,
+          actionStatus: BadgeDetailActionStatus.failure,
+          detail: _detail(viewerAward: BadgeAwardViewData(award: _award())),
+          relayGap: gap,
+        ),
+        act: (cubit) => cubit.acceptAward(),
+        verify: (cubit) {
+          expect(cubit.state.actionStatus, BadgeDetailActionStatus.failure);
+          expect(cubit.state.relayGap, isNull);
+        },
+        errors: () => [isA<Exception>()],
+      );
+
+      blocTest<BadgeDetailCubit, BadgeDetailState>(
+        'removeAward knows which one',
+        setUp: () {
+          when(() => repository.removeAward(any())).thenThrow(refusal);
+        },
+        build: buildCubit,
+        seed: () => BadgeDetailState(
+          coordinate: _coordinate,
+          detail: _detail(viewerAward: BadgeAwardViewData(award: _award())),
+        ),
+        act: (cubit) => cubit.removeAward(),
+        verify: (cubit) {
+          expect(cubit.state.actionStatus, BadgeDetailActionStatus.failure);
+          expect(cubit.state.relayGap, gap);
+        },
+        errors: () => [refusal],
+      );
+
       // The award is already taken back when the pin is refused, so "nothing
       // was changed" would be wrong.
       blocTest<BadgeDetailCubit, BadgeDetailState>(

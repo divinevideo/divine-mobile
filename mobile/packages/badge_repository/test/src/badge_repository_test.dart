@@ -4310,6 +4310,34 @@ void main() {
         );
       });
 
+      test("says so when it was Divine's own relay", () async {
+        when(
+          () => nostrClient.readCurrentVersion(
+            kind: any(named: 'kind'),
+            pubkey: any(named: 'pubkey'),
+            dTag: any(named: 'dTag'),
+            extraRelays: any(named: 'extraRelays'),
+          ),
+        ).thenAnswer(
+          (_) async => const CurrentVersionFailed(
+            noRelay: false,
+            answeredRelays: ['wss://other.example'],
+            unansweredRelays: ['wss://relay.divine.video'],
+          ),
+        );
+
+        await expectLater(
+          repository.acceptAward(award(coordinate, 122)),
+          throwsA(
+            isA<BadgeWriteRefusedException>().having(
+              (error) => error.gap,
+              'gap',
+              const DefaultRelayUnanswered(),
+            ),
+          ),
+        );
+      });
+
       test("asks Divine's relay for both formats, in the user's list or "
           'not', () async {
         repository = BadgeRepository(

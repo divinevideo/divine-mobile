@@ -969,6 +969,32 @@ void main() {
         ],
       );
 
+      test('forgets the last failure once the next unlink starts', () async {
+        when(() => repository.removeClaim(any())).thenThrow(
+          const IdentityClaimReadException(
+            'a relay went quiet',
+            gap: RelaysUnanswered(['wss://silent.example']),
+          ),
+        );
+        final cubit = build();
+        addTearDown(cubit.close);
+        await cubit.load();
+        await cubit.removeClaim(_twitter);
+        expect(cubit.state.error, equals(VerifyError.linksUnreadable));
+        final removed = Completer<List<List<String>>>();
+        when(() => repository.removeClaim(any())).thenAnswer(
+          (_) => removed.future,
+        );
+
+        final remove = cubit.removeClaim(_twitter);
+
+        expect(cubit.state.error, isNull);
+        expect(cubit.state.relayGap, isNull);
+
+        removed.complete(const []);
+        await remove;
+      });
+
       blocTest<VerifyCubit, VerifyState>(
         'ignores a second unlink while one is in flight',
         build: build,

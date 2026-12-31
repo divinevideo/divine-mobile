@@ -255,6 +255,20 @@ void main() {
         );
       });
 
+      test("says so when it was Divine's own relay", () async {
+        answer(
+          () async => const CurrentVersionFailed(
+            noRelay: false,
+            answeredRelays: ['wss://other.example'],
+            unansweredRelays: ['wss://relay.divine.video'],
+          ),
+        );
+
+        final snapshot = await readList();
+
+        expect(snapshot.relayGap, const DefaultRelayUnanswered());
+      });
+
       test('ends as incomplete as soon as it is cancelled', () async {
         final current = _event(content: '', pubkey: _ownerPubkey);
         final relays = Completer<CurrentVersionRead>();
