@@ -693,6 +693,22 @@ void main() {
       expect(signed, isEmpty);
     });
 
+    test("says so when it was Divine's own relay", () async {
+      stubSilentRelay();
+      when(() => nostrClient.defaultRelayUrl).thenReturn(_silentRelay);
+
+      await expectLater(
+        repository().respond(_address, status: RsvpStatus.accepted),
+        throwsA(
+          isA<RsvpException>().having(
+            (error) => error.gap,
+            'gap',
+            equals(const DefaultRelayUnanswered()),
+          ),
+        ),
+      );
+    });
+
     test('throws when signed out', () async {
       pubkey = null;
 
