@@ -3,12 +3,14 @@
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' show StickerData, StickerPackData;
 import 'package:openvine/blocs/supporter/supporter_cubit.dart';
 import 'package:openvine/blocs/video_editor/sticker/video_editor_sticker_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/supporter_providers.dart';
 import 'package:openvine/screens/settings/supporter_screen.dart';
 import 'package:openvine/widgets/supporter_membership.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker.dart';
@@ -240,7 +242,9 @@ class _PackGrid extends StatelessWidget {
                 onTap: unlocked
                     ? () {
                         // The entitlement may have expired with the sheet open.
-                        if (context.read<SupporterCubit>().state.isSupporter) {
+                        if (context
+                            .read<SupporterCubit>()
+                            .checkSupporterAccess()) {
                           Navigator.of(context).pop(sticker);
                         }
                       }
@@ -261,10 +265,7 @@ class _PackGrid extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: VineTheme.bodyLargeFont(color: colors.primaryText),
                   ),
-                  DivineButton(
-                    label: context.l10n.supporterJoinLabel,
-                    onPressed: () => context.push(SupporterScreen.path),
-                  ),
+                  const _MembershipButton(),
                 ],
               ),
             ),
@@ -273,6 +274,24 @@ class _PackGrid extends StatelessWidget {
           padding: .only(bottom: MediaQuery.viewPaddingOf(context).bottom),
         ),
       ],
+    );
+  }
+}
+
+class _MembershipButton extends ConsumerWidget {
+  const _MembershipButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final inactive = context.select(
+      (SupporterCubit membership) => membership.state.isConfirmedInactive,
+    );
+    final canJoin = ref.watch(supporterStoreBillingAvailableProvider);
+    return DivineButton(
+      label: inactive && canJoin
+          ? context.l10n.supporterJoinLabel
+          : context.l10n.supporterTitle,
+      onPressed: () => context.push(SupporterScreen.path),
     );
   }
 }

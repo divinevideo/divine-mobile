@@ -1,10 +1,10 @@
 # DivineSticker provenance
 
-This file records where every sticker in `assets/divine_stickers/` came from. Each one was generated from a text prompt written for Divine: no photograph, drawing or other image was given to the generator. The artwork is dedicated to the public domain under CC0 1.0; see [LICENSE](LICENSE).
+This file records where every sticker in `assets/divine_stickers/` came from. All artwork originated from text prompts written for Divine. Two cleanups reused only crops of that generated artwork. The artwork is dedicated to the public domain under CC0 1.0; see [LICENSE](LICENSE).
 
 ## How a sticker was made
 
-This section and the style blocks cover the 180 photographic stickers. The 24 cartoon stickers of the supporter packs are described under [Supporter reaction packs](#supporter-reaction-packs).
+This section and the style blocks cover the 180 photographic stickers. The 80 supporter stickers are documented under [Supporter reaction packs](#supporter-reaction-packs) and [Themed supporter packs](#themed-supporter-packs).
 
 1. **Prompt.** Each prompt is the sticker's Subject, listed below, followed by one of the two style blocks. The Subjects describe generic objects: products are described without their brands, and no Subject asks for a real person, a logo or an existing artwork.
 2. **Generation.** The prompts were run on 11 and 12 November 2026 (UTC) in an OpenAI Codex session, through its built-in image generation tool, with two attempts per prompt. The generator received the prompt text and nothing else. Every original is a PNG carrying a C2PA manifest signed by OpenAI's media service. The manifest records the action `c2pa.created` by the software agent ChatGPT `gpt-image`, with the digital source type `trainedAlgorithmicMedia`. The generation time listed for each sticker is that action's `when`.
@@ -1677,13 +1677,19 @@ a big bold X made of two thick crossing bars of glossy red acrylic with rounded 
 
 ## Supporter reaction packs
 
-Each pack came from one transparent PNG sheet generated with the built-in OpenAI image tool from text alone. The prompt below substitutes the corresponding character description for CHARACTER. ImageMagick split each sheet into a four-by-two grid in reading order with `-crop 4x2@ +repage -strip PNG32:`. Each cell then went through the same `tools/process_divine_sticker.dart` pipeline as the photographic originals.
+The ten supporter pack sheets and one cleanup sheet were generated on 31 December 2026 (UTC). The original PNGs remain in the generating workspace’s `~/.codex/generated_images/` directory, identified by the sheet hashes below. They are separate from the photographic archive. The same CC0 dedication applies. Membership controls selection in the app. It does not restrict reuse of the artwork.
+
+Each reaction pack came from one transparent PNG sheet generated with the built-in OpenAI image tool from text alone. The prompt below substitutes the corresponding character description for CHARACTER. ImageMagick split each sheet into a four-by-two grid in reading order with `-crop 4x2@ +repage -strip PNG32:`. Each cell then went through the same `tools/process_divine_sticker.dart` pipeline as the photographic originals.
 
 A single production sprite sheet for a mobile chat sticker pack. Wide landscape 2:1 aspect ratio. Exactly 8 separate die-cut cartoon stickers, perfectly even invisible grid, FOUR columns and TWO rows, centered in equal square cells. Keep each sticker within the middle 80% of its cell with GENEROUS TRANSPARENT GUTTERS. Each features the same adorable original character: CHARACTER. Style: expressive Japanese stationery doodles, chunky slightly uneven very dark aubergine outlines, flat bright colors, 2 tone cel shadows, thin crisp white outer die-cut rim so it reads on black. Big simple faces readable small, no text, no lettering, no numbers or other characters or logos. Each is a different lively pose and reaction, with props touching the character. Top row left to right: hugging a big hot pink heart and blushing; laughing hard eyes shut tears of joy; shocked wide open mouth and lightning bolt; sleeping curled up on a blue pillow. Bottom row left to right: bawling rivers of tears; grumpy angry with little steam puffs; partying wearing a striped cone party hat blowing a party horn; looking cool wearing black sunglasses. Transparent background, no shadows, no frame or gridlines, no overlap or touching between designs. All stickers fully visible.
 
 - Miso — a tangerine orange tabby kitten with two brown forehead stripes, peach cheeks, cream muzzle and triangular ears. Sheet sha256 `e3514a7aef6fbad9b4688bc4b06e3cbcb963835c3c6b9c09a6882fd9bca0d946`
 - Pip — a mint green baby pond frog with yellow cheeks and big round eyes on top. Sheet sha256 `993b8358a29767f1c275c1b39b0eb82a44041f65cde5a668eaf0383ec9d26b17`
 - Boo — a fluffy white little ghost with a wavy sheet bottom, periwinkle shading, pink cheeks and two tiny arms. Sheet sha256 `1bdaea21971f265a681f1931ccb6a01af1a7d7599944076a717914e252f0f0d4`
+
+For Miso cells 6 and 8, the image tool took those two cutouts as inputs for a cleanup pass. The two-cell sheet has sha256 `76884ae631fbe0c756439408a50e4f2a72c59b002535210502b1d0eed4f1fad9`. After splitting it with `-crop 2x1@ +repage -strip PNG32:`, the left and right crops were `798x797+52+46` and `787x803+64+45` respectively, followed by the standard WebP pipeline. The cleanup prompt follows.
+
+> Production clean-up. Return these same two orange tabby kitten sticker decals side by side on one transparent PNG sheet, exactly two equal square cells left and right, whole sheet landscape 2:1. Left: the angry cat with red anger sign and two white puffs. Right: the sunglasses cat with two yellow glints. Keep every distinctive detail and pose identical to its input, same face, colors, white border, dark plum line weights. Center each sticker within its half, filling about 84% of its cell, no overlap. Remove all stray gray smudges behind the ears and all detached white, hazy and gray background artifacts. Crisp opaque solid white die-cut outline about 8 pixels wide around each individual decal, fully transparent immediately outside. No shadow, glow, writing, or background.
 
 ### `miso_love.webp`
 
@@ -1713,7 +1719,7 @@ A single production sprite sheet for a mobile chat sticker pack. Wide landscape 
 ### `miso_angry.webp`
 
 - Miso, cell 6 (angry)
-- Shipped: 416 × 404 px, sha256 `6a7b7ce9f5ad38cf335c91c1c33451b45929c68c5cf997c7e1390b0c3d4e835b`
+- Shipped: 512 × 511 px, sha256 `526345db9326804bf1dc8be7755309ce1432479ebbad4246347206768fd68e2f`
 
 ### `miso_party.webp`
 
@@ -1723,7 +1729,7 @@ A single production sprite sheet for a mobile chat sticker pack. Wide landscape 
 ### `miso_cool.webp`
 
 - Miso, cell 8 (cool)
-- Shipped: 394 × 405 px, sha256 `4c4abdbc1c5dda4c8996112f2ff01943d5cdb7ddca78da74819a61d5c7c5d88c`
+- Shipped: 502 × 512 px, sha256 `056c65350e860e97fe99676cec016de131be33037a78e2e30f6a22614e3b7f08`
 
 ### `pip_love.webp`
 

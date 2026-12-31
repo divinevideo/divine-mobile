@@ -24,6 +24,7 @@ import 'package:openvine/repositories/sticker_repository.dart';
 import 'package:openvine/screens/inbox/conversation/dm_sticker_picker.dart';
 import 'package:openvine/screens/settings/supporter_screen.dart';
 import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/services/supporter_api_client.dart';
 import 'package:openvine/services/supporter_repository.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/supporter_sticker_picker.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker_sheet.dart';
@@ -61,6 +62,8 @@ void main() {
       bool video = false,
       bool signedIn = true,
       bool configured = true,
+      bool confirmedInactive = false,
+      bool billingAvailable = true,
       SupporterEntitlement initial = SupporterEntitlement.inactive,
     }) async {
       picked = [];
@@ -71,6 +74,14 @@ void main() {
       when(() => auth.canPublishNostrWritesNow).thenReturn(false);
       final repo = _Repository();
       when(() => repo.current).thenReturn(initial);
+      if (confirmedInactive) {
+        when(() => repo.snapshot).thenReturn(
+          const SupporterAccountSnapshot(
+            entitlement: SupporterEntitlement.inactive,
+            status: .expired,
+          ),
+        );
+      }
       when(() => repo.changes).thenAnswer((_) => changes.stream);
       when(() => repo.settledPurchases).thenAnswer((_) => const Stream.empty());
       when(() => repo.validator).thenReturn(StubEntitlementValidator());
@@ -107,6 +118,9 @@ void main() {
         ProviderScope(
           overrides: [
             supporterApiConfiguredProvider.overrideWithValue(configured),
+            supporterStoreBillingAvailableProvider.overrideWithValue(
+              billingAvailable,
+            ),
             authServiceProvider.overrideWithValue(auth),
             currentAuthStateProvider.overrideWithValue(
               signedIn ? AuthState.authenticated : AuthState.unauthenticated,
@@ -158,7 +172,7 @@ void main() {
     testWidgets('previews a locked pack and unlocks it on return from plans', (
       tester,
     ) async {
-      await open(tester);
+      await open(tester, confirmedInactive: true);
       expect(packLocks(), findsNWidgets(10));
       await tester.tap(find.bySemanticsLabel('Miso'));
       await tester.pumpAndSettle();
@@ -188,6 +202,27 @@ void main() {
         sent,
       );
     });
+
+    for (final billing in [true, false]) {
+      testWidgets(
+        billing
+            ? 'unconfirmed members can check their status before joining'
+            : 'a build without billing offers a membership check',
+        (tester) async {
+          await open(
+            tester,
+            confirmedInactive: !billing,
+            billingAvailable: billing,
+          );
+          await tester.tap(find.bySemanticsLabel('Miso'));
+          await tester.pumpAndSettle();
+          expect(find.text(en.supporterJoinLabel), findsNothing);
+          await tester.tap(find.text(en.supporterTitle));
+          await tester.pumpAndSettle();
+          expect(find.text('back from plans'), findsOneWidget);
+        },
+      );
+    }
 
     testWidgets('a supporter can scroll to the last pack on a phone', (
       tester,
@@ -230,7 +265,7 @@ void main() {
         await tester.tap(find.bySemanticsLabel('Boo · Cool'));
         await tester.pumpAndSettle();
         expect(picked, isEmpty);
-        expect(find.text(en.supporterJoinLabel), findsOneWidget);
+        expect(find.text(en.supporterTitle), findsOneWidget);
         await tester.tap(
           find.bySemanticsLabel(en.videoEditorStickersDivineOriginals),
         );
@@ -277,7 +312,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Pip · Love'));
       await tester.pumpAndSettle();
       expect(picked, isEmpty);
-      expect(find.text(en.supporterJoinLabel), findsOneWidget);
+      expect(find.text(en.supporterTitle), findsOneWidget);
     });
 
     testWidgets('membership that runs out with the pack open stops the pick', (
@@ -294,6 +329,14 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Miso · Love'));
       await tester.pumpAndSettle();
       expect(picked, isEmpty);
+      expect(packLocks(), findsNWidgets(10));
+      expect(find.text(en.supporterTitle), findsOneWidget);
+      changes.add(active);
+      await tester.pumpAndSettle();
+      expect(packLocks(), findsNothing);
+      await tester.tap(find.bySemanticsLabel('Miso · Love'));
+      await tester.pumpAndSettle();
+      expect(picked.single!.assetPath, DivineStickerName.misoLove.assetPath);
     });
 
     test('search and recents cannot bypass a locked pack', () async {
