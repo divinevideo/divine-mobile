@@ -96,10 +96,11 @@ void main() {
                     (_) => socket.write(' '),
                   );
                 },
+                onError: (Object _) {},
                 onDone: () {
                   drip?.cancel();
                   socket.destroy();
-                  closed.complete();
+                  if (!closed.isCompleted) closed.complete();
                 },
               );
           });
