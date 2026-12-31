@@ -109,7 +109,8 @@ class CuratedListRelayGateway {
   /// on a read that missed a relay deletes whatever only that relay held
   /// (#11317). The snapshot carries the newest version, or no event when no
   /// relay holds one; a failed read, or [cancelled] completing first, is
-  /// incomplete and carries none.
+  /// incomplete and carries none. A failed read says which relays kept it from
+  /// finishing.
   ///
   /// [timeout] bounds each of up to two reads, so a call can take twice as
   /// long. Throws [ArgumentError] when [listId] is empty or [ownerPubkey] is
@@ -138,7 +139,15 @@ class CuratedListRelayGateway {
         events: const [],
         completedNormally: true,
       ),
-      CurrentVersionFailed() || null => CuratedListRelaySnapshot(
+      CurrentVersionFailed() => CuratedListRelaySnapshot(
+        events: const [],
+        completedNormally: false,
+        relayGap: RelayGap.of(
+          read,
+          defaultRelayUrl: _nostrService.defaultRelayUrl,
+        ),
+      ),
+      null => CuratedListRelaySnapshot(
         events: const [],
         completedNormally: false,
       ),

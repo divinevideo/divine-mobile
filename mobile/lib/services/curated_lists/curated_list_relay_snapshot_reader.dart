@@ -15,6 +15,7 @@ final class CuratedListRelaySnapshot {
   CuratedListRelaySnapshot({
     required List<Event> events,
     required this.completedNormally,
+    this.relayGap,
   }) : events = List.unmodifiable(events);
 
   /// For an account read, the events received before completion, error or
@@ -26,6 +27,10 @@ final class CuratedListRelaySnapshot {
   /// relay's answer for a list about to be replaced. Teardown, cancellation
   /// and errors are incomplete.
   final bool completedNormally;
+
+  /// Which relays kept the read of a list about to be replaced from
+  /// finishing, when relays are why it is incomplete.
+  final RelayGap? relayGap;
 }
 
 /// Reads events without retaining list state or authorizing cache mutations.

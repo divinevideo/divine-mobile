@@ -42,6 +42,7 @@ extension _CuratedListDraftRecovery on CuratedListService {
     bool allowOfflineDraft = false,
     bool allowSeries = true,
     bool readUncachedOwnedList = false,
+    void Function(RelayGap gap)? onRelayGap,
   }) => _serializeListOperationWithLane<T>(
     listId,
     (_) => operation(),
@@ -50,6 +51,7 @@ extension _CuratedListDraftRecovery on CuratedListService {
     allowOfflineDraft: allowOfflineDraft,
     allowSeries: allowSeries,
     readUncachedOwnedList: readUncachedOwnedList,
+    onRelayGap: onRelayGap,
   );
 
   Future<T> _serializeListOperationWithLane<T>(
@@ -60,6 +62,7 @@ extension _CuratedListDraftRecovery on CuratedListService {
     bool allowOfflineDraft = false,
     bool allowSeries = true,
     bool readUncachedOwnedList = false,
+    void Function(RelayGap gap)? onRelayGap,
   }) {
     if (!isReadyForMutations) return Future.value(cancelled as T);
     final owner = _relayGateway.currentAuthenticatedPubkey();
@@ -76,6 +79,7 @@ extension _CuratedListDraftRecovery on CuratedListService {
             recovering: recovering,
             allowOfflineDraft: allowOfflineDraft,
             readUncachedOwnedList: readUncachedOwnedList,
+            onRelayGap: onRelayGap,
           )) {
             return cancelled;
           }

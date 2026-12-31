@@ -128,6 +128,8 @@ void stubAuthoritativeListRead(
 }) {
   registerFallbackValue(<Filter>[]);
   registerFallbackValue(Duration.zero);
+  // A failed read is sorted by whether Divine's own relay stayed silent.
+  when(() => client.defaultRelayUrl).thenReturn('wss://relay.divine.video');
   when(
     () => client.readCurrentVersion(
       kind: any(named: 'kind'),

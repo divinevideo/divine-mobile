@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/notify_bell/notify_bell_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/widgets/icon_button_spinner.dart';
 import 'package:openvine/widgets/relay_gap_message.dart';
 
 /// Bell toggle shown next to Follow once the viewer follows the creator.
@@ -33,7 +34,7 @@ class ProfileNotifyBellButton extends StatelessWidget {
         );
       },
       builder: (context, state) {
-        if (state.isChecking) return const _CheckingBell();
+        if (state.isChecking) return const IconButtonSpinner();
         final l10n = context.l10n;
         return DivineIconButton(
           icon: .bellSimple,
@@ -56,24 +57,4 @@ class ProfileNotifyBellButton extends StatelessWidget {
       },
     );
   }
-}
-
-/// Takes the bell's place, at its size, while a tap asks the relays again.
-class _CheckingBell extends StatelessWidget {
-  const _CheckingBell();
-
-  @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: DivineIcon.scaleSize(context, 48),
-    child: Center(
-      child: SizedBox.square(
-        dimension: DivineIcon.scaleSize(context, 24),
-        child: DivineCircularProgressIndicator(
-          color: context.vineColors.accentBrand,
-          strokeWidth: 2.5,
-          semanticsLabel: context.l10n.commonLoading,
-        ),
-      ),
-    ),
-  );
 }

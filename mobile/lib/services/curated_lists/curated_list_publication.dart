@@ -6,6 +6,8 @@ part of '../curated_list_service.dart';
 extension CuratedListPublication on CuratedListService {
   /// Reads inside the mutation queue, before the operation builds its delta.
   /// Background sync alone cannot protect edits made from another device.
+  /// [onRelayGap] learns which relays left the current version unknown when
+  /// that is why the operation may not run.
   Future<bool> _reconcileListBeforeMutation(
     String listId,
     String? owner, {
@@ -13,6 +15,7 @@ extension CuratedListPublication on CuratedListService {
     required bool recovering,
     required bool allowOfflineDraft,
     required bool readUncachedOwnedList,
+    void Function(RelayGap gap)? onRelayGap,
   }) async {
     final list = getListById(listId);
     // Creating a new coordinate has no cached replacement to reconcile.
@@ -89,7 +92,10 @@ extension CuratedListPublication on CuratedListService {
       );
       if (cancel.isCompleted || !_isCurrent(owner)) return false;
       if (!snapshot.completedNormally) {
-        return await stageOfflineDraftIfAllowed();
+        final staged = await stageOfflineDraftIfAllowed();
+        final gap = snapshot.relayGap;
+        if (!staged && gap != null) onRelayGap?.call(gap);
+        return staged;
       }
       final events = snapshot.events;
       if (events.isNotEmpty &&

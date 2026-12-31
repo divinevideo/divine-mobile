@@ -155,6 +155,36 @@ void main() {
       },
     );
 
+    test('says which relay kept the list from being deleted', () async {
+      when(
+        () => client.readCurrentVersion(
+          kind: any(named: 'kind'),
+          pubkey: any(named: 'pubkey'),
+          dTag: any(named: 'dTag'),
+          timeout: any(named: 'timeout'),
+        ),
+      ).thenAnswer(
+        (_) async => const CurrentVersionFailed(
+          noRelay: false,
+          answeredRelays: ['wss://relay.divine.video'],
+          unansweredRelays: ['wss://silent.example'],
+        ),
+      );
+      final gaps = <RelayGap>[];
+
+      final deleted = await service.deleteOwnedList(
+        'shared',
+        onRelayGap: gaps.add,
+      );
+
+      expect(deleted, isFalse);
+      expect(gaps, const [
+        RelaysUnanswered(['wss://silent.example']),
+      ]);
+      expect(service.getListById('$_ownerA:shared'), isNotNull);
+      verifyNever(() => client.publishEventAwaitOk(any()));
+    });
+
     test('author-qualified alias publishes the canonical d-tag', () async {
       expect(await service.deleteOwnedList('$_ownerA:shared'), isTrue);
       final event =
