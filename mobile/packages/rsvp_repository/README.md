@@ -14,9 +14,9 @@ video that points to it, and the RSVP sticker in the player.
 Both kinds are addressable, so each is stamped after the version it replaces,
 read with `NostrClient.readCurrentVersion`. A read that does not hear every
 relay stops an RSVP, but not a calendar event: the sticker holds the whole
-event, so nothing is lost, and stopping it would keep back the video. It is
-then stamped now. A viewer's RSVP takes the event's address as its `d` tag, so
-a new answer replaces their last one.
+event, so nothing is lost, and stopping it would keep back the video. The event
+is then stamped now. A viewer's RSVP takes the event's address as its `d` tag,
+so a new answer replaces their last one.
 
 The RSVPs are counted on the device from one capped relay read; there is no
 Funnelcake count yet, so a very large event can count low.

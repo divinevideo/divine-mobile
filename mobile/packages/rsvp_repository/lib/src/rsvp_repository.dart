@@ -277,8 +277,8 @@ class RsvpRepository {
   ///
   /// When it cannot be read from every relay, a relay that did not answer may
   /// hold a newer version, which a replacement built without it would delete.
-  /// This then throws an [RsvpException], or gives `null` for now unless it
-  /// [needsEveryRelay].
+  /// This then throws an [RsvpException] when [needsEveryRelay], and gives
+  /// `null` for now otherwise.
   Future<int?> _stampAfterCurrent({
     required int kind,
     required String pubkey,
