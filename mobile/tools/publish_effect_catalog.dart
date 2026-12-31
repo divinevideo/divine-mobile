@@ -421,19 +421,21 @@ class _Tool {
           '$hash.png is damaged on the server.',
         );
       }
-      _out.writeln('$hash.png is there.');
-      return;
-    }
-    if (bucket == null) {
+      if (bucket == null) {
+        _out.writeln('$hash.png is there.');
+        return;
+      }
+    } else if (bucket == null) {
       _out.writeln('Would upload $hash.png, ${bytes.length} bytes.');
       return;
+    } else {
+      await bucket.put(
+        _keyOf(tablePath(hash)),
+        bytes,
+        contentType: 'image/png',
+        cacheControl: _tableCacheControl,
+      );
     }
-    await bucket.put(
-      _keyOf(tablePath(hash)),
-      bytes,
-      contentType: 'image/png',
-      cacheControl: _tableCacheControl,
-    );
     try {
       final served = await EffectCatalogClient(
         baseUrl: _published.baseUrl,
@@ -449,7 +451,11 @@ class _Tool {
         '$error after its upload. Is the bucket the right one?',
       );
     }
-    _out.writeln('Uploaded $hash.png, ${bytes.length} bytes.');
+    _out.writeln(
+      there != null
+          ? '$hash.png is there.'
+          : 'Uploaded $hash.png, ${bytes.length} bytes.',
+    );
   }
 
   /// The key of [file] in the bucket, which the server's address maps to.
@@ -464,13 +470,16 @@ class _Tool {
       return value;
     }
 
+    final sessionToken = _environment['${prefix}SESSION_TOKEN'];
     return S3Bucket(
       endpoint: setting('ENDPOINT').replaceFirst(RegExp(r'/+$'), ''),
       name: setting('BUCKET'),
       credentials: (
         accessKeyId: setting('ACCESS_KEY_ID'),
         secretAccessKey: setting('SECRET_ACCESS_KEY'),
-        sessionToken: _environment['${prefix}SESSION_TOKEN'],
+        sessionToken: sessionToken == null || sessionToken.isEmpty
+            ? null
+            : sessionToken,
       ),
       client: _client,
     );

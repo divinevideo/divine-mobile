@@ -578,6 +578,25 @@ void main() {
         expect(uploadedPaths(), everyElement(endsWith('.png')));
       });
 
+      test(
+        'keeps the catalog back on retry while a cached 404 remains',
+        () async {
+          await build(extra: ['--first']);
+          await sign();
+          server.isServedBucket = false;
+          expect(await upload(), equals(1));
+
+          server.isServedBucket = true;
+          expect(await upload(), equals(1));
+          expect(await upload(), equals(1));
+
+          expect(
+            server.files.containsKey('effects/staging/catalog.json'),
+            isFalse,
+          );
+        },
+      );
+
       test('says why the bucket refused', () async {
         await build(extra: ['--first']);
         await sign();
