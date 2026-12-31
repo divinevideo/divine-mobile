@@ -107,7 +107,7 @@ A mix is an entry of the same list with its own `kind`:
 - **Looks in a mix:** The app loads the color table when the tile of the mix shows. From then on the look behaves like one that was picked on its own.
 - **More than a strength:** A mix that also sets a color or a direction needs a new kind, `mix2`. This app would ignore the setting and draw the mix wrong.
 
-`dart run tools/check_effect_catalog.dart <file>` (from `mobile/`) checks the catalog content before it is signed. It refuses entries the app cannot read, and mixes with an unknown effect, a flashing one, one named twice, a look that is not `listed`, or two effects that read earlier frames.
+`dart run tools/check_effect_catalog.dart <file>` (from `mobile/`) checks the catalog content before it is signed. It refuses entries the app cannot read, and mixes with an unknown effect, a flashing one, one named twice, a `retired` look, or two effects that read earlier frames. A mix with a `blocked` look only gets a warning: the app hides it, and an urgent block must not wait for an edit of the mixes.
 
 ### Color tables
 

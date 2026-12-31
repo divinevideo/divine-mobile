@@ -78,17 +78,35 @@ void main() {
       );
     });
 
-    test('refuses a mix with a look that is not offered', () {
+    test('refuses a mix with a retired look', () {
       const look = 'divine.remoteLook.sunset';
-      for (final state in ['retired', 'blocked']) {
-        expect(
-          problemsOf([
-            effectJson(state: state),
-            mixOf(['glow', look]),
-          ]),
-          ['divine.mix.newYear: $look is $state, so the app hides the mix.'],
-        );
-      }
+      expect(
+        problemsOf([
+          effectJson(state: 'retired'),
+          mixOf(['glow', look]),
+        ]),
+        ['divine.mix.newYear: $look is retired, so the app hides the mix.'],
+      );
+    });
+
+    test('lets a block out although a mix names the look', () {
+      expect(
+        problemsOf([
+          effectJson(state: 'blocked'),
+          mixOf(['glow', 'divine.remoteLook.sunset']),
+        ]),
+        isEmpty,
+      );
+    });
+
+    test('refuses a mix that flashes even when its look is blocked', () {
+      expect(
+        problemsOf([
+          effectJson(state: 'blocked'),
+          mixOf(['strobe', 'divine.remoteLook.sunset']),
+        ]),
+        ['divine.mix.newYear: strobe flashes.'],
+      );
     });
 
     test('refuses a mix that names an effect twice', () {
@@ -117,6 +135,43 @@ void main() {
         ]),
         isEmpty,
       );
+    });
+  });
+
+  group('effectCatalogWarnings', () {
+    List<String> warningsOf(List<Object?> effects) =>
+        effectCatalogWarnings(catalogContent(effects: effects));
+
+    test('names a mix the app hides because its look is blocked', () {
+      const look = 'divine.remoteLook.sunset';
+      expect(
+        warningsOf([
+          effectJson(state: 'blocked'),
+          mixOf(['glow', look]),
+        ]),
+        ['divine.mix.newYear: $look is blocked, so the app hides the mix.'],
+      );
+    });
+
+    test('says nothing about a mix the app shows or nobody is offered', () {
+      expect(
+        warningsOf([
+          effectJson(),
+          mixOf(['glow', 'divine.remoteLook.sunset']),
+        ]),
+        isEmpty,
+      );
+      expect(
+        warningsOf([
+          effectJson(state: 'blocked'),
+          mixOf(['divine.remoteLook.sunset'], state: 'retired'),
+        ]),
+        isEmpty,
+      );
+    });
+
+    test('leaves what is no catalog to the problems', () {
+      expect(effectCatalogWarnings('{}'), isEmpty);
     });
   });
 }

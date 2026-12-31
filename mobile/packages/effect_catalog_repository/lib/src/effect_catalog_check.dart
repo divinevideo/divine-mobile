@@ -48,12 +48,8 @@ List<String> effectCatalogProblems(
   String content, {
   required AppEffects appEffects,
 }) {
-  final EffectCatalog catalog;
-  try {
-    catalog = EffectCatalog.fromContent(content);
-  } on EffectCatalogRejectedException {
-    return const ['This is no catalog.'];
-  }
+  final catalog = _catalogOf(content);
+  if (catalog == null) return const ['This is no catalog.'];
   final json = jsonDecode(content) as Map<String, dynamic>;
   return [
     for (final (index, entry) in (json['effects'] as List<dynamic>).indexed)
@@ -63,6 +59,31 @@ List<String> effectCatalogProblems(
       for (final problem in _problemsOf(mix, catalog, appEffects))
         '${mix.id}: $problem',
   ];
+}
+
+/// What to look at in the catalog [content] although it can go out: one line
+/// for each listed mix with a blocked look. The app hides such a mix, and an
+/// urgent block must not wait until someone has edited the mixes.
+///
+/// Empty for what is no catalog, which [effectCatalogProblems] reports.
+List<String> effectCatalogWarnings(String content) {
+  final catalog = _catalogOf(content);
+  if (catalog == null) return const [];
+  final blocked = catalog.blockedLooks;
+  return [
+    for (final mix in catalog.listedMixes)
+      for (final name in {for (final effect in mix.effects) effect.name})
+        if (blocked.contains(name))
+          '${mix.id}: $name is blocked, so the app hides the mix.',
+  ];
+}
+
+EffectCatalog? _catalogOf(String content) {
+  try {
+    return EffectCatalog.fromContent(content);
+  } on EffectCatalogRejectedException {
+    return null;
+  }
 }
 
 String _labelOf(Object? entry, int index) => switch (entry) {
@@ -81,8 +102,8 @@ List<String> _problemsOf(
   return [
     for (final name in unique)
       if (catalog.lookById(name) case final look?) ...[
-        if (look.state != CatalogEntryState.listed)
-          '$name is ${look.state.name}, so the app hides the mix.',
+        if (look.state == CatalogEntryState.retired)
+          '$name is retired, so the app hides the mix.',
       ] else if (!appEffects.names.contains(name))
         'the app has no effect $name.',
     for (final name in unique.intersection(appEffects.flashing))

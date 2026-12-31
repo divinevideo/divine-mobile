@@ -11,6 +11,7 @@
 // test/tools/check_effect_catalog_test.dart keeps equal to the ones in the app.
 //
 // Exits with 1 and one line for each problem when the catalog must not go out.
+// A warning does not hold it back.
 
 import 'dart:convert';
 import 'dart:io';
@@ -23,11 +24,15 @@ void main(List<String> arguments) {
     exitCode = 64;
     return;
   }
+  final catalog = File(arguments.single);
   final problems = checkEffectCatalogFile(
-    File(arguments.single),
+    catalog,
     appEffects: File.fromUri(Platform.script.resolve('catalog_effects.json')),
   );
   problems.forEach(stdout.writeln);
+  for (final warning in effectCatalogWarnings(catalog.readAsStringSync())) {
+    stdout.writeln('Warning: $warning');
+  }
   if (problems.isNotEmpty) {
     exitCode = 1;
   } else {
