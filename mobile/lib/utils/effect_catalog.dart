@@ -1,5 +1,5 @@
-// ABOUTME: The catalog of looks (#12572) and shader effects (#12856) Divine
-// ABOUTME: publishes without an app release, and the folder its files are in.
+// ABOUTME: The catalog of looks, effect mixes and shader effects Divine publishes
+// ABOUTME: without an app release (#12572, #12855, #12856), and its files' folder.
 
 import 'dart:io';
 

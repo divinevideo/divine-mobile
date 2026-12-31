@@ -63,6 +63,23 @@ Map<String, Object?> shaderJson({
   'settings': ?settings,
 };
 
+/// One mix of a catalog, as it is published.
+Map<String, Object?> mixJson({
+  String id = 'divine.mix.newYear',
+  String state = 'listed',
+  Map<String, Object?> name = const {'en': 'New Year', 'de': 'Neujahr'},
+  Object? effects = const [
+    {'effect': 'glow', 'strength': 0.6},
+    {'effect': 'divine.fireworks', 'strength': 1},
+  ],
+}) => {
+  'id': id,
+  'kind': 'mix1',
+  'state': state,
+  'name': name,
+  'effects': effects,
+};
+
 /// The content of a catalog's event.
 String catalogContent({
   int revision = 1,

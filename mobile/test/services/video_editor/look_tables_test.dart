@@ -59,7 +59,7 @@ void main() {
         stored: EffectCatalog(revision: 1, looks: [catalogLook()]),
         published: EffectCatalog(
           revision: 2,
-          looks: [catalogLook(state: CatalogLookState.blocked)],
+          looks: [catalogLook(state: CatalogEntryState.blocked)],
         ),
         tables: {sunsetHash: '/looks/a.png'},
       );
@@ -140,7 +140,7 @@ void main() {
       final catalog = FakeEffectCatalog(
         stored: EffectCatalog(
           revision: 1,
-          looks: [catalogLook(state: CatalogLookState.blocked)],
+          looks: [catalogLook(state: CatalogEntryState.blocked)],
         ),
       );
       debugEffectCatalog = catalog;

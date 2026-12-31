@@ -736,7 +736,7 @@ void main() {
           catalogLook(),
           catalogLook(
             id: 'divine.remoteLook.old',
-            state: CatalogLookState.retired,
+            state: CatalogEntryState.retired,
             names: const {'en': 'Old one'},
           ),
         ]);
@@ -776,7 +776,7 @@ void main() {
         usePhoneSize(tester);
         await shortcuts.toggleFavorite(sunset);
         await shortcuts.recordUse(sunset);
-        await showCatalog([catalogLook(state: CatalogLookState.retired)]);
+        await showCatalog([catalogLook(state: CatalogEntryState.retired)]);
         await tester.pumpWidget(buildWidget());
 
         expect(tile('Sunset'), findsNothing);
@@ -890,7 +890,7 @@ void main() {
         effectCatalog.stored = EffectCatalog(
           revision: 1,
           looks: const [],
-          shaders: [catalogShader(state: CatalogLookState.blocked)],
+          shaders: [catalogShader(state: CatalogEntryState.blocked)],
         );
         await catalogCubit.loadStored();
         cubit.syncApplied([shaderEffect()]);

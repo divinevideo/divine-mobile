@@ -223,7 +223,7 @@ void main() {
             ),
             catalogShader(
               id: 'divine.remoteShader.retired',
-              state: CatalogLookState.retired,
+              state: CatalogEntryState.retired,
             ),
             next,
             effect,

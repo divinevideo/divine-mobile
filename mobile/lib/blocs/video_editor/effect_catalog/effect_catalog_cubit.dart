@@ -1,5 +1,5 @@
-// ABOUTME: The looks (#12572) and shader effects (#12856) Divine publishes
-// ABOUTME: without an app release, and which of their files are on the device.
+// ABOUTME: The looks, mixes and shader effects Divine publishes without an app
+// ABOUTME: release (#12572, #12855, #12856), and which files are on the device.
 
 import 'dart:typed_data';
 

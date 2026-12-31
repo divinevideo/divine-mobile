@@ -3,6 +3,7 @@
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:effect_catalog_repository/effect_catalog_repository.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' as model show AspectRatio;
+import 'package:openvine/blocs/video_editor/effect_catalog/effect_catalog_cubit.dart';
 import 'package:openvine/blocs/video_editor/saved_effect_styles/saved_effect_styles_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/clip_manager_state.dart';
@@ -27,6 +29,8 @@ import 'package:openvine/widgets/video_editor/effects_editor/video_editor_saved_
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/saved_style_name_prompt.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
     show EditorVideo, VideoEffectType;
+
+import '../../../helpers/fake_effect_catalog.dart';
 
 class _MockSavedEffectStyleRepository extends Mock
     implements SavedEffectStyleRepository {}
@@ -85,6 +89,8 @@ void main() {
   group(SavedEffectStylesSheetView, () {
     late _MockSavedEffectStyleRepository repository;
     late SavedEffectStylesCubit cubit;
+    late FakeEffectCatalog published;
+    late EffectCatalogCubit effectCatalog;
 
     setUpAll(() {
       registerFallbackValue(current);
@@ -93,9 +99,17 @@ void main() {
     setUp(() {
       repository = _MockSavedEffectStyleRepository();
       cubit = SavedEffectStylesCubit(repository: repository);
+      published = FakeEffectCatalog();
+      effectCatalog = EffectCatalogCubit(
+        repository: published,
+        shaderCheck: FakeShaderCheck(),
+      );
     });
 
-    tearDown(() => cubit.close());
+    tearDown(() async {
+      await cubit.close();
+      await effectCatalog.close();
+    });
 
     /// Pushes the view as a route from a button, so a tapped style pops back
     /// out as the route result the way it does from the real sheet.
@@ -125,16 +139,20 @@ void main() {
                 onPressed: () async {
                   result = await Navigator.of(context).push<EffectStyle>(
                     MaterialPageRoute(
-                      builder: (_) =>
+                      builder: (_) => MultiBlocProvider(
+                        providers: [
                           BlocProvider<SavedEffectStylesCubit>.value(
                             value: cubitOverride ?? cubit,
-                            child: Scaffold(
-                              body: SavedEffectStylesSheetView(
-                                currentStyle: currentStyle ?? current,
-                                thumbnailPath: thumbnailPath,
-                              ),
-                            ),
                           ),
+                          BlocProvider.value(value: effectCatalog),
+                        ],
+                        child: Scaffold(
+                          body: SavedEffectStylesSheetView(
+                            currentStyle: currentStyle ?? current,
+                            thumbnailPath: thumbnailPath,
+                          ),
+                        ),
+                      ),
                     ),
                   );
                 },
@@ -393,6 +411,78 @@ void main() {
       });
     });
 
+    group('mixes of the effect catalog', () {
+      setUp(() {
+        when(() => repository.getStyles()).thenAnswer((_) async => []);
+      });
+
+      testWidgets('show behind the ones of the app once a new catalog is here, '
+          'in the language of the app', (tester) async {
+        final look = catalogLook();
+        final mix = catalogMix(
+          effects: [('divine.fireworks', 0.8), (look.id, 0.5)],
+        );
+        published.published = EffectCatalog(
+          revision: 2,
+          looks: [look],
+          mixes: [mix],
+        );
+        await cubit.load();
+        final result = await pumpView(
+          tester,
+          locale: const Locale('de'),
+          thumbnailPath: '/no/such/thumbnail.jpg',
+        );
+        expect(find.text('Neujahr'), findsNothing);
+
+        await effectCatalog.refresh();
+        await tester.pumpAndSettle();
+
+        final previews = tester
+            .widgetList<EffectStylePreview>(find.byType(EffectStylePreview))
+            .toList();
+        expect(previews, hasLength(ReadyMadeEffectStyle.values.length + 1));
+        // Its tile needs the color table of its look.
+        expect(published.requestedTables, [look.tableHash]);
+
+        await tester.tap(find.text('Neujahr'));
+        await tester.pumpAndSettle();
+
+        expect(result(), equals(previews.last.style));
+        expect(
+          [
+            for (final effect in result()!.effects)
+              (effect.type.name, effect.intensity),
+          ],
+          mix.effects.map((effect) => (effect.name, effect.strength)),
+        );
+      });
+
+      testWidgets('stay away when they are withdrawn or need an effect this '
+          'build does not have', (tester) async {
+        published.stored = EffectCatalog(
+          revision: 1,
+          looks: const [],
+          mixes: [
+            catalogMix(names: const {'en': 'Offered'}),
+            catalogMix(names: const {'en': 'Withdrawn'}, state: .retired),
+            catalogMix(
+              names: const {'en': 'Too new'},
+              effects: const [('glow', 0.6), ('divine.later', 0.5)],
+            ),
+          ],
+        );
+        await effectCatalog.loadStored();
+        await cubit.load();
+
+        await pumpView(tester);
+
+        expect(find.text('Offered'), findsOneWidget);
+        expect(find.text('Withdrawn'), findsNothing);
+        expect(find.text('Too new'), findsNothing);
+      });
+    });
+
     group('interactions', () {
       testWidgets('tapping a ready-made style pops the mix of that name as '
           'the result', (tester) async {
@@ -599,9 +689,12 @@ void main() {
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
-              body: SavedEffectStylesSheetPage(
-                currentStyle: current,
-                dateStamp: dateStamp,
+              body: MultiBlocProvider(
+                providers: [emptyEffectCatalogProvider()],
+                child: SavedEffectStylesSheetPage(
+                  currentStyle: current,
+                  dateStamp: dateStamp,
+                ),
               ),
             ),
           ),

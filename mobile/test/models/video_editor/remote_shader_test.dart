@@ -331,7 +331,7 @@ void main() {
         EffectCatalog(
           revision: 1,
           looks: const [],
-          shaders: [catalogShader(state: CatalogLookState.blocked)],
+          shaders: [catalogShader(state: CatalogEntryState.blocked)],
         ),
         const EffectCatalog(revision: 1, looks: [], areShadersOff: true),
       ]) {
