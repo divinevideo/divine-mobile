@@ -1790,10 +1790,7 @@ void main() {
         await tester.pump();
         await tester.pump();
 
-        expect(
-          events.where((e) => e.$1 == 'feed_first_content_visible'),
-          isEmpty,
-        );
+        expect(events.where((e) => e.$1 == 'feed_load_complete'), isEmpty);
 
         final video = VideoEvent(
           id: 'c' * 64,
