@@ -7542,6 +7542,16 @@ class AppLocalizationsBg extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Сподели видео';
 
   @override
+  String get inboxFileMessageFile => 'Файл';
+
+  @override
+  String get inboxFileMessagePhoto => 'Снимка';
+
+  @override
+  String get inboxFileMessageUnopenable =>
+      'Divine все още не може да отвори това.';
+
+  @override
   String get inboxFilePreviewFile => 'Изпрати файл';
 
   @override

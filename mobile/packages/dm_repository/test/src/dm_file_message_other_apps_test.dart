@@ -349,6 +349,47 @@ void main() {
         },
       );
 
+      test('are kept for an image, whichever app sent it', () async {
+        final inbox = await _Inbox.open(db: db, rumorByWrapId: rumorByWrapId);
+
+        final fromNospeak = await receive(
+          inbox,
+          digit: 'a',
+          fileTags: _nospeakTags(fileType: 'image/jpeg'),
+        );
+        final fromOxchat = await receive(
+          inbox,
+          digit: 'b',
+          fileTags: [
+            ['file-type', 'image/png'],
+            ..._oxchatTags().skip(1),
+          ],
+        );
+
+        expect(fromNospeak?.fileMetadata?.isImage, isTrue);
+        expect(fromNospeak?.isFileMessage, isTrue);
+        expect(fromOxchat?.fileMetadata?.isImage, isTrue);
+        expect(fromOxchat?.isFileMessage, isTrue);
+      });
+
+      test('are missing without a decryption key, but the message still '
+          'says it is a file', () async {
+        final inbox = await _Inbox.open(db: db, rumorByWrapId: rumorByWrapId);
+
+        final message = await receive(
+          inbox,
+          digit: 'c',
+          fileTags: [
+            for (final tag in _nospeakTags(fileType: 'image/jpeg'))
+              if (tag.first != 'decryption-key') tag,
+          ],
+        );
+
+        expect(message, isNotNull, reason: 'the message was not stored');
+        expect(message!.fileMetadata, isNull);
+        expect(message.isFileMessage, isTrue);
+      });
+
       test('keep the size, blurhash and thumbnail a message carries', () async {
         final inbox = await _Inbox.open(db: db, rumorByWrapId: rumorByWrapId);
 

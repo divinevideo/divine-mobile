@@ -3669,6 +3669,9 @@
     "description": "Shown on the inviter's own outgoing collaborator invite card in their DM with the collaborator. Replaces Accept/Ignore which are recipient-only actions."
   },
   "inboxSharedVideoPreview": "వీడియోను పంచుకున్నారు",
+  "inboxFileMessageFile": "ఫైల్",
+  "inboxFileMessagePhoto": "ఫోటో",
+  "inboxFileMessageUnopenable": "దీన్ని Divineలో ఇంకా తెరవడం సాధ్యం కాదు.",
   "inboxFilePreviewFile": "ఫైల్‌ను పంపారు",
   "inboxFilePreviewPhoto": "ఫోటోను పంపారు",
   "inboxFilePreviewVideo": "వీడియోను పంపారు",

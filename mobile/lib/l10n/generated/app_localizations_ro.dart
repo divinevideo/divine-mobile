@@ -7661,6 +7661,16 @@ class AppLocalizationsRo extends AppLocalizations {
   String get inboxSharedVideoPreview => 'A distribuit un videoclip';
 
   @override
+  String get inboxFileMessageFile => 'Fișier';
+
+  @override
+  String get inboxFileMessagePhoto => 'Fotografie';
+
+  @override
+  String get inboxFileMessageUnopenable =>
+      'Divine încă nu poate deschide asta.';
+
+  @override
   String get inboxFilePreviewFile => 'A trimis un fișier';
 
   @override

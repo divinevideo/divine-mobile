@@ -1473,7 +1473,7 @@ void main() {
         );
         await tester.pump();
 
-        await tester.longPress(find.text(fileUrl));
+        await tester.longPress(find.text(l10n.inboxFileMessagePhoto));
         await tester.pumpAndSettle();
         await tester.tap(find.text(l10n.dmMessageActionReport));
         await tester.pumpAndSettle();
@@ -7817,6 +7817,216 @@ void main() {
           );
         },
       );
+    });
+
+    // A kind 15 carries the ciphertext URL as its content (#11894). Whatever
+    // its type, and however incomplete its tags, nobody may be shown it.
+    group('an encrypted file from another app', () {
+      const fileUrl =
+          'https://blossom.invalid/'
+          '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08';
+      const caption = 'Sunset from the pier';
+      final shownUrl = find.textContaining(
+        'blossom.invalid',
+        findRichText: true,
+      );
+
+      DmFileMetadata metadata(String fileType) => DmFileMetadata(
+        fileType: fileType,
+        encryptionAlgorithm: 'aes-gcm',
+        decryptionKey: 'ab' * 32,
+        decryptionNonce: 'cd' * 16,
+        fileHash: 'ef' * 32,
+      );
+
+      Future<void> pumpFile(
+        WidgetTester tester, {
+        required DmFileMetadata? fileMetadata,
+        String sender = otherPubkey,
+        int messageKind = 15,
+        String? caption,
+        DmSharedVideoRef? sharedVideoRef,
+        List<String>? counterparties,
+      }) async {
+        await tester.pumpWidget(
+          buildSubject(
+            counterparties: counterparties,
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                DmMessage(
+                  id: 'e' * 64,
+                  conversationId: _conversationId,
+                  senderPubkey: sender,
+                  content: fileUrl,
+                  createdAt: 1700000000,
+                  giftWrapId: 'a' * 64,
+                  messageKind: messageKind,
+                  fileMetadata: fileMetadata,
+                  sharedVideoRef: sharedVideoRef,
+                  tags: [
+                    if (caption != null) ['alt', caption],
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+      }
+
+      Future<void> openActions(WidgetTester tester) async {
+        tester.widget<MessageBubble>(find.byType(MessageBubble)).onLongPress!();
+        await tester.pumpAndSettle();
+      }
+
+      // The finder's positive control: as a text message the same URL shows.
+      testWidgets('is not what a text message holding a link is', (
+        tester,
+      ) async {
+        await pumpFile(tester, fileMetadata: null, messageKind: 14);
+
+        expect(shownUrl, findsOneWidget);
+      });
+
+      for (final (name, fileMetadata) in [
+        ('an image', metadata('image/jpeg')),
+        ('a document', metadata('application/pdf')),
+        ('a video', metadata('video/mp4')),
+        ('a voice message', metadata('audio/mpeg')),
+        ('a file with incomplete tags', null),
+      ]) {
+        testWidgets('never shows the URL of $name', (tester) async {
+          await pumpFile(tester, fileMetadata: fileMetadata);
+
+          expect(find.byType(MessageBubble), findsOneWidget);
+          expect(shownUrl, findsNothing);
+        });
+
+        testWidgets('never shows the URL of $name of your own', (tester) async {
+          await pumpFile(
+            tester,
+            fileMetadata: fileMetadata,
+            sender: currentPubkey,
+          );
+
+          expect(find.byType(MessageBubble), findsOneWidget);
+          expect(shownUrl, findsNothing);
+        });
+
+        testWidgets('offers no Copy text for $name', (tester) async {
+          await pumpFile(tester, fileMetadata: fileMetadata);
+          await openActions(tester);
+
+          expect(find.text(l10n.dmMessageActionReport), findsOneWidget);
+          expect(find.text(l10n.dmMessageActionCopyText), findsNothing);
+        });
+      }
+
+      testWidgets('never shows its URL in a group', (tester) async {
+        await pumpFile(
+          tester,
+          fileMetadata: metadata('image/jpeg'),
+          counterparties: [otherPubkey, testPubkeyFromSeed(2)],
+        );
+
+        expect(find.text(l10n.inboxFileMessagePhoto), findsOneWidget);
+        expect(shownUrl, findsNothing);
+      });
+
+      for (final (name, fileMetadata) in [
+        ('an image', metadata('image/jpeg')),
+        ('a file with incomplete tags', null),
+      ]) {
+        testWidgets('shows the caption of $name', (tester) async {
+          await pumpFile(tester, fileMetadata: fileMetadata, caption: caption);
+
+          expect(find.text(caption), findsOneWidget);
+        });
+      }
+
+      testWidgets('that cites a video shows it as a small quote, not as a '
+          'video shared on its own', (tester) async {
+        await pumpFile(
+          tester,
+          fileMetadata: metadata('image/jpeg'),
+          sharedVideoRef: const DmSharedVideoRef(
+            coordinateOrId: '34236:$otherPubkey:vid',
+            videoKind: DmSharedVideoKind.addressableShortVideo,
+            authorPubkey: otherPubkey,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.inboxFileMessagePhoto), findsOneWidget);
+        expect(find.text(l10n.notificationsVideoUnavailable), findsOneWidget);
+
+        await openActions(tester);
+        expect(find.text(l10n.dmMessageActionReport), findsOneWidget);
+        expect(find.text(l10n.dmMessageActionCopyVideoUrl), findsNothing);
+      });
+
+      group('Copy text', () {
+        String? copied;
+
+        setUp(() {
+          copied = null;
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+                if (call.method == 'Clipboard.setData') {
+                  copied = (call.arguments as Map)['text'] as String?;
+                }
+                return null;
+              });
+        });
+
+        tearDown(() {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(SystemChannels.platform, null);
+        });
+
+        for (final (name, fileType) in [
+          ('an image', 'image/jpeg'),
+          ('a voice message', 'audio/mpeg'),
+        ]) {
+          testWidgets('copies the caption of $name', (tester) async {
+            await pumpFile(
+              tester,
+              fileMetadata: metadata(fileType),
+              caption: caption,
+            );
+            await openActions(tester);
+
+            await tester.tap(find.text(l10n.dmMessageActionCopyText));
+            await tester.pumpAndSettle();
+
+            expect(copied, equals(caption));
+          });
+        }
+      });
+
+      testWidgets('includes its caption in a report', (tester) async {
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await pumpFile(
+          tester,
+          fileMetadata: metadata('image/jpeg'),
+          caption: caption,
+        );
+        await openActions(tester);
+
+        await tester.tap(find.text(l10n.dmMessageActionReport));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.reportIncludeMessageTitle), findsOneWidget);
+        expect(
+          tester
+              .widget<ReportContentDialog>(find.byType(ReportContentDialog))
+              .messageExcerpt,
+          equals(caption),
+        );
+      });
     });
 
     // Keyboard-dismissal contract: any pointer-down in the messages

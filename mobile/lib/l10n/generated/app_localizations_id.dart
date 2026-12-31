@@ -7400,6 +7400,15 @@ class AppLocalizationsId extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Membagikan video';
 
   @override
+  String get inboxFileMessageFile => 'File';
+
+  @override
+  String get inboxFileMessagePhoto => 'Foto';
+
+  @override
+  String get inboxFileMessageUnopenable => 'Divine belum bisa membuka ini.';
+
+  @override
   String get inboxFilePreviewFile => 'Mengirim file';
 
   @override

@@ -7552,6 +7552,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Shared a video';
 
   @override
+  String get inboxFileMessageFile => 'File';
+
+  @override
+  String get inboxFileMessagePhoto => 'Photo';
+
+  @override
+  String get inboxFileMessageUnopenable => 'Divine can\'t open this yet.';
+
+  @override
   String get inboxFilePreviewFile => 'Sent a file';
 
   @override

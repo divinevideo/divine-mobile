@@ -382,6 +382,30 @@ void main() {
           }
         });
 
+        group('file card', () {
+          for (final (side, isSent) in [('sent', true), ('received', false)]) {
+            testWidgets('keeps what it is, and why it does not open, readable '
+                'when $side', (tester) async {
+              await pumpBubble(
+                tester,
+                MessageBubble(
+                  message: '',
+                  timestamp: _time,
+                  isSent: isSent,
+                  isFileMessage: true,
+                ),
+              );
+
+              for (final text in [
+                strings.inboxFileMessageFile,
+                strings.inboxFileMessageUnopenable,
+              ]) {
+                _expectTextReadable(tester, text, text);
+              }
+            });
+          }
+        });
+
         group('sent text bubble', () {
           testWidgets('keeps the message text readable', (tester) async {
             await pumpBubble(

@@ -26,6 +26,7 @@ void main() {
     required String id,
     String? replyToId,
     DmSharedVideoRef? sharedVideoRef,
+    int messageKind = 14,
   }) {
     return DmMessage(
       id: id,
@@ -34,6 +35,7 @@ void main() {
       content: 'hello',
       createdAt: 1700000000,
       giftWrapId: 'gw-$id',
+      messageKind: messageKind,
       replyToId: replyToId,
       sharedVideoRef: sharedVideoRef,
     );
@@ -60,6 +62,16 @@ void main() {
       expect(resolveOwnShareVideoRef(message), isNull);
     });
 
+    test('returns null for a file that cites a video', () {
+      final message = buildMessage(
+        id: 'msg-4',
+        messageKind: 15,
+        sharedVideoRef: sharedVideoRef,
+      );
+
+      expect(resolveOwnShareVideoRef(message), isNull);
+    });
+
     test('returns null when a non-reply message has no sharedVideoRef', () {
       final message = buildMessage(id: 'msg-3');
 
@@ -76,6 +88,19 @@ void main() {
       final index = <String, DmMessage>{message.id: message};
 
       expect(resolveQuotedVideoRef(message, index), isNull);
+    });
+
+    test('returns the video a file cites without being a reply', () {
+      final message = buildMessage(
+        id: 'msg-2',
+        messageKind: 15,
+        sharedVideoRef: sharedVideoRef,
+      );
+
+      expect(
+        resolveQuotedVideoRef(message, const {}),
+        equals(sharedVideoRef),
+      );
     });
 
     test('returns the parent ref when the parent is in the index with a '

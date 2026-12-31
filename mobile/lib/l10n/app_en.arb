@@ -5785,6 +5785,18 @@
   "@inboxSharedVideoPreview": {
     "description": "Inbox row summary for a shared video. Any personal note follows on the next line."
   },
+  "inboxFileMessageFile": "File",
+  "@inboxFileMessageFile": {
+    "description": "Title of an encrypted file in a conversation that is not a photo, a video or audio, or whose type is unknown. inboxFileMessageUnopenable follows on the next line."
+  },
+  "inboxFileMessagePhoto": "Photo",
+  "@inboxFileMessagePhoto": {
+    "description": "Title of an encrypted photo in a conversation, sent from another app. inboxFileMessageUnopenable follows on the next line."
+  },
+  "inboxFileMessageUnopenable": "Divine can't open this yet.",
+  "@inboxFileMessageUnopenable": {
+    "description": "Shown under the title of an encrypted photo or file in a conversation: Divine has no way to open it yet, and nothing the reader does changes that."
+  },
   "inboxFilePreviewFile": "Sent a file",
   "@inboxFilePreviewFile": {
     "description": "Inbox row summary when the latest message in a conversation is an encrypted file that is not a photo, a video or audio. May follow the sender's name and a colon in a group."

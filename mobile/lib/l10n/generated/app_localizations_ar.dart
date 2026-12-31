@@ -7496,6 +7496,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get inboxSharedVideoPreview => 'تمت مشاركة فيديو';
 
   @override
+  String get inboxFileMessageFile => 'ملف';
+
+  @override
+  String get inboxFileMessagePhoto => 'صورة';
+
+  @override
+  String get inboxFileMessageUnopenable => 'لا يمكن لـ Divine فتح هذا بعد.';
+
+  @override
   String get inboxFilePreviewFile => 'تم إرسال ملف';
 
   @override

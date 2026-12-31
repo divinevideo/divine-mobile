@@ -7512,6 +7512,15 @@ class AppLocalizationsNl extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Heeft een video gedeeld';
 
   @override
+  String get inboxFileMessageFile => 'Bestand';
+
+  @override
+  String get inboxFileMessagePhoto => 'Foto';
+
+  @override
+  String get inboxFileMessageUnopenable => 'Divine kan dit nog niet openen.';
+
+  @override
   String get inboxFilePreviewFile => 'Heeft een bestand gestuurd';
 
   @override

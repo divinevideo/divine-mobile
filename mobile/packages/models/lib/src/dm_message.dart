@@ -104,9 +104,19 @@ class DmMessage extends Equatable {
   /// Whether this is a file message (kind 15).
   bool get isFileMessage => messageKind == 15;
 
-  /// The message's text as a reader sees it, or null for a file message,
-  /// whose [content] is its encrypted URL rather than anything readable.
-  String? get readableText => isFileMessage ? null : content;
+  /// The message's text as a reader sees it. For a file message, whose
+  /// [content] is its encrypted URL rather than anything readable, that is
+  /// the caption the sender gave it, or null when there is none.
+  String? get readableText => isFileMessage ? _fileCaption : content;
+
+  /// The `alt` tag, where other apps put the caption of a file.
+  String? get _fileCaption {
+    final caption = tags
+        .where((tag) => tag.length >= 2 && tag.first == 'alt')
+        .firstOrNull?[1]
+        .trim();
+    return caption == null || caption.isEmpty ? null : caption;
+  }
 
   /// Whether this message carries a structured shared-video reference.
   bool get hasSharedVideo => sharedVideoRef != null;

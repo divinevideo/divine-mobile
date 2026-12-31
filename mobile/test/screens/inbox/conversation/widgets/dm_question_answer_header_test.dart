@@ -78,6 +78,22 @@ DmMessage _answer({
       ),
 );
 
+/// An answer sent as an encrypted file, whose content is the file's address.
+DmMessage _fileAnswer({String? caption}) => DmMessage(
+  id: 'a' * 64,
+  conversationId: 'conversation',
+  senderPubkey: 'b' * 64,
+  content: 'https://blossom.example/encrypted',
+  createdAt: 1757385263,
+  giftWrapId: 'f' * 64,
+  messageKind: 15,
+  tags: [
+    [DmMessage.questionTagName, 'Ask me anything', _videoId],
+    if (caption != null) ['alt', caption],
+  ],
+  sharedVideoRef: _answer().sharedVideoRef,
+);
+
 void main() {
   group(DmQuestionAnswerHeader, () {
     final l10n = lookupAppLocalizations(const Locale('en'));
@@ -125,6 +141,22 @@ void main() {
           context.replyToText!.length,
           equals(QuestionAnswerCubit.maxAnswerLength),
         );
+      });
+
+      test('never puts the address of a file on the sticker', () {
+        for (final (caption, shown) in [
+          (null, null),
+          ('My lunch', 'My lunch'),
+        ]) {
+          final context = DmQuestionAnswerHeader.replyContextFor(
+            _fileAnswer(caption: caption),
+            citedVideo: _cited(),
+            creatorPubkey: _creator,
+          )!;
+
+          expect(context.replyToName, equals('Ask me anything'));
+          expect(context.replyToText, equals(shown));
+        }
       });
 
       test("answers nothing on someone else's video", () {

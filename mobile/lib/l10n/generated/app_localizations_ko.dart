@@ -7112,6 +7112,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get inboxSharedVideoPreview => '동영상을 공유했어요';
 
   @override
+  String get inboxFileMessageFile => '파일';
+
+  @override
+  String get inboxFileMessagePhoto => '사진';
+
+  @override
+  String get inboxFileMessageUnopenable => '아직 Divine에서 열 수 없어요.';
+
+  @override
   String get inboxFilePreviewFile => '파일을 보냈어요';
 
   @override

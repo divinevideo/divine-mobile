@@ -37,6 +37,41 @@ void main() {
           expect(_messageWith(const []).readableText, isNull);
         },
       );
+
+      test('is the caption of a file message that has one', () {
+        final message = _messageWith(const [
+          ['file-type', 'image/jpeg'],
+          ['alt', ' Sunset from the pier\n'],
+        ]);
+
+        expect(message.readableText, equals('Sunset from the pier'));
+      });
+
+      test('is null for a file message whose caption is missing or blank', () {
+        for (final tag in [
+          ['alt'],
+          ['alt', ''],
+          ['alt', ' \n '],
+        ]) {
+          expect(_messageWith([tag]).readableText, isNull, reason: '$tag');
+        }
+      });
+
+      test('ignores the alt tag of a text message', () {
+        final message = DmMessage(
+          id: 'a' * 64,
+          conversationId: 'conversation',
+          senderPubkey: 'b' * 64,
+          content: 'hello there',
+          createdAt: 1757385263,
+          giftWrapId: 'c' * 64,
+          tags: const [
+            ['alt', 'A direct message'],
+          ],
+        );
+
+        expect(message.readableText, equals('hello there'));
+      });
     });
 
     group('answeredQuestion', () {

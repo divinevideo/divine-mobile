@@ -7415,6 +7415,15 @@ class AppLocalizationsTr extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Bir video paylaştı';
 
   @override
+  String get inboxFileMessageFile => 'Dosya';
+
+  @override
+  String get inboxFileMessagePhoto => 'Fotoğraf';
+
+  @override
+  String get inboxFileMessageUnopenable => 'Divine bunu henüz açamıyor.';
+
+  @override
   String get inboxFilePreviewFile => 'Bir dosya gönderdi';
 
   @override

@@ -7520,6 +7520,16 @@ class AppLocalizationsFil extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Nagbahagi ng video';
 
   @override
+  String get inboxFileMessageFile => 'File';
+
+  @override
+  String get inboxFileMessagePhoto => 'Larawan';
+
+  @override
+  String get inboxFileMessageUnopenable =>
+      'Hindi pa ito kayang buksan ng Divine.';
+
+  @override
   String get inboxFilePreviewFile => 'Nagpadala ng file';
 
   @override

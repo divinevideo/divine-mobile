@@ -83,6 +83,7 @@ class ReactionPickerOverlay {
     bool isEncryptedVideo = false,
     bool isEditableDraft = false,
     bool isSticker = false,
+    bool hasText = true,
     bool canAddToClips = false,
     SenderBlockOption? senderBlock,
     List<String> emojis = kDefaultDmReactionEmojis,
@@ -128,6 +129,7 @@ class ReactionPickerOverlay {
                   isEncryptedVideo: isEncryptedVideo,
                   isEditableDraft: isEditableDraft,
                   isSticker: isSticker,
+                  hasText: hasText,
                   canAddToClips: canAddToClips,
                   senderBlock: senderBlock,
                   onSelected: (action) => sheetContext.popModalIfMounted(
@@ -264,6 +266,7 @@ class _ActionList extends StatelessWidget {
     required this.isEncryptedVideo,
     required this.isEditableDraft,
     required this.isSticker,
+    required this.hasText,
     required this.canAddToClips,
     required this.senderBlock,
     required this.onSelected,
@@ -287,6 +290,10 @@ class _ActionList extends StatelessWidget {
   /// Whether the message is a sticker, whose content is only its shortcode.
   final bool isSticker;
 
+  /// Whether the message has text to copy. False for a file sent without a
+  /// caption.
+  final bool hasText;
+
   /// Whether adding the received encrypted video to the viewer's own clips
   /// is offered. The C2PA check decides whether it is accepted.
   final bool canAddToClips;
@@ -299,11 +306,9 @@ class _ActionList extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final tiles = <Widget>[
-      // An encrypted video's content is its ciphertext URL, which the card
-      // deliberately never renders; copying it would put that URL on the
-      // clipboard, so the tile is withheld. A sticker's content is only its
-      // shortcode, which is not worth copying either.
-      if (!isEncryptedVideo && !isEditableDraft && !isSticker)
+      // An encrypted video or draft shows no text to copy, and a sticker's
+      // content is only its shortcode, which is not worth copying either.
+      if (hasText && !isEncryptedVideo && !isEditableDraft && !isSticker)
         _ActionTile(
           icon: DivineIconName.copy,
           label: l10n.dmMessageActionCopyText,

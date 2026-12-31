@@ -7033,6 +7033,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inboxSharedVideoPreview => '分享了一个视频';
 
   @override
+  String get inboxFileMessageFile => '文件';
+
+  @override
+  String get inboxFileMessagePhoto => '照片';
+
+  @override
+  String get inboxFileMessageUnopenable => 'Divine 暂时无法打开此内容。';
+
+  @override
   String get inboxFilePreviewFile => '发送了一个文件';
 
   @override

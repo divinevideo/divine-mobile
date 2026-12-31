@@ -23,6 +23,7 @@ void main() {
     bool isVideoShare = false,
     bool isEncryptedVideo = false,
     bool isSticker = false,
+    bool hasText = true,
     SenderBlockOption? senderBlock,
   }) async {
     await tester.pumpWidget(
@@ -40,6 +41,7 @@ void main() {
                       isVideoShare: isVideoShare,
                       isEncryptedVideo: isEncryptedVideo,
                       isSticker: isSticker,
+                      hasText: hasText,
                       senderBlock: senderBlock,
                     ),
                   );
@@ -106,6 +108,15 @@ void main() {
       // A sticker's content is only its shortcode.
       expect(find.text(l10n.dmMessageActionCopyText), findsNothing);
       expect(find.text('🔥'), findsOneWidget);
+    });
+
+    testWidgets('offers no copy action for a message without text', (
+      tester,
+    ) async {
+      await openOverlay(tester, hasText: false);
+
+      expect(find.text(l10n.dmMessageActionCopyText), findsNothing);
+      expect(find.text(l10n.dmMessageActionReport), findsOneWidget);
     });
 
     testWidgets('returns saveVideo after selecting Save video', (tester) async {
