@@ -82,8 +82,9 @@ entitlement access while resolving the failure.
 
 ## Product scope and rollout decision
 
-The current mobile supporter screen provides subscription status and a thank-you
-badge. A public profile halo, discovery directory, recognition preferences, and
+The current mobile app gives supporters subscription status, a thank-you badge
+and three extra sticker packs (Miso, Pip and Boo) for videos, messages and
+comments. A public profile halo, discovery directory, recognition preferences, and
 other advertised benefits need their own delivery and acceptance evidence; a
 server preference field alone does not deliver the benefit in the app. Align
 public copy with what the release actually provides before accepting payments.

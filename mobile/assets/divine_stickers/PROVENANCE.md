@@ -4,6 +4,8 @@ This file records where every sticker in `assets/divine_stickers/` came from. Ea
 
 ## How a sticker was made
 
+This section and the style blocks cover the 180 photographic stickers. The 24 cartoon stickers of the supporter packs are described under [Supporter reaction packs](#supporter-reaction-packs).
+
 1. **Prompt.** Each prompt is the sticker's Subject, listed below, followed by one of the two style blocks. The Subjects describe generic objects: products are described without their brands, and no Subject asks for a real person, a logo or an existing artwork.
 2. **Generation.** The prompts were run on 11 and 12 November 2026 (UTC) in an OpenAI Codex session, through its built-in image generation tool, with two attempts per prompt. The generator received the prompt text and nothing else. Every original is a PNG carrying a C2PA manifest signed by OpenAI's media service. The manifest records the action `c2pa.created` by the software agent ChatGPT `gpt-image`, with the digital source type `trainedAlgorithmicMedia`. The generation time listed for each sticker is that action's `when`.
 3. **Choice.** A person picked one of the two attempts for each sticker. Where neither attempt kept the sticker's meaning, the Subject was rewritten and run again. Only the chosen attempt is listed.

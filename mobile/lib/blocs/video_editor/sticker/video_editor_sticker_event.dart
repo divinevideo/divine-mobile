@@ -29,7 +29,7 @@ class VideoEditorStickerPickerOpened extends VideoEditorStickerEvent {
 ///
 /// It is among the recent stickers from the next
 /// [VideoEditorStickerPickerOpened] on, so the picker does not rearrange
-/// itself while it closes.
+/// itself while it closes. A supporter pack sticker never becomes a recent one.
 class VideoEditorStickerUsed extends VideoEditorStickerEvent {
   const VideoEditorStickerUsed(this.sticker);
 

@@ -12,7 +12,7 @@ import 'package:openvine/config/app_config.dart';
 /// Loads [StickerData] from the bundled sticker manifest.
 ///
 /// The manifest is split into a locale-free structural file
-/// (`assets/stickers/stickers.json`, holding asset paths, categories and
+/// (`assets/stickers/stickers.json`, holding asset paths, packs, categories and
 /// search tags) and
 /// one strings file per locale (`assets/stickers/i18n/<locale>.json`, mapping
 /// each sticker's asset path to its description). Only the requested locale and

@@ -12,9 +12,10 @@ import 'package:material_ui/material_ui.dart';
 /// `tools/process_divine_sticker.dart` turns a generator original into the
 /// shipped file.
 ///
-/// The video editor's sticker picker offers every variant. The OpenMoji SVGs
-/// in `assets/stickers/` are the set it offered before; they stay bundled only
-/// so drafts made with them still show them, and no variant here uses them.
+/// The sticker pickers offer everyone the photographic variants, and supporters
+/// the packs at the end too. The OpenMoji SVGs in `assets/stickers/` are the
+/// set the video editor offered before; they stay bundled only so drafts made
+/// with them still show them, and no variant here uses them.
 enum DivineStickerName {
   acRemote('ac_remote'),
 

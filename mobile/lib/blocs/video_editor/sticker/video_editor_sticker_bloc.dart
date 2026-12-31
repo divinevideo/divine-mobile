@@ -138,15 +138,15 @@ class VideoEditorStickerBloc
     );
   }
 
-  /// The stickers of [allStickers] that [query] finds, in the version [mode]
-  /// shows, and those used last.
+  /// The Divine Originals of [allStickers] that [query] finds, in the version
+  /// [mode] shows, and those used last.
   VideoEditorStickerLoaded _loaded(
     List<StickerData> allStickers, {
     String query = '',
     VideoEditorStickerMode mode = VideoEditorStickerMode.still,
   }) {
-    // Keep pack previews separate from every free selection path, including
-    // search and a recent sticker remembered before membership expired.
+    // Supporter packs stay out of the grid, search and recents, where a tap
+    // picks a sticker without checking membership.
     final originals = allStickers
         .where((s) => s.packData == StickerPackData.fallback)
         .toList();
