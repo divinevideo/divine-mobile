@@ -14,7 +14,9 @@ import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/editor_censor_area.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
+import 'package:openvine/models/video_editor/sticker_card_layer.dart';
 import 'package:openvine/models/video_editor/sticker_group.dart';
+import 'package:openvine/models/video_editor/watermark_layer.dart';
 import 'package:openvine/utils/editor_draw_brushes.dart';
 import 'package:openvine/widgets/stereo_waveform_painter.dart';
 import 'package:openvine/widgets/video_editor/detached_clip/detached_clip_strip_thumbnails.dart';
@@ -74,6 +76,9 @@ String timelineOverlayItemLabel(
   final social = layer == null ? null : SocialStickerData.of(layer);
   if (social != null) {
     return context.l10n.socialStickerKindLabel(social.kind);
+  }
+  if (layer != null && WatermarkLayerData.of(layer) != null) {
+    return context.l10n.videoEditorWatermarkLabel;
   }
   return item.label;
 }
@@ -506,12 +511,10 @@ class _StickerPreview extends StatelessWidget {
       child: Row(
         mainAxisSize: .min,
         children: [
-          // An info or social sticker lays out at its own size; the bar is far
-          // smaller than that, so it is scaled down with room around it. A
-          // long one is held to a sample's width, so its name stays in view.
-          if (layer != null &&
-              (InfoStickerData.isInfoStickerLayer(layer) ||
-                  SocialStickerData.isSocialStickerLayer(layer)))
+          // A sticker card lays out at its own size; the bar is far smaller
+          // than that, so it is scaled down with room around it. A long one
+          // is held to a sample's width, so its name stays in view.
+          if (layer != null && isStickerCardLayer(layer))
             Padding(
               padding: const .fromLTRB(2, 4, 8, 4),
               child: ConstrainedBox(

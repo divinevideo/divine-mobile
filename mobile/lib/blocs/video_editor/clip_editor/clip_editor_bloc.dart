@@ -307,8 +307,12 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
     // Clip data
     on<ClipEditorInitialized>(_onInitialized);
     on<ClipEditorMaxOutputDurationChanged>(
-      (event, emit) =>
-          emit(state.copyWith(maxOutputDuration: event.maxOutputDuration)),
+      (event, emit) => emit(
+        state.copyWith(
+          maxOutputDuration: event.maxOutputDuration,
+          savesOnly: event.savesOnly,
+        ),
+      ),
     );
     on<ClipEditorSeriesCutsEdited>(
       (event, emit) => emit(

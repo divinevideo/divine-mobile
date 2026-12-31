@@ -20,6 +20,7 @@ import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/series_video_edit.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -331,6 +332,24 @@ void main() {
           expect(state.durationLimit, const Duration(seconds: 2));
         },
       );
+
+      test('does not post a published series that is edited as one video, '
+          'until its session ends', () async {
+        final notifier = container.read(clipManagerProvider.notifier)
+          ..setSeriesVideoEdit(const SeriesVideoEdit(watermarkText: 'creator'))
+          ..setMaxOutputDuration(const Duration(minutes: 2));
+
+        var state = container.read(clipManagerProvider);
+        expect(state.savesOnly, isTrue);
+        expect(state.postsAsSeries, isFalse);
+        expect(state.durationLimit, const Duration(minutes: 2));
+
+        await notifier.clearSessionClips();
+
+        state = container.read(clipManagerProvider);
+        expect(state.savesOnly, isFalse);
+        expect(state.durationLimit, VideoEditorConstants.maxDuration);
+      });
 
       test('keeps the minute when the clips are cleared', () {
         container.read(clipManagerProvider.notifier)

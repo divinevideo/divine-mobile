@@ -6172,6 +6172,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get seriesSaveVideoFailed => 'シリーズを1本の動画として保存できませんでした。もう一度お試しください。';
 
   @override
+  String get seriesEditVideoAction => '保存する前に編集';
+
+  @override
+  String get seriesEditVideoPreparing => 'エピソードを準備しています';
+
+  @override
+  String get seriesEditVideoFailed => 'シリーズをエディタで開けませんでした。もう一度お試しください。';
+
+  @override
   String get seriesDeleteAction => 'シリーズを削除';
 
   @override
@@ -16862,6 +16871,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel => '投稿の詳細に進む';
+
+  @override
+  String get videoEditorWatermarkLabel => 'ウォーターマーク';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

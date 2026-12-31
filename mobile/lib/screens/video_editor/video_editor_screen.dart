@@ -65,6 +65,7 @@ import 'package:openvine/models/video_editor/live_equalizer.dart';
 import 'package:openvine/models/video_editor/live_volume.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/split_screen_layout.dart';
+import 'package:openvine/models/video_editor/watermark_layer.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/observability/editor_ready_trace.dart';
 import 'package:openvine/providers/add_yours_context_provider.dart';
@@ -124,6 +125,7 @@ import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticke
 import 'package:openvine/widgets/video_editor/text_editor/open_video_text_editor.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/utils/cancel_live_volume_preview.dart';
 import 'package:openvine/widgets/video_editor/video_editor_scaffold.dart';
+import 'package:openvine/widgets/video_editor/watermark/watermark_layer_view.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -428,9 +430,17 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     // edits a minute. Followed for the session, since a draft restore and a
     // trip back to the camera both set it after the editor opens.
     ref.listenManual(
-      clipManagerProvider.select((state) => state.maxOutputDuration),
-      (_, maxOutputDuration) => _clipEditorBloc.add(
-        ClipEditorMaxOutputDurationChanged(maxOutputDuration),
+      clipManagerProvider.select(
+        (state) => (
+          maxOutputDuration: state.maxOutputDuration,
+          savesOnly: state.savesOnly,
+        ),
+      ),
+      (_, session) => _clipEditorBloc.add(
+        ClipEditorMaxOutputDurationChanged(
+          session.maxOutputDuration,
+          savesOnly: session.savesOnly,
+        ),
       ),
       fireImmediately: true,
     );
@@ -1166,6 +1176,28 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   void _placeContextStickers() {
     _placeReplySticker();
     _placeAddYoursSticker();
+    _placeSeriesWatermark();
+  }
+
+  /// Places the Divine watermark on a published series made into one video,
+  /// where a series saved without the editor has it. Unlike the stickers it
+  /// is part of what the session starts with, so a series that was only
+  /// looked at does not count as edited.
+  void _placeSeriesWatermark() {
+    final edit = ref.read(clipManagerProvider).seriesVideoEdit;
+    final editor = _editor;
+    if (edit == null || editor == null || !mounted) return;
+    Log.debug(
+      'Placing the watermark on the series video',
+      name: 'VideoEditorScreen',
+      category: LogCategory.video,
+    );
+    editor.placeStartingLayers([
+      watermarkWidgetLayer(
+        WatermarkLayerData(text: edit.watermarkText),
+        frameSize: _keptFrameSize,
+      ),
+    ]);
   }
 
   void _placeReplySticker() {

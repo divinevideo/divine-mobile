@@ -32,6 +32,7 @@ import 'package:openvine/models/challenge_recording_context.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/series_video_edit.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/clip_flash_check.dart';
@@ -4402,6 +4403,49 @@ void main() {
         },
       );
 
+      test('keeps a published series edited as one video a video that is only '
+          'saved, through the next autosave', () async {
+        const edit = SeriesVideoEdit(watermarkText: 'creator');
+        final draft = DivineVideoDraft.create(
+          id: 'draft-1',
+          clips: [
+            DivineVideoClip(
+              id: 'present',
+              video: EditorVideo.file(clipVideoPath),
+              thumbnailPath: clipThumbnailPath,
+              duration: const Duration(seconds: 3),
+              recordedAt: DateTime.now(),
+              targetAspectRatio: .vertical,
+              originalAspectRatio: 9 / 16,
+            ),
+          ],
+          title: 'Road trip',
+          description: '',
+          hashtags: const {},
+          selectedApproach: 'video',
+          localOnly: true,
+          maxOutputDuration: const Duration(minutes: 2),
+          seriesVideoEdit: edit,
+        );
+        when(
+          () => mockDraftStorage.getDraftById('draft-1'),
+        ).thenAnswer((_) async => draft);
+
+        await container
+            .read(videoEditorProvider.notifier)
+            .restoreDraft('draft-1');
+
+        final timeline = container.read(clipManagerProvider);
+        expect(timeline.savesOnly, isTrue);
+        expect(timeline.maxOutputDuration, const Duration(minutes: 2));
+        final next = container
+            .read(videoEditorProvider.notifier)
+            .getActiveDraft();
+        expect(next.seriesVideoEdit, edit);
+        expect(next.maxOutputDuration, const Duration(minutes: 2));
+        expect(next.isLocalOnly, isTrue);
+      });
+
       group('series', () {
         DivineVideoDraft draftWith(VideoSeriesSelection? series) =>
             DivineVideoDraft.create(
@@ -6894,6 +6938,47 @@ void main() {
 
         verifyNoMoreInteractions(mockDraftStorage);
       });
+    });
+
+    test('settling waits for an autosave that is already being written, and '
+        'writes the one still due', () async {
+      final firstWrite = Completer<void>();
+      final saved = <String>[];
+      when(
+        () => mockDraftStorage.saveDraft(
+          any(),
+          deferOrphanCleanup: any(named: 'deferOrphanCleanup'),
+          ownedFilesMemo: any(named: 'ownedFilesMemo'),
+        ),
+      ).thenAnswer((call) async {
+        final draft = call.positionalArguments.first as DivineVideoDraft;
+        if (saved.isEmpty) await firstWrite.future;
+        saved.add(draft.title);
+      });
+      final notifier = container.read(videoEditorProvider.notifier);
+      container
+          .read(clipManagerProvider.notifier)
+          .addClip(
+            limitClipDuration: false,
+            video: EditorVideo.file('/path/to/video.mp4'),
+            targetAspectRatio: AspectRatio.square,
+            originalAspectRatio: 9 / 16,
+            duration: const Duration(seconds: 6),
+          );
+      notifier.updateMetadata(title: 'First');
+      unawaited(notifier.flushPendingAutosave());
+      await pumpEventQueue();
+      notifier.updateMetadata(title: 'Last');
+
+      var settled = false;
+      final settling = notifier.settleAutosaves().then((_) => settled = true);
+      await pumpEventQueue();
+      expect(settled, isFalse);
+
+      firstWrite.complete();
+      await settling;
+
+      expect(saved, ['First', 'Last']);
     });
 
     test('deletes autosave instead of persisting a zero-clip draft', () async {

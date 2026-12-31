@@ -4,6 +4,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/series_video_edit.dart';
 
 /// In-flight soft-delete of a clip from the active recording session.
 ///
@@ -52,6 +53,7 @@ class ClipManagerState {
     this.durationLimit = VideoEditorConstants.maxDuration,
     this.maxOutputDuration = VideoEditorConstants.maxDuration,
     this.seriesCuts = const [],
+    this.seriesVideoEdit,
   });
 
   /// List of all recorded clips in order.
@@ -96,10 +98,17 @@ class ClipManagerState {
   /// filmed in series does not shorten it.
   final Duration maxOutputDuration;
 
+  /// The published series these clips are the episodes of, when the session
+  /// makes one video of it to save or share; `null` for any other session.
+  final SeriesVideoEdit? seriesVideoEdit;
+
+  /// Whether the session's video is only saved or shared, never posted.
+  bool get savesOnly => seriesVideoEdit != null;
+
   /// Whether the clips are posted as a series of parts rather than one
   /// video, because they may run longer than one video plays.
   bool get postsAsSeries =>
-      maxOutputDuration > VideoEditorConstants.maxDuration;
+      !savesOnly && maxOutputDuration > VideoEditorConstants.maxDuration;
 
   /// Where the user cut a series into its parts, as positions in the
   /// rendered video. Empty cuts it every [VideoEditorConstants.seriesPartDuration];
@@ -168,6 +177,7 @@ class ClipManagerState {
   /// - [clearSelection]: Sets selectedClipId to null
   /// - [clearPreview]: Sets previewingClipId to null
   /// - [clearError]: Sets errorMessage to null
+  /// - [clearSeriesVideoEdit]: Sets seriesVideoEdit to null
   ClipManagerState copyWith({
     List<DivineVideoClip>? clips,
     String? selectedClipId,
@@ -188,6 +198,8 @@ class ClipManagerState {
     Duration? durationLimit,
     Duration? maxOutputDuration,
     List<Duration>? seriesCuts,
+    SeriesVideoEdit? seriesVideoEdit,
+    bool clearSeriesVideoEdit = false,
   }) {
     return ClipManagerState(
       clips: clips ?? this.clips,
@@ -213,6 +225,9 @@ class ClipManagerState {
       durationLimit: durationLimit ?? this.durationLimit,
       maxOutputDuration: maxOutputDuration ?? this.maxOutputDuration,
       seriesCuts: seriesCuts ?? this.seriesCuts,
+      seriesVideoEdit: clearSeriesVideoEdit
+          ? null
+          : (seriesVideoEdit ?? this.seriesVideoEdit),
     );
   }
 }

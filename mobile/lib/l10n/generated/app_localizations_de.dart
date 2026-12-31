@@ -6612,6 +6612,16 @@ class AppLocalizationsDe extends AppLocalizations {
       'Deine Serie konnte nicht als ein Video gespeichert werden. Versuch es noch mal.';
 
   @override
+  String get seriesEditVideoAction => 'Vor dem Speichern bearbeiten';
+
+  @override
+  String get seriesEditVideoPreparing => 'Deine Folgen werden vorbereitet';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'Deine Serie konnte nicht im Editor geöffnet werden. Versuch es noch mal.';
+
+  @override
   String get seriesDeleteAction => 'Serie löschen';
 
   @override
@@ -17868,6 +17878,9 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'Weiter zu den Beitragsdetails';
+
+  @override
+  String get videoEditorWatermarkLabel => 'Wasserzeichen';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

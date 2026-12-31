@@ -27,6 +27,7 @@ import 'package:openvine/models/video_editor/editor_censor_area.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/sticker_group.dart';
+import 'package:openvine/models/video_editor/watermark_layer.dart';
 import 'package:openvine/services/video_editor/captured_chroma_key_baker.dart';
 import 'package:openvine/services/video_editor/interrupted_render_monitor.dart';
 import 'package:openvine/services/video_editor/layer_capture_resolution.dart';
@@ -46,6 +47,7 @@ import 'package:openvine/widgets/video_editor/social_sticker/interactive_sticker
     show maxStickerAvatars;
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker.dart';
+import 'package:openvine/widgets/video_editor/watermark/watermark_layer_view.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -339,6 +341,9 @@ class DraftRenderParametersService {
               return social == null
                   ? const SizedBox.shrink()
                   : SocialStickerView(data: social);
+            }
+            if (WatermarkLayerData.fromMeta(meta) case final watermark?) {
+              return WatermarkLayerView(data: watermark);
             }
             if (StickerGroupData.isStickerGroupMeta(meta)) {
               stickers.addAll(StickerGroupData.fromMeta(meta)?.stickers ?? []);

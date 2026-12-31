@@ -6561,6 +6561,16 @@ class AppLocalizationsNl extends AppLocalizations {
       'Je serie als één video opslaan is mislukt. Probeer het opnieuw.';
 
   @override
+  String get seriesEditVideoAction => 'Bewerken voor het opslaan';
+
+  @override
+  String get seriesEditVideoPreparing => 'Je afleveringen worden voorbereid';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'Je serie openen in de editor is mislukt. Probeer het opnieuw.';
+
+  @override
   String get seriesDeleteAction => 'Serie verwijderen';
 
   @override
@@ -17763,6 +17773,9 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'Doorgaan naar berichtdetails';
+
+  @override
+  String get videoEditorWatermarkLabel => 'Watermerk';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

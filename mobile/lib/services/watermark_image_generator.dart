@@ -4,6 +4,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
+import 'package:openvine/constants/watermark_constants.dart';
 
 /// Generates a transparent PNG watermark overlay for video exports.
 ///
@@ -11,11 +12,6 @@ import 'package:flutter/services.dart';
 /// positioned in the bottom-right corner at 60% opacity.
 class WatermarkImageGenerator {
   WatermarkImageGenerator._();
-
-  /// White raster derivative of `assets/icon/logo.svg`, the brand source.
-  static const _wordmarkAssetPath = 'assets/icon/divine_wordmark.png';
-  static const _watermarkOpacity = 0.6;
-  static const _margin = 16.0;
 
   /// Generates a transparent PNG watermark image at the given resolution.
   ///
@@ -42,12 +38,13 @@ class WatermarkImageGenerator {
       final recorder = ui.PictureRecorder();
       final canvas = ui.Canvas(recorder);
 
-      final wordmarkWidth = videoWidth * 0.15;
-      final fontSize = wordmarkWidth * 0.14;
+      final wordmarkWidth =
+          videoWidth * WatermarkConstants.wordmarkWidthFraction;
+      final fontSize = wordmarkWidth * WatermarkConstants.fontSizeFraction;
 
       // Build the single-line watermark text using the resolved identity.
       // Available width = from left margin to right margin
-      final maxTextWidth = videoWidth - 2 * _margin;
+      final maxTextWidth = videoWidth - 2 * WatermarkConstants.margin;
       textParagraph = _buildParagraph(watermarkText, fontSize, maxTextWidth);
       textParagraph.layout(ui.ParagraphConstraints(width: maxTextWidth));
 
@@ -57,17 +54,22 @@ class WatermarkImageGenerator {
       final wordmarkDrawHeight = wordmarkDrawWidth / wordmarkAspectRatio;
 
       // Calculate total block height: wordmark + gap + text
-      final gap = fontSize * 0.3;
+      final gap = fontSize * WatermarkConstants.gapFraction;
       final totalHeight = wordmarkDrawHeight + gap + textParagraph.height;
 
       // Position the block in the bottom-right corner
-      final blockRight = videoWidth - _margin;
-      final blockBottom = videoHeight - _margin;
+      final blockRight = videoWidth - WatermarkConstants.margin;
+      final blockBottom = videoHeight - WatermarkConstants.margin;
       final blockTop = blockBottom - totalHeight;
 
       // Draw wordmark - right-aligned
       final wordmarkPaint = ui.Paint()
-        ..color = const ui.Color.fromRGBO(255, 255, 255, _watermarkOpacity);
+        ..color = const ui.Color.fromRGBO(
+          255,
+          255,
+          255,
+          WatermarkConstants.opacity,
+        );
 
       final wordmarkLeft = blockRight - wordmarkDrawWidth;
       final wordmarkTop = blockTop;
@@ -121,7 +123,7 @@ class WatermarkImageGenerator {
   /// Loads the Divine wordmark from app assets. The caller disposes the image.
   static Future<ui.Image> loadWordmarkImage() async {
     try {
-      final data = await rootBundle.load(_wordmarkAssetPath);
+      final data = await rootBundle.load(WatermarkConstants.wordmarkAssetPath);
       final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
       try {
         final frame = await codec.getNextFrame();
@@ -146,7 +148,12 @@ class WatermarkImageGenerator {
           )
           ..pushStyle(
             ui.TextStyle(
-              color: const ui.Color.fromRGBO(255, 255, 255, _watermarkOpacity),
+              color: const ui.Color.fromRGBO(
+                255,
+                255,
+                255,
+                WatermarkConstants.opacity,
+              ),
               fontSize: fontSize,
               fontWeight: ui.FontWeight.w600,
             ),

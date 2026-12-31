@@ -809,6 +809,7 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
       case _CuratedListAction.saveVideo:
         await showSeriesVideoSaveSheet(
           context,
+          ref,
           series: list!,
           listId: _cacheListId,
         );

@@ -6700,6 +6700,16 @@ class AppLocalizationsRo extends AppLocalizations {
       'Nu ți-am putut salva seria ca un singur videoclip. Încearcă din nou.';
 
   @override
+  String get seriesEditVideoAction => 'Editează înainte de salvare';
+
+  @override
+  String get seriesEditVideoPreparing => 'Se pregătesc episoadele tale';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'Nu ți-am putut deschide seria în editor. Încearcă din nou.';
+
+  @override
   String get seriesDeleteAction => 'Șterge seria';
 
   @override
@@ -18018,6 +18028,9 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'Continuă la detaliile postării';
+
+  @override
+  String get videoEditorWatermarkLabel => 'Filigran';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

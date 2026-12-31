@@ -3169,6 +3169,9 @@
   "seriesSaveVideoKeepOpen": "పూర్తయ్యే వరకు Divineను తెరిచి ఉంచండి.",
   "seriesSaveVideoDownloadFailed": "అన్ని ఎపిసోడ్‌లను డౌన్‌లోడ్ చేయలేకపోయాము. మీ కనెక్షన్‌ను తనిఖీ చేసి, మళ్లీ ప్రయత్నించండి.",
   "seriesSaveVideoFailed": "మీ సిరీస్‌ను ఒకే వీడియోగా సేవ్ చేయలేకపోయాము. మళ్లీ ప్రయత్నించండి.",
+  "seriesEditVideoAction": "సేవ్ చేసే ముందు ఎడిట్ చేయండి",
+  "seriesEditVideoPreparing": "మీ ఎపిసోడ్‌లను సిద్ధం చేస్తున్నాం",
+  "seriesEditVideoFailed": "మీ సిరీస్‌ను ఎడిటర్‌లో తెరవలేకపోయాము. మళ్లీ ప్రయత్నించండి.",
   "seriesDeleteAction": "సిరీస్‌ను తొలగించండి",
   "seriesDeleteConfirmTitle": "సిరీస్‌ను తొలగించాలా?",
   "seriesDeleteConfirmBody": "ఇది రిలేల నుండి సిరీస్‌ను తీసివేస్తుంది. సిరీస్‌లోని వీడియోలు తొలగించబడవు.",
@@ -8790,6 +8793,7 @@
   "videoMetadataContentWarningsPickerConfirmSemanticLabel": "ఎంచుకున్న కంటెంట్ హెచ్చరికలను వర్తింపజేయండి",
   "videoEditorCloseEditorSemanticLabel": "వీడియో ఎడిటర్‌ను మూసివేయండి",
   "videoEditorContinueToPostDetailsSemanticLabel": "వివరాలను పోస్ట్ చేయడం కొనసాగించండి",
+  "videoEditorWatermarkLabel": "వాటర్‌మార్క్",
   "videoEditorDiscardToolChangesSemanticLabel": "లో మార్పులను విస్మరించండి {tool}",
   "@videoEditorDiscardToolChangesSemanticLabel": {
     "description": "Accessibility label for closing a named video-editor tool without applying its changes.",

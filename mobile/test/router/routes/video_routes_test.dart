@@ -172,6 +172,7 @@ void main() {
             '/video-editor',
             '/video-editor/:draftId',
             '/video-metadata',
+            '/video-metadata/series-video',
             '/video-edit/:videoId',
             '/subtitle-edit/:videoId',
             '/pooled-video-feed',
@@ -200,6 +201,7 @@ void main() {
             'video-editor',
             'video-editor-draft',
             'video-metadata',
+            'series-video-save',
             'video-edit',
             'subtitle-edit',
             'pooled-video-feed',
@@ -253,7 +255,7 @@ void main() {
               route.name != InviteFriendsScreen.routeName,
         );
 
-        expect(others, hasLength(13));
+        expect(others, hasLength(14));
         for (final route in others) {
           expect(route.parentNavigatorKey, isNull, reason: route.path);
         }

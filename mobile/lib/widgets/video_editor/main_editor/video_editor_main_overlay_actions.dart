@@ -21,6 +21,7 @@ import 'package:openvine/extensions/song_tracks_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
+import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -133,6 +134,9 @@ class _TopActions extends ConsumerWidget {
     final isAutosavedDraft = ref.watch(
       videoEditorProvider.select((s) => s.isAutosavedDraft),
     );
+    final savesOnly = ref.watch(
+      clipManagerProvider.select((s) => s.savesOnly),
+    );
     final isRoomPart = ref.watch(
       collabRoomPartProvider.select((part) => part?.isActive ?? false),
     );
@@ -189,8 +193,9 @@ class _TopActions extends ConsumerWidget {
         isCloseOnGlass: true,
         doneIcon: .arrowRight,
         closeSemanticLabel: context.l10n.videoEditorCloseEditorSemanticLabel,
-        doneSemanticLabel:
-            context.l10n.videoEditorContinueToPostDetailsSemanticLabel,
+        doneSemanticLabel: savesOnly
+            ? context.l10n.seriesSaveVideoAction
+            : context.l10n.videoEditorContinueToPostDetailsSemanticLabel,
         // The wrap hint is brief and only follows a text the user is
         // sizing, so it takes the slot over from the frames chip meanwhile.
         center: VideoEditorTextWrapHint(

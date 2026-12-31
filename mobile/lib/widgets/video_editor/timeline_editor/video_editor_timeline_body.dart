@@ -343,12 +343,16 @@ class _SeriesCutMarkersState extends State<_SeriesCutMarkers> {
     final storedCuts = context.select(
       (ClipEditorBloc b) => b.state.seriesCuts,
     );
+    final savesOnly = context.select((ClipEditorBloc b) => b.state.savesOnly);
     final timelineMap = TransitionTimelineMap.fromClips(
       widget.clips,
       maxOutputDuration: widget.maxOutputDuration,
     );
     final total = timelineMap.loopPoint;
-    final cuts = videoSeriesCuts(total, cuts: storedCuts);
+    // A video that is only saved is not cut into parts, however long it is.
+    final cuts = savesOnly
+        ? const <Duration>[]
+        : videoSeriesCuts(total, cuts: storedCuts);
     final drag = _drag;
 
     // The parts are cut from the rendered video, so each cut is placed on

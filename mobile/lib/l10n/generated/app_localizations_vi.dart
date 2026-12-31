@@ -6480,6 +6480,16 @@ class AppLocalizationsVi extends AppLocalizations {
       'Không thể lưu loạt video của bạn thành một video. Hãy thử lại.';
 
   @override
+  String get seriesEditVideoAction => 'Chỉnh sửa trước khi lưu';
+
+  @override
+  String get seriesEditVideoPreparing => 'Đang chuẩn bị các tập của bạn';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'Không thể mở loạt video của bạn trong trình chỉnh sửa. Hãy thử lại.';
+
+  @override
   String get seriesDeleteAction => 'Xóa loạt video';
 
   @override
@@ -17586,6 +17596,9 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'Tiếp tục đến chi tiết bài đăng';
+
+  @override
+  String get videoEditorWatermarkLabel => 'Watermark';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

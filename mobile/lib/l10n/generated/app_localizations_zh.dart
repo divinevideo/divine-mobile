@@ -6120,6 +6120,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get seriesSaveVideoFailed => '无法将你的系列保存为一个视频。请重试。';
 
   @override
+  String get seriesEditVideoAction => '保存前先编辑';
+
+  @override
+  String get seriesEditVideoPreparing => '正在准备你的剧集';
+
+  @override
+  String get seriesEditVideoFailed => '无法在编辑器中打开你的系列。请重试。';
+
+  @override
   String get seriesDeleteAction => '删除系列';
 
   @override
@@ -16630,6 +16639,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel => '继续前往帖子详情';
+
+  @override
+  String get videoEditorWatermarkLabel => '水印';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

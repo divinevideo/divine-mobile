@@ -6715,6 +6715,16 @@ class AppLocalizationsTe extends AppLocalizations {
       'మీ సిరీస్‌ను ఒకే వీడియోగా సేవ్ చేయలేకపోయాము. మళ్లీ ప్రయత్నించండి.';
 
   @override
+  String get seriesEditVideoAction => 'సేవ్ చేసే ముందు ఎడిట్ చేయండి';
+
+  @override
+  String get seriesEditVideoPreparing => 'మీ ఎపిసోడ్‌లను సిద్ధం చేస్తున్నాం';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'మీ సిరీస్‌ను ఎడిటర్‌లో తెరవలేకపోయాము. మళ్లీ ప్రయత్నించండి.';
+
+  @override
   String get seriesDeleteAction => 'సిరీస్‌ను తొలగించండి';
 
   @override
@@ -18054,6 +18064,9 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'వివరాలను పోస్ట్ చేయడం కొనసాగించండి';
+
+  @override
+  String get videoEditorWatermarkLabel => 'వాటర్‌మార్క్';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

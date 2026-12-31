@@ -1,8 +1,6 @@
 // ABOUTME: Joins the episodes of a series into one video file, with or without
 // ABOUTME: the Divine watermark, and saves that file to the device gallery.
 
-import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' show Size;
 
@@ -10,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:models/models.dart';
 import 'package:openvine/services/c2pa_signing_service.dart';
 import 'package:openvine/services/gallery_save_service.dart';
+import 'package:openvine/services/series_episode_files.dart';
 import 'package:openvine/services/temp_render_janitor.dart';
 import 'package:openvine/services/video_editor/clip_media_duration.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
@@ -19,29 +18,6 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:unified_logger/unified_logger.dart';
-
-/// An episode's video could not be downloaded, so there is no complete series
-/// to join.
-class SeriesEpisodeUnavailableException implements Exception {
-  /// Creates a [SeriesEpisodeUnavailableException] for [videoId].
-  const SeriesEpisodeUnavailableException(this.videoId);
-
-  /// The event id of the episode.
-  final String videoId;
-
-  @override
-  String toString() =>
-      'SeriesEpisodeUnavailableException: could not download $videoId';
-}
-
-/// The save was cancelled before the video was finished.
-class SeriesVideoCancelledException implements Exception {
-  /// Creates a [SeriesVideoCancelledException].
-  const SeriesVideoCancelledException();
-
-  @override
-  String toString() => 'SeriesVideoCancelledException';
-}
 
 /// Turns the episodes of a series into one video in the device gallery.
 class SeriesVideoSaveService {
@@ -62,9 +38,6 @@ class SeriesVideoSaveService {
   final C2paSigningService _c2paSigningService;
 
   static const _logName = 'SeriesVideoSaveService';
-
-  /// How many episodes download at the same time.
-  static const _parallelDownloads = 3;
 
   /// Frame-rate ceiling of the joined video on iOS, where Photos plays an
   /// import above ~60 fps as slow motion. Android needs none.
@@ -109,8 +82,9 @@ class SeriesVideoSaveService {
       name: _logName,
       category: LogCategory.video,
     );
-    final files = await _download(
+    final files = await downloadSeriesEpisodes(
       episodes,
+      videoFiles: _videoFiles,
       onDownloaded: onDownloaded,
       throwIfCancelled: throwIfCancelled,
     );
@@ -156,7 +130,9 @@ class SeriesVideoSaveService {
       VideoRenderData(
         id: taskId,
         videoSegments: isOneShape ? segments : null,
-        composition: isOneShape ? null : _centered(segments, frame),
+        // A plain list of segments takes its frame from the episodes, so a
+        // square one could set it for a whole portrait series.
+        composition: isOneShape ? null : centeredInFrame(segments, frame),
         imageLayers: imageLayers,
         shouldOptimizeForNetworkUse: true,
         maxFrameRate: _maxFrameRate,
@@ -183,39 +159,6 @@ class SeriesVideoSaveService {
   Future<GallerySaveResult> saveToGallery(String filePath) =>
       _gallerySaveService.saveVideoToGallery(EditorVideo.file(filePath));
 
-  /// The files of [episodes], in their order.
-  Future<List<File>> _download(
-    List<VideoEvent> episodes, {
-    required void Function(int count) onDownloaded,
-    required void Function() throwIfCancelled,
-  }) async {
-    final files = List<File?>.filled(episodes.length, null);
-    var next = 0;
-    var downloaded = 0;
-    var failed = false;
-
-    Future<void> downloadNext() async {
-      while (!failed && next < episodes.length) {
-        throwIfCancelled();
-        final index = next++;
-        final episode = episodes[index];
-        final file = await _videoFiles.fetch(episode);
-        if (file == null) {
-          failed = true;
-          throw SeriesEpisodeUnavailableException(episode.id);
-        }
-        files[index] = file;
-        onDownloaded(++downloaded);
-      }
-    }
-
-    await Future.wait([
-      for (var i = 0; i < math.min(_parallelDownloads, episodes.length); i++)
-        downloadNext(),
-    ]);
-    return files.cast<File>();
-  }
-
   /// The frame the episodes are joined in: the tallest shape among them, so
   /// that a portrait episode fills it, in the largest size that shape has.
   static Size _frameOf(List<Size> resolutions) {
@@ -226,21 +169,6 @@ class SeriesVideoSaveService {
         .where((size) => size.aspectRatio <= tallest * _sameShapeTolerance)
         .reduce((a, b) => b.width > a.width ? b : a);
   }
-
-  /// Plays [segments] one after another, each in the middle of [frame].
-  ///
-  /// A plain list of segments takes its frame from the episodes, so a square
-  /// one could set it for a whole portrait series.
-  static VideoComposition _centered(List<VideoSegment> segments, Size frame) =>
-      VideoComposition(
-        canvasSize: frame,
-        layers: [
-          VideoLayer(
-            clips: segments,
-            transform: SegmentTransform(size: frame, fit: SegmentFit.contain),
-          ),
-        ],
-      );
 
   /// The watermark as an image over the whole [frame].
   Future<ImageLayer> _watermarkLayer(String watermarkText, Size frame) async =>

@@ -6378,6 +6378,16 @@ class AppLocalizationsAm extends AppLocalizations {
       'ተከታታይዎን እንደ አንድ ቪዲዮ ማስቀመጥ አልተቻለም። እንደገና ይሞክሩ።';
 
   @override
+  String get seriesEditVideoAction => 'ከማስቀመጥዎ በፊት ያርትዑ';
+
+  @override
+  String get seriesEditVideoPreparing => 'ክፍሎችዎን በማዘጋጀት ላይ';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'ተከታታይዎን በአርታዒው ውስጥ መክፈት አልተቻለም። እንደገና ይሞክሩ።';
+
+  @override
   String get seriesDeleteAction => 'ተከታታይ ሰርዝ';
 
   @override
@@ -17282,6 +17292,9 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'ወደ ልጥፍ ዝርዝሮች ቀጥል';
+
+  @override
+  String get videoEditorWatermarkLabel => 'የውሃ ምልክት';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

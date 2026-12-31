@@ -6189,6 +6189,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get seriesSaveVideoFailed => '시리즈를 영상 하나로 저장하지 못했어요. 다시 시도해 주세요.';
 
   @override
+  String get seriesEditVideoAction => '저장하기 전에 편집';
+
+  @override
+  String get seriesEditVideoPreparing => '에피소드를 준비하는 중';
+
+  @override
+  String get seriesEditVideoFailed => '시리즈를 편집기에서 열지 못했어요. 다시 시도해 주세요.';
+
+  @override
   String get seriesDeleteAction => '시리즈 삭제';
 
   @override
@@ -16879,6 +16888,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel => '게시물 세부 정보로 계속';
+
+  @override
+  String get videoEditorWatermarkLabel => '워터마크';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

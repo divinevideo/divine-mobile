@@ -6571,6 +6571,16 @@ class AppLocalizationsFil extends AppLocalizations {
       'Hindi ma-save ang series mo bilang isang video. Subukan ulit.';
 
   @override
+  String get seriesEditVideoAction => 'I-edit bago i-save';
+
+  @override
+  String get seriesEditVideoPreparing => 'Inihahanda ang mga episode mo';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'Hindi mabuksan ang series mo sa editor. Subukan ulit.';
+
+  @override
   String get seriesDeleteAction => 'Burahin ang series';
 
   @override
@@ -17825,6 +17835,9 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'Magpatuloy sa mga detalye ng post';
+
+  @override
+  String get videoEditorWatermarkLabel => 'Watermark';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {
