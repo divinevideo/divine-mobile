@@ -86,15 +86,7 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
     }
 
     if (forYouAsync.hasError) {
-      _feedTracker.trackFeedError(
-        'for_you',
-        errorType: 'load_failed',
-        errorMessage: forYouAsync.error.toString(),
-      );
-      final feedLoad = _feedLoad;
-      if (feedLoad != null) _feedTracker.abandonFeedLoad(feedLoad);
-      _feedLoad = null;
-      _feedLoadStartTime = null;
+      _trackLoadFailure(forYouAsync.error);
       return RefreshableFeedStateView(
         onRefresh: _refreshForYou,
         child: const _ForYouErrorState(),
@@ -103,6 +95,25 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
 
     // Show loading state
     return const _ForYouLoadingState();
+  }
+
+  /// Reports a failed load. Only the app log gets the raw error, which can
+  /// name the request URL and the viewer's pubkey.
+  void _trackLoadFailure(Object? error) {
+    Log.error(
+      '❌ ForYouTab: Load failed - $error',
+      name: 'ForYouTab',
+      category: LogCategory.video,
+    );
+    _feedTracker.trackFeedError(
+      'for_you',
+      errorType: 'load_failed',
+      errorMessage: 'First page failed to load',
+    );
+    final feedLoad = _feedLoad;
+    if (feedLoad != null) _feedTracker.abandonFeedLoad(feedLoad);
+    _feedLoad = null;
+    _feedLoadStartTime = null;
   }
 
   Widget _buildDataState(VideoFeedState feedState) {
@@ -114,8 +125,13 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
       category: LogCategory.video,
     );
 
-    // Track feed loaded with videos
-    if (_feedLoadStartTime != null) {
+    if (_feedLoadStartTime != null &&
+        videos.isEmpty &&
+        feedState.error != null) {
+      // A failed first page arrives as data carrying the error.
+      _trackLoadFailure(feedState.error);
+    } else if (_feedLoadStartTime != null) {
+      // Track feed loaded with videos
       final feedLoad = _feedLoad;
       if (feedLoad != null) {
         _feedTracker.markFirstVideosReceived(feedLoad, videos.length);
@@ -128,12 +144,9 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
         }
         _feedTracker.markFeedDisplayed(feedLoad, videos.length);
       }
+      if (videos.isEmpty) _feedTracker.trackEmptyFeed('for_you');
       _feedLoad = null;
       _feedLoadStartTime = null;
-    }
-
-    if (videos.isEmpty) {
-      _feedTracker.trackEmptyFeed('for_you');
     }
 
     return _ForYouContent(

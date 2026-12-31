@@ -20,10 +20,12 @@ import 'dart:async';
 import 'package:analytics/analytics.dart';
 import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/config/adaptive_classics.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/observability/crash_reporter.dart';
@@ -446,7 +448,7 @@ void main() {
                 feedPerformanceTrackerProvider.overrideWithValue(tracker),
                 classicVinesAvailableProvider.overrideWith((ref) async => true),
                 classicVinesFeedProvider.overrideWith(
-                  () => _CompleterClassicVinesFeed(loadedCompleter),
+                  () => _PagedClassicVinesFeed([loadedCompleter]),
                 ),
                 feedRepositoryProvider.overrideWithValue(feedRepository),
               ],
@@ -485,7 +487,7 @@ void main() {
                 feedPerformanceTrackerProvider.overrideWithValue(tracker),
                 classicVinesAvailableProvider.overrideWith((ref) async => true),
                 classicVinesFeedProvider.overrideWith(
-                  () => _CompleterClassicVinesFeed(emptyCompleter),
+                  () => _PagedClassicVinesFeed([emptyCompleter]),
                 ),
                 feedRepositoryProvider.overrideWithValue(feedRepository),
               ],
@@ -510,16 +512,105 @@ void main() {
         },
       );
     });
+
+    group('load telemetry', () {
+      const failedPage = VideoFeedState(
+        videos: [],
+        hasMoreContent: false,
+        error:
+            'FunnelcakeTimeoutException: Request timed out for '
+            'https://api.divine.video/api/v2/videos/classics/recommendations',
+      );
+      late List<(String, Map<String, Object>)> events;
+      late List<Completer<VideoFeedState>> pages;
+
+      setUp(() => events = []);
+
+      List<String> eventNames() => [for (final event in events) event.$1];
+
+      Future<void> pumpTab(WidgetTester tester) async {
+        // Made here so they complete on the test's fake clock.
+        pages = [Completer(), Completer()];
+        await tester.pumpWidget(
+          testMaterialApp(
+            additionalOverrides: [
+              feedPerformanceTrackerProvider.overrideWithValue(
+                FeedPerformanceTracker(sink: _RecordingFeedSink(events)),
+              ),
+              adaptiveClassicsEnabledProvider.overrideWithValue(true),
+              classicVinesAvailableProvider.overrideWith((ref) async => true),
+              classicVinesFeedProvider.overrideWith(
+                () => _PagedClassicVinesFeed(pages),
+              ),
+              feedRepositoryProvider.overrideWithValue(_MockFeedRepository()),
+            ],
+            home: const Scaffold(body: ClassicVinesTab()),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+      }
+
+      testWidgets('reports a failed first page as an error', (tester) async {
+        await pumpTab(tester);
+
+        pages.first.complete(failedPage);
+        await tester.pumpAndSettle();
+
+        expect(eventNames(), ['feed_load_started', 'feed_error']);
+      });
+
+      testWidgets('keeps the request URL out of the reported error', (
+        tester,
+      ) async {
+        await pumpTab(tester);
+
+        pages.first.complete(failedPage);
+        await tester.pumpAndSettle();
+
+        final error = events.singleWhere((event) => event.$1 == 'feed_error');
+        expect(error.$2['error_message'], isNot(contains('https://')));
+      });
+
+      testWidgets('reports an empty feed once per load', (tester) async {
+        await pumpTab(tester);
+        pages.first.complete(
+          const VideoFeedState(videos: [], hasMoreContent: false),
+        );
+        await tester.pumpAndSettle();
+
+        tester.element(find.byType(ClassicVinesTab)).markNeedsBuild();
+        await tester.pump();
+
+        expect(
+          eventNames().where((name) => name == 'feed_empty'),
+          hasLength(1),
+        );
+      });
+    });
   });
 }
 
-class _CompleterClassicVinesFeed extends ClassicVinesFeed {
-  _CompleterClassicVinesFeed(this._completer);
+/// Bumping this reloads [_PagedClassicVinesFeed] the way a changed dependency
+/// does.
+final _reloads = StateProvider<int>((ref) => 0);
 
-  final Completer<VideoFeedState> _completer;
+/// Answers each build with the next of the given pages.
+class _PagedClassicVinesFeed extends ClassicVinesFeed {
+  _PagedClassicVinesFeed(this._pages);
+
+  final List<Completer<VideoFeedState>> _pages;
+  int _builds = 0;
 
   @override
-  Future<VideoFeedState> build() => _completer.future;
+  Future<VideoFeedState> build() {
+    ref.watch(_reloads);
+    return _pages[_builds++].future;
+  }
+
+  // The empty state asks for a refresh by itself.
+  @override
+  Future<void> refresh() async {}
 }
 
 class _RecordingFeedSink implements AnalyticsEventSink {

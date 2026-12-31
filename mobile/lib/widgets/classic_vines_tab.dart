@@ -109,15 +109,7 @@ class _ClassicVinesTabState extends ConsumerState<ClassicVinesTab> {
     }
 
     if (classicVinesAsync.hasError) {
-      _feedTracker.trackFeedError(
-        'classics',
-        errorType: 'load_failed',
-        errorMessage: classicVinesAsync.error.toString(),
-      );
-      final feedLoad = _feedLoad;
-      if (feedLoad != null) _feedTracker.abandonFeedLoad(feedLoad);
-      _feedLoad = null;
-      _feedLoadStartTime = null;
+      _trackLoadFailure(classicVinesAsync.error);
       return RefreshableFeedStateView(
         onRefresh: _refreshClassics,
         child: _ClassicVinesErrorState(
@@ -129,6 +121,25 @@ class _ClassicVinesTabState extends ConsumerState<ClassicVinesTab> {
     return loadingContent;
   }
 
+  /// Reports a failed load. Only the app log gets the raw error, which can
+  /// name the request URL.
+  void _trackLoadFailure(Object? error) {
+    Log.error(
+      '❌ ClassicVinesTab: Load failed - $error',
+      name: 'ClassicVinesTab',
+      category: LogCategory.video,
+    );
+    _feedTracker.trackFeedError(
+      'classics',
+      errorType: 'load_failed',
+      errorMessage: 'First page failed to load',
+    );
+    final feedLoad = _feedLoad;
+    if (feedLoad != null) _feedTracker.abandonFeedLoad(feedLoad);
+    _feedLoad = null;
+    _feedLoadStartTime = null;
+  }
+
   Widget _buildDataState(VideoFeedState feedState) {
     final videos = feedState.videos;
 
@@ -138,8 +149,13 @@ class _ClassicVinesTabState extends ConsumerState<ClassicVinesTab> {
       category: LogCategory.video,
     );
 
-    // Track feed loaded with videos
-    if (_feedLoadStartTime != null) {
+    if (_feedLoadStartTime != null &&
+        videos.isEmpty &&
+        feedState.error != null) {
+      // A failed first page arrives as data carrying the error.
+      _trackLoadFailure(feedState.error);
+    } else if (_feedLoadStartTime != null) {
+      // Track feed loaded with videos
       final feedLoad = _feedLoad;
       if (feedLoad != null) {
         _feedTracker.markFirstVideosReceived(feedLoad, videos.length);
@@ -152,12 +168,12 @@ class _ClassicVinesTabState extends ConsumerState<ClassicVinesTab> {
         }
         _feedTracker.markFeedDisplayed(feedLoad, videos.length);
       }
+      if (videos.isEmpty) _feedTracker.trackEmptyFeed('classics');
       _feedLoad = null;
       _feedLoadStartTime = null;
     }
 
     if (videos.isEmpty) {
-      _feedTracker.trackEmptyFeed('classics');
       if (feedState.hiddenReasons.isNotEmpty && feedState.error == null) {
         return RefreshableFeedStateView(
           onRefresh: _refreshClassics,

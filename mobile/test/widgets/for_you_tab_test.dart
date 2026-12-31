@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:analytics/analytics.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,6 +27,7 @@ import 'package:openvine/widgets/for_you_tab.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../helpers/test_provider_overrides.dart';
+import '../helpers/test_pubkeys.dart';
 
 class _AvailableFunnelcake extends FunnelcakeAvailable {
   @override
@@ -312,7 +314,7 @@ void main() {
               feedPerformanceTrackerProvider.overrideWithValue(tracker),
               forYouAvailableProvider.overrideWithValue(true),
               forYouFeedProvider.overrideWith(
-                () => _CompleterForYouFeed(completer),
+                () => _PagedForYouFeed([completer]),
               ),
             ],
             child: const MaterialApp(
@@ -341,16 +343,95 @@ void main() {
         expect(fcvEvents.single.$2['video_count'], 2);
       },
     );
+
+    group('load telemetry', () {
+      const failedPage = VideoFeedState(
+        videos: [],
+        hasMoreContent: false,
+        error:
+            'FunnelcakeTimeoutException: Request timed out for '
+            'https://api.divine.video/api/users/$syntheticTestPubkey/recommendations',
+      );
+      late List<(String, Map<String, Object>)> events;
+      late List<Completer<VideoFeedState>> pages;
+
+      setUp(() => events = []);
+
+      List<String> eventNames() => [for (final event in events) event.$1];
+
+      Future<void> pumpTab(WidgetTester tester) async {
+        // Made here so they complete on the test's fake clock.
+        pages = [Completer(), Completer()];
+        await tester.pumpWidget(
+          testMaterialApp(
+            additionalOverrides: [
+              feedPerformanceTrackerProvider.overrideWithValue(
+                FeedPerformanceTracker(sink: _RecordingForYouSink(events)),
+              ),
+              forYouAvailableProvider.overrideWithValue(true),
+              forYouFeedProvider.overrideWith(() => _PagedForYouFeed(pages)),
+            ],
+            home: const Scaffold(body: ForYouTab()),
+          ),
+        );
+        await tester.pump();
+      }
+
+      testWidgets('reports a failed first page as an error', (tester) async {
+        await pumpTab(tester);
+
+        pages.first.complete(failedPage);
+        await tester.pumpAndSettle();
+
+        expect(eventNames(), ['feed_load_started', 'feed_error']);
+      });
+
+      testWidgets('keeps the request URL out of the reported error', (
+        tester,
+      ) async {
+        await pumpTab(tester);
+
+        pages.first.complete(failedPage);
+        await tester.pumpAndSettle();
+
+        final error = events.singleWhere((event) => event.$1 == 'feed_error');
+        expect(error.$2['error_message'], isNot(contains('https://')));
+      });
+
+      testWidgets('reports an empty feed once per load', (tester) async {
+        await pumpTab(tester);
+        pages.first.complete(
+          const VideoFeedState(videos: [], hasMoreContent: false),
+        );
+        await tester.pumpAndSettle();
+
+        tester.element(find.byType(ForYouTab)).markNeedsBuild();
+        await tester.pump();
+
+        expect(
+          eventNames().where((name) => name == 'feed_empty'),
+          hasLength(1),
+        );
+      });
+    });
   });
 }
 
-class _CompleterForYouFeed extends ForYouFeed {
-  _CompleterForYouFeed(this._completer);
+/// Bumping this reloads [_PagedForYouFeed] the way a changed dependency does.
+final _reloads = StateProvider<int>((ref) => 0);
 
-  final Completer<VideoFeedState> _completer;
+/// Answers each build with the next of the given pages.
+class _PagedForYouFeed extends ForYouFeed {
+  _PagedForYouFeed(this._pages);
+
+  final List<Completer<VideoFeedState>> _pages;
+  int _builds = 0;
 
   @override
-  Future<VideoFeedState> build() => _completer.future;
+  Future<VideoFeedState> build() {
+    ref.watch(_reloads);
+    return _pages[_builds++].future;
+  }
 }
 
 class _RecordingForYouSink implements AnalyticsEventSink {
