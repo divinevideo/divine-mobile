@@ -11581,6 +11581,223 @@ final class LookVideoEffectTests: XCTestCase {
   }
 }
 
+/// The shader effects the effect catalog loads: drawn from a text in a file,
+/// which must never stop a preview or an export, whatever it holds.
+final class ShaderFileVideoEffectTests: XCTestCase {
+  private let size = 40
+  private let gray = 0.4
+  private var file: URL!
+
+  override func setUp() {
+    super.setUp()
+    file = FileManager.default.temporaryDirectory
+      .appendingPathComponent("shader_file_\(UUID().uuidString).metal")
+  }
+
+  override func tearDown() {
+    try? FileManager.default.removeItem(at: file)
+    super.tearDown()
+  }
+
+  func testIsDrawnUnderTheIdTheEditorHandsItOver() {
+    // `shaderFileRendererId` in the Dart model.
+    XCTAssertEqual(ShaderFileVideoEffect.id, "divine.shaderFile")
+  }
+
+  func testDrawsWhatTheTextInTheFileSays() throws {
+    // The left half in the tint, the lower quarter of the rest darker, and
+    // nothing above the middle: y runs up.
+    let effect = try effect(
+      """
+      const float LOW = 0.25;
+      vec3 shade(vec2 p) { return p.y < LOW * uSize.y ? tap(p) * pSize : tap(p); }
+      vec3 effect(vec2 p) { return p.x < uCenter.x ? pTint : shade(p); }
+      """,
+      [
+        "centerX": 0.5,
+        "shaderInputs": [
+          ["name": "pSize", "values": [0.5]],
+          ["name": "pTint", "values": [1.0, 0.0, 0.25]],
+        ],
+      ])
+
+    let drawn = draw(effect)
+
+    assertColor(drawn, x: 10, up: 20, [1, 0, 0.25])
+    assertColor(drawn, x: 30, up: 5, [gray / 2, gray / 2, gray / 2])
+    assertColor(drawn, x: 30, up: 35, [gray, gray, gray])
+  }
+
+  func testKnowsHowStrongItIsAndHowLongItRuns() throws {
+    let effect = try effect(
+      "vec3 effect(vec2 p) { return vec3(uIntensity, mod(uTime, 2.0) / 2.0, 0.0); }",
+      ["intensity": 0.6])
+
+    assertColor(draw(effect, at: 3_000_000), x: 20, up: 20, [0.6, 0.5, 0])
+  }
+
+  func testLeavesTheFrameAloneAtNoIntensity() throws {
+    let effect = try effect(
+      "vec3 effect(vec2 p) { return vec3(1.0, 0.0, 0.0); }", ["intensity": 0.0])
+
+    assertColor(draw(effect), x: 20, up: 20, [gray, gray, gray])
+  }
+
+  func testLeavesTheFrameAloneWhenItsTextCannotBeDrawn() throws {
+    for text in ["", "vec3 effect(vec2 p) { return undeclared; }", "not a shader"] {
+      let effect = try effect(text)
+      XCTAssertNil(effect.text, text)
+      assertColor(draw(effect), x: 20, up: 20, [gray, gray, gray])
+    }
+    for params: [String: Any] in [[:], ["shaderPath": "/no/such/file.metal"]] {
+      let effect = ShaderFileVideoEffect(params: params)
+      XCTAssertNil(effect.text)
+      assertColor(draw(effect), x: 20, up: 20, [gray, gray, gray])
+    }
+  }
+
+  func testTheCheckTimesAShaderThatCompiles() throws {
+    try "vec3 effect(vec2 p) { return tap(p).bgr; }"
+      .write(to: file, atomically: true, encoding: .utf8)
+
+    let answer = try ShaderEffectCheck.run(params: ["shaderPath": file.path, "intensity": 1.0])
+
+    XCTAssertEqual(answer["compiled"] as? Bool, true)
+    XCTAssertGreaterThan(try XCTUnwrap(answer["frameUs"] as? Int), 0)
+  }
+
+  func testTheCheckRefusesAShaderThatDoesNotCompile() throws {
+    try "vec3 effect(vec2 p) { return undeclared; }"
+      .write(to: file, atomically: true, encoding: .utf8)
+
+    let answer = try ShaderEffectCheck.run(params: ["shaderPath": file.path, "intensity": 1.0])
+
+    XCTAssertEqual(answer["compiled"] as? Bool, false)
+    XCTAssertNil(answer["frameUs"])
+  }
+
+  func testTheTileShowsTheMiddleOfThePictureWithTheEffectOnIt() throws {
+    // White at the ends, which the tile cuts off; between them red over blue.
+    let picture = try writePicture(width: 100, height: 200) { context in
+      context.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
+      context.fill(CGRect(x: 0, y: 0, width: 100, height: 200))
+      context.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))
+      context.fill(CGRect(x: 0, y: 50, width: 100, height: 50))
+      context.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
+      context.fill(CGRect(x: 0, y: 100, width: 100, height: 50))
+    }
+    defer { try? FileManager.default.removeItem(at: picture) }
+    try "vec3 effect(vec2 p) { return p.x < uCenter.x ? tap(p) : tap(p).bgr; }"
+      .write(to: file, atomically: true, encoding: .utf8)
+
+    let jpeg = try ShaderEffectTile.jpeg([
+      "effect": ["shaderPath": file.path, "intensity": 1.0],
+      "picturePath": picture.path,
+    ])
+
+    let tile = try XCTUnwrap(UIImage(data: jpeg)?.cgImage)
+    XCTAssertEqual(tile.width, ShaderEffectTile.size)
+    XCTAssertEqual(tile.height, ShaderEffectTile.size)
+    let red = [1.0, 0, 0]
+    let blue = [0, 0, 1.0]
+    assertColor(tile, x: 0.25, down: 0.05, red)
+    assertColor(tile, x: 0.25, down: 0.95, blue)
+    assertColor(tile, x: 0.75, down: 0.05, blue)
+    assertColor(tile, x: 0.75, down: 0.95, red)
+  }
+
+  func testDrawsNoTileWithoutAPictureOrWithATextThatDoesNotCompile() throws {
+    let picture = try writePicture(width: 10, height: 10) { _ in }
+    defer { try? FileManager.default.removeItem(at: picture) }
+    try "vec3 effect(vec2 p) { return tap(p); }"
+      .write(to: file, atomically: true, encoding: .utf8)
+    let effect: [String: Any] = ["shaderPath": file.path, "intensity": 1.0]
+
+    XCTAssertThrowsError(
+      try ShaderEffectTile.jpeg(["effect": effect, "picturePath": "/no/such/picture.jpg"]))
+    XCTAssertNoThrow(
+      try ShaderEffectTile.jpeg(["effect": effect, "picturePath": picture.path]))
+    try "not a shader".write(to: file, atomically: true, encoding: .utf8)
+    XCTAssertThrowsError(
+      try ShaderEffectTile.jpeg(["effect": effect, "picturePath": picture.path]))
+  }
+
+  private func writePicture(
+    width: Int, height: Int, draw: (CGContext) -> Void
+  ) throws -> URL {
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    format.preferredRange = .standard
+    let size = CGSize(width: width, height: height)
+    let image = UIGraphicsImageRenderer(size: size, format: format).image { renderer in
+      // As Core Graphics draws: y runs up.
+      renderer.cgContext.translateBy(x: 0, y: size.height)
+      renderer.cgContext.scaleBy(x: 1, y: -1)
+      draw(renderer.cgContext)
+    }
+    let url = FileManager.default.temporaryDirectory
+      .appendingPathComponent("shader_tile_\(UUID().uuidString).png")
+    try XCTUnwrap(image.pngData()).write(to: url)
+    return url
+  }
+
+  /// The colour of `image` at shares of its width and height from the top left.
+  private func assertColor(
+    _ image: CGImage, x: Double, down y: Double, _ color: [Double],
+    file: StaticString = #filePath, line: UInt = #line
+  ) {
+    var pixel = [UInt8](repeating: 0, count: 4)
+    pixel.withUnsafeMutableBytes { buffer in
+      let context = CGContext(
+        data: buffer.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+        space: CGColorSpace(name: CGColorSpace.sRGB)!,
+        bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+      let width = Double(image.width)
+      let height = Double(image.height)
+      context?.draw(
+        image, in: CGRect(x: -x * width, y: -(1 - y) * height, width: width, height: height))
+    }
+    for (channel, value) in color.enumerated() {
+      XCTAssertEqual(
+        Double(pixel[channel]) / 255, value, accuracy: 0.05, file: file, line: line)
+    }
+  }
+
+  private func effect(
+    _ text: String, _ params: [String: Any] = [:]
+  ) throws -> ShaderFileVideoEffect {
+    try text.write(to: file, atomically: true, encoding: .utf8)
+    return ShaderFileVideoEffect(
+      params: ["intensity": 1.0, "shaderPath": file.path].merging(params) { $1 })
+  }
+
+  /// A gray frame with `effect` over it, as RGBA from the top row down.
+  private func draw(_ effect: ShaderFileVideoEffect, at timeUs: Int64 = 0) -> [Float] {
+    let bounds = CGRect(x: 0, y: 0, width: size, height: size)
+    let context = CIContext(options: [.workingColorSpace: NSNull()])
+    let frame = CIImage(color: CIColor(red: gray, green: gray, blue: gray)).cropped(to: bounds)
+    let output = effect.render(frame, history: [], timeUs: timeUs, effectTimeUs: timeUs)
+    var pixels = [Float](repeating: 0, count: size * size * 4)
+    pixels.withUnsafeMutableBytes {
+      context.render(
+        output, toBitmap: $0.baseAddress!, rowBytes: size * 16, bounds: bounds,
+        format: .RGBAf, colorSpace: nil)
+    }
+    return pixels
+  }
+
+  private func assertColor(
+    _ pixels: [Float], x: Int, up y: Int, _ color: [Double],
+    file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let start = ((size - 1 - y) * size + x) * 4
+    for (channel, value) in color.enumerated() {
+      XCTAssertEqual(
+        Double(pixels[start + channel]), value, accuracy: 0.01, file: file, line: line)
+    }
+  }
+}
+
 /// Native coverage for the device-storage channel. The Dart side rejects a
 /// reading whose free space exceeds its capacity, so the two figures must come
 /// from the same volume — the one the app's data lives on.

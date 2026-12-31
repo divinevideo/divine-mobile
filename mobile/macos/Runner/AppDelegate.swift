@@ -78,6 +78,7 @@ class AppDelegate: FlutterAppDelegate {
     BricksVideoEffect.register()
     IntroOutroVideoEffect.register()
     LookVideoEffect.register()
+    ShaderFileVideoEffect.register()
     ColorSplashVideoEffect.register()
     StylizedLookVideoEffect.register()
     RainbowCycleVideoEffect.register()
@@ -121,6 +122,7 @@ class AppDelegate: FlutterAppDelegate {
     HeartBokehVideoEffect.register()
     ConfettiCannonVideoEffect.register()
     DivineClipTransition.register()
+    ShaderEffectCheckChannel.register(with: controller.engine.binaryMessenger)
     // CameraMacOSPlugin removed - Flutter now has native macOS camera support
   }
 

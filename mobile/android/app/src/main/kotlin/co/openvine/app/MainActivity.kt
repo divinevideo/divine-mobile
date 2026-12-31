@@ -101,6 +101,8 @@ import co.openvine.app.videoeffects.RobotVisionVideoEffect
 import co.openvine.app.videoeffects.SandDrawingVideoEffect
 import co.openvine.app.videoeffects.SandstormVideoEffect
 import co.openvine.app.videoeffects.ScratchArtVideoEffect
+import co.openvine.app.videoeffects.ShaderEffectCheckChannel
+import co.openvine.app.videoeffects.ShaderFileVideoEffect
 import co.openvine.app.videoeffects.ShatteredGlassVideoEffect
 import co.openvine.app.videoeffects.SlowZoomVideoEffect
 import co.openvine.app.videoeffects.SnowCoverVideoEffect
@@ -187,6 +189,8 @@ class MainActivity : FlutterFragmentActivity() {
     // Nostr bridge per-frame origin attestation plugin (#4105)
     private var nostrBridgeAttestationPlugin: NostrBridgeAttestationPlugin? = null
 
+    private var shaderEffectCheckChannel: ShaderEffectCheckChannel? = null
+
     // Google Play in-app updates, resumed in onResume.
     private var playAppUpdatePlugin: PlayAppUpdatePlugin? = null
 
@@ -240,6 +244,10 @@ class MainActivity : FlutterFragmentActivity() {
 
         // Library backups, streamed to and from the document the user picks (#11841).
         flutterEngine.plugins.add(LibraryBackupFilesPlugin())
+
+        // Tries a shader effect out before the editor offers it (#12856).
+        shaderEffectCheckChannel =
+            ShaderEffectCheckChannel(flutterEngine.dartExecutor.binaryMessenger)
 
         // Hands a video to Instagram's story composer.
         flutterEngine.plugins.add(InstagramStorySharePlugin())
@@ -320,6 +328,7 @@ class MainActivity : FlutterFragmentActivity() {
         BricksVideoEffect.register()
         IntroOutroVideoEffect.register()
         LookVideoEffect.register(applicationContext.assets)
+        ShaderFileVideoEffect.register()
         ColorSplashVideoEffect.register()
         StylizedLookVideoEffect.register()
         RainbowCycleVideoEffect.register()
@@ -551,6 +560,8 @@ class MainActivity : FlutterFragmentActivity() {
         nostrSignerPlugin = null
         nostrBridgeAttestationPlugin = null
         playAppUpdatePlugin = null
+        shaderEffectCheckChannel?.dispose()
+        shaderEffectCheckChannel = null
         // Unregister callback when activity is destroyed
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backCallback != null) {
             onBackInvokedDispatcher.unregisterOnBackInvokedCallback(backCallback!!)
