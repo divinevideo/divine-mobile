@@ -1,5 +1,6 @@
 import 'package:effect_catalog_repository/effect_catalog_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/effect_catalog/effect_catalog_cubit.dart';
@@ -7,9 +8,22 @@ import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/remote_look.dart';
+import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
+import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/remote_look_listener.dart';
 
 import '../../../helpers/fake_effect_catalog.dart';
+
+/// Remembers whether the finished video was discarded.
+class _FakeVideoEditorNotifier extends VideoEditorNotifier {
+  bool discarded = false;
+
+  @override
+  VideoEditorProviderState build() => VideoEditorProviderState();
+
+  @override
+  void invalidateFinalRenderedClip() => discarded = true;
+}
 
 void main() {
   group(RemoteLookListener, () {
@@ -24,22 +38,29 @@ void main() {
 
     late VideoEditorEffectsCubit effects;
     late EffectCatalogCubit looks;
+    late _FakeVideoEditorNotifier videoEditor;
 
     Future<void> pump(WidgetTester tester, FakeEffectCatalog catalog) async {
       effects = VideoEditorEffectsCubit();
       looks = EffectCatalogCubit(repository: catalog);
+      videoEditor = _FakeVideoEditorNotifier();
       addTearDown(effects.close);
       addTearDown(looks.close);
       await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: MultiBlocProvider(
-            providers: [
-              BlocProvider.value(value: effects),
-              BlocProvider.value(value: looks),
-            ],
-            child: const Scaffold(body: RemoteLookListener(child: SizedBox())),
+        ProviderScope(
+          overrides: [videoEditorProvider.overrideWith(() => videoEditor)],
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: MultiBlocProvider(
+              providers: [
+                BlocProvider.value(value: effects),
+                BlocProvider.value(value: looks),
+              ],
+              child: const Scaffold(
+                body: RemoteLookListener(child: SizedBox()),
+              ),
+            ),
           ),
         ),
       );
@@ -55,6 +76,7 @@ void main() {
 
       expect(looks.state.tablePaths, {hash: '/looks/a.png'});
       expect(find.byType(SnackBar), findsNothing);
+      expect(videoEditor.discarded, isFalse);
     });
 
     testWidgets('says when it does not download, and tries again on Retry', (
@@ -86,11 +108,11 @@ void main() {
       expect(find.byType(SnackBar), findsNothing);
     });
 
-    testWidgets('says that a look on the video was withdrawn, whichever comes '
-        'first', (tester) async {
+    testWidgets('says that a look on the video was withdrawn and discards the '
+        'video made with it, whichever comes first', (tester) async {
       final blocked = EffectCatalog(
         revision: 1,
-        looks: [catalogLook(state: CatalogLookState.blocked)],
+        looks: [catalogLook(state: CatalogEntryState.blocked)],
       );
       for (final looksFirst in [true, false]) {
         await pump(
@@ -105,6 +127,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text(l10n.videoEditorLookBlocked), findsOneWidget);
+        expect(videoEditor.discarded, isTrue);
         await tester.pumpWidget(const SizedBox());
       }
     });
@@ -114,7 +137,7 @@ void main() {
       final catalog = FakeEffectCatalog(
         stored: EffectCatalog(
           revision: 1,
-          looks: [catalogLook(state: CatalogLookState.blocked)],
+          looks: [catalogLook(state: CatalogEntryState.blocked)],
         ),
       );
       await pump(tester, catalog);
@@ -133,9 +156,8 @@ void main() {
       final catalog = FakeEffectCatalog(
         stored: EffectCatalog(
           revision: 1,
-          looks: [catalogLook(state: CatalogLookState.blocked)],
+          looks: [catalogLook(state: CatalogEntryState.blocked)],
         ),
-        published: EffectCatalog(revision: 2, looks: [catalogLook()]),
         tables: {hash: '/looks/a.png'},
       );
       await pump(tester, catalog);
@@ -144,10 +166,33 @@ void main() {
       await tester.pumpAndSettle();
       expect(looks.state.tablePaths, isEmpty);
 
+      catalog.published = EffectCatalog(revision: 2, looks: [catalogLook()]);
       await looks.refresh();
       await tester.pumpAndSettle();
 
       expect(looks.state.tablePaths, {hash: '/looks/a.png'});
+    });
+
+    testWidgets('asks for a new catalog once a draft opens with a look', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        FakeEffectCatalog(
+          stored: EffectCatalog(revision: 1, looks: [catalogLook()]),
+          published: EffectCatalog(
+            revision: 2,
+            looks: [catalogLook(state: CatalogEntryState.blocked)],
+          ),
+          tables: {hash: '/looks/a.png'},
+        ),
+      );
+      await looks.loadStored();
+
+      effects.syncApplied([sunset]);
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.videoEditorLookBlocked), findsOneWidget);
     });
 
     testWidgets('asks for a new catalog once the picker opens', (tester) async {

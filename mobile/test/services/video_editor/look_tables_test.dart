@@ -7,6 +7,7 @@ import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/looks_missing_choice.dart';
 import 'package:openvine/models/video_editor/remote_look.dart';
 import 'package:openvine/services/video_editor/look_tables.dart';
+import 'package:openvine/services/video_editor/render_cancellation_registry.dart';
 import 'package:openvine/services/video_editor/video_render_failures.dart';
 import 'package:openvine/utils/effect_catalog.dart';
 import 'package:pro_image_editor/pro_image_editor.dart' show CompleteParameters;
@@ -42,6 +43,32 @@ void main() {
   const snow = CustomVideoEffect(id: snowVideoEffectId);
 
   tearDown(() => debugEffectCatalog = null);
+
+  group('prepareLooksForRender', () {
+    test('leaves out a look that was blocked since the last catalog', () async {
+      final catalog = FakeEffectCatalog(
+        stored: EffectCatalog(revision: 1, looks: [catalogLook()]),
+        published: EffectCatalog(
+          revision: 2,
+          looks: [catalogLook(state: CatalogEntryState.blocked)],
+        ),
+        tables: {sunsetHash: '/looks/a.png'},
+      );
+      debugEffectCatalog = catalog;
+
+      await prepareLooksForRender(
+        CompleteParameters.fromMap(const {}).copyWith(
+          meta: {
+            VideoEditorConstants.effectsStateHistoryKey: [sunset.toMap()],
+          },
+        ),
+        RenderCancellationRegistry.start('render'),
+      );
+
+      expect(await withLoadedLooks([snow, sunset.custom!]), [snow]);
+      expect(catalog.requestedTables, isEmpty);
+    });
+  });
 
   group('withLoadedLooks', () {
     test(
@@ -104,7 +131,7 @@ void main() {
       final catalog = FakeEffectCatalog(
         stored: EffectCatalog(
           revision: 1,
-          looks: [catalogLook(state: CatalogLookState.blocked)],
+          looks: [catalogLook(state: CatalogEntryState.blocked)],
         ),
       );
       debugEffectCatalog = catalog;
