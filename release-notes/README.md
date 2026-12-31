@@ -47,6 +47,40 @@ API references: [Responses structured outputs](https://docs.lunaroute.com/api/re
 [Play localized release notes](https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks),
 [Play's 500-character limit](https://support.google.com/googleplay/android-developer/answer/9859348).
 
+## Automated social release announcements
+
+Once a store confirms a release is publicly live (`READY_FOR_SALE` or
+`READY_FOR_DISTRIBUTION` for iOS/macOS when the corresponding release-train
+level is `app-store`), the hourly `Store release train` workflow can auto-post
+the release to Discord, Bluesky, X, and Nostr using the retained `en-US` store
+release notes (falling back to a short release notice and store link if notes
+are unavailable). Android announcements remain gated off in the coordinator
+until a trusted `PlayAvailability` reader confirms version-specific Google Play
+public availability (matching `campaign_drafts.py`).
+
+Each destination is strictly opt-in via the protected `store-release` GitHub
+environment. Unconfigured destinations make no network or ledger calls, and
+announcement failures never block store operations. Enabling a destination for
+the first time will announce whichever store version is currently live on the
+next non-dry-run tick if no claim exists yet.
+
+To prevent duplicate public posts across hourly ticks, the announcer writes a
+durable create-only claim at
+`announcements/{platform}/{channel}/{version}/{destination}.json` in
+`divine-release-provenance` **before** sending any post (failing closed without
+posting if the ledger cannot be read or the claim cannot be written). Ambiguous
+or failed post outcomes (such as timeouts, dropped reads, or HTTP errors) remain
+held by that claim for operator verification rather than retrying automatically.
+Confirmed post metadata is recorded separately at
+`announcements/{platform}/{channel}/{version}/{destination}.receipt.json`.
+
+| Destination | `store-release` secrets | `store-release` variables (optional unless noted) |
+| --- | --- | --- |
+| Discord | `DISCORD_RELEASE_WEBHOOK_URL` | — |
+| Bluesky | `BLUESKY_APP_PASSWORD` | `BLUESKY_HANDLE` (required, e.g. `divine.video`), `BLUESKY_PDS_URL` (defaults to `https://bsky.social`) |
+| X (Twitter) | `X_API_KEY`, `X_API_SECRET`, `X_ACCESS_TOKEN`, `X_ACCESS_TOKEN_SECRET` | — |
+| Nostr | `NOSTR_RELEASE_NSEC` (`nsec1...` or 64-char hex) | `NOSTR_RELEASE_RELAYS` (comma-separated `wss://` URLs; defaults to `wss://relay.divine.video,wss://relay.damus.io,wss://nos.lol`) |
+
 ## Historical release record: 1.0.27
 
 As of October 31, 2026, **1.0.27 was the documented release**. Start with
