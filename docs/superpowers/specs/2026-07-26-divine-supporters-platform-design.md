@@ -25,8 +25,10 @@ in billing grace, may receive:
 - visibility into what supporter funding pays for; and
 - founding-supporter recognition where applicable.
 
-The subscription does not unlock content or ordinary app functionality. It does
-not boost For You, Popular, search, or any other general ranking system. Draft
+Supporters can also pick extra stickers for videos, messages and comments.
+Everyone can view the stickers, use the original set and keep editing saved
+drafts. Membership leaves access to posts and ordinary app functionality
+unchanged. It does not boost For You, Popular, search, or any other general ranking system. Draft
 and saved-clip sync is a future initiative, not a launch benefit or dependency.
 
 Supporter status is bound to the Divine pubkey active when the purchase is made.

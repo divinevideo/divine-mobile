@@ -17666,6 +17666,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks =>
+      'Les supporters débloquent des packs de stickers supplémentaires pour les vidéos et les discussions.';
+
+  @override
   String get supporterJoinLabel => 'Devenir supporter';
 
   @override

@@ -17620,6 +17620,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks =>
+      'Chi sostiene Divine sblocca altri pacchetti di sticker per video e chat.';
+
+  @override
   String get supporterJoinLabel => 'Sostieni Divine';
 
   @override

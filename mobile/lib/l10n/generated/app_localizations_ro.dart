@@ -17726,6 +17726,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks =>
+      'Susținătorii primesc pachete suplimentare de stickere pentru videoclipuri și chat.';
+
+  @override
   String get supporterJoinLabel => 'Susține Divine';
 
   @override

@@ -17531,6 +17531,10 @@ class AppLocalizationsFil extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks =>
+      'May dagdag na sticker pack ang mga supporter para sa mga video at chat.';
+
+  @override
   String get supporterJoinLabel => 'Maging supporter';
 
   @override

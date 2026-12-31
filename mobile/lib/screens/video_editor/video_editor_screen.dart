@@ -117,6 +117,7 @@ import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_inpu
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_layer_actions.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_sheet.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/sticker_samples.dart';
+import 'package:openvine/widgets/video_editor/sticker_editor/supporter_sticker_picker.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker_sheet.dart';
 import 'package:openvine/widgets/video_editor/text_editor/open_video_text_editor.dart';
@@ -917,24 +918,27 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       minChildSize: VineTheme.bottomSheetDismissFloor,
       buildScrollBody: (scrollController) => BlocProvider.value(
         value: _stickerBloc,
-        child: VideoEditorStickerSheet(
+        child: SupporterStickerPicker(
           scrollController: scrollController,
-          sampleOptions: StickerSampleOptions(
-            soundCredit: soundCredits.firstOrNull,
-            challenge: challenge,
-            reply: _replySticker,
-            hasInteractiveCard: _hasInteractiveCard,
-            // A protected minor messages Divine alone, so answers could never
-            // reach them.
-            canAskQuestion: !ref.read(isDmRestrictedProvider),
-            // Protected minors are kept out of events, as out of messages.
-            canPlanEvent: !ref.read(isDmRestrictedProvider),
-          ),
-          setUpInfoSticker: _setUpInfoSticker,
-          setUpSocialSticker: (kind) => _setUpSocialSticker(
-            kind,
-            soundCredits: soundCredits,
-            challenge: challenge,
+          originals: VideoEditorStickerSheet(
+            scrollController: scrollController,
+            sampleOptions: StickerSampleOptions(
+              soundCredit: soundCredits.firstOrNull,
+              challenge: challenge,
+              reply: _replySticker,
+              hasInteractiveCard: _hasInteractiveCard,
+              // A protected minor messages Divine alone, so answers could never
+              // reach them.
+              canAskQuestion: !ref.read(isDmRestrictedProvider),
+              // Protected minors are kept out of events, as out of messages.
+              canPlanEvent: !ref.read(isDmRestrictedProvider),
+            ),
+            setUpInfoSticker: _setUpInfoSticker,
+            setUpSocialSticker: (kind) => _setUpSocialSticker(
+              kind,
+              soundCredits: soundCredits,
+              challenge: challenge,
+            ),
           ),
         ),
       ),

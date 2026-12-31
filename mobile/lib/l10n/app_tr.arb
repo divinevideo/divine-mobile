@@ -4577,6 +4577,7 @@
   "supporterPricePerMonth": "aylık",
   "supporterPricePerYear": "yıllık",
   "supporterSavePercent": "{percent} tasarruf et",
+  "supporterStickerPacks": "Destekçiler videolarda ve sohbetlerde ek çıkartma paketleri kullanabilir.",
   "supporterJoinLabel": "Destekçi ol",
   "supporterRestorePurchases": "Satın alımları geri yükle",
   "@supporterRestorePurchases": {

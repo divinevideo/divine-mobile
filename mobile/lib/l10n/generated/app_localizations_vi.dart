@@ -17297,6 +17297,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks =>
+      'Người ủng hộ được mở khóa thêm các bộ nhãn dán cho video và tin nhắn.';
+
+  @override
   String get supporterJoinLabel => 'Trở thành người ủng hộ';
 
   @override

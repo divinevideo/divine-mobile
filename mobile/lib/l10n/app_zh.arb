@@ -7661,6 +7661,7 @@
   "supporterPricePerMonth": "每月",
   "supporterPricePerYear": "每年",
   "supporterSavePercent": "节省 {percent}",
+  "supporterStickerPacks": "支持者可解锁更多用于视频和聊天的贴纸包。",
   "supporterJoinLabel": "成为支持者",
   "supporterRestorePurchases": "恢复购买",
   "@supporterRestorePurchases": {

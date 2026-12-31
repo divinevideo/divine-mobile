@@ -16611,6 +16611,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks => '서포터가 되면 동영상과 채팅에 쓸 수 있는 스티커 팩이 더 많아져요.';
+
+  @override
   String get supporterJoinLabel => '서포터 되기';
 
   @override

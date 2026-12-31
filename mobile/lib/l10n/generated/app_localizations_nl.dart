@@ -17473,6 +17473,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks =>
+      'Supporters krijgen extra stickerpakketten voor video\'s en chats.';
+
+  @override
   String get supporterJoinLabel => 'Word supporter';
 
   @override

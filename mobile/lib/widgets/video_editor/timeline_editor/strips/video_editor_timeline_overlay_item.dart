@@ -537,13 +537,13 @@ class _StickerPreview extends StatelessWidget {
   ///
   /// The bundled "Divine Originals" pack is translated through app
   /// localizations — the same key the picker header uses — so the strip
-  /// label matches it across locales. Other packs fall back to the name
-  /// shipped in their manifest metadata.
+  /// label matches it across locales. It is empty for the supporter packs,
+  /// whose sticker names already start with the pack.
   String _packDisplayName(BuildContext context, StickerData sticker) {
     if (sticker.packData.packId == StickerPackData.fallback.packId) {
       return context.l10n.videoEditorStickersDivineOriginals;
     }
-    return sticker.packData.packName;
+    return '';
   }
 }
 

@@ -17008,6 +17008,10 @@ class AppLocalizationsAm extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks =>
+      'ደጋፊዎች ለቪዲዮዎችና ለውይይት ተጨማሪ የተለጣፊ ስብስቦችን ያገኛሉ።';
+
+  @override
   String get supporterJoinLabel => 'የDivine ደጋፊ ይሁኑ';
 
   @override
