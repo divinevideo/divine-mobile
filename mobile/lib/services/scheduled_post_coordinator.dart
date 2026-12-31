@@ -895,7 +895,7 @@ class ScheduledPostCoordinator {
       (other) =>
           other.draftId == post.draftId &&
           other.eventId != post.eventId &&
-          (other.isPending || other.status == ScheduledPostStatus.failed),
+          other.status.holdsDraft,
     );
     if (!stillHeld) {
       await _draftService.updatePublishStatus(

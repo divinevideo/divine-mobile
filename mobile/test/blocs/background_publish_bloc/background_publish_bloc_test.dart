@@ -66,6 +66,7 @@ void main() {
         draftId: any(named: 'draftId'),
         status: any(named: 'status'),
         publishError: any(named: 'publishError'),
+        requireScheduledPost: any(named: 'requireScheduledPost'),
       ),
     ).thenAnswer((_) async => true);
     when(
@@ -465,6 +466,7 @@ void main() {
               () => mockDraftStorageService.updatePublishStatus(
                 draftId: scheduledDraftId,
                 status: PublishStatus.scheduled,
+                requireScheduledPost: true,
               ),
             ).called(1);
             verify(
@@ -473,6 +475,35 @@ void main() {
             verifyNever(
               () => mockDraftStorageService.deleteDraft(scheduledDraftId),
             );
+          },
+        );
+
+        blocTest<BackgroundPublishBloc, BackgroundPublishState>(
+          'reclaims the source without an error when the post was cancelled '
+          'before its result was handled',
+          setUp: () => when(
+            () => mockDraftStorageService.updatePublishStatus(
+              draftId: scheduledDraftId,
+              status: PublishStatus.scheduled,
+              requireScheduledPost: true,
+            ),
+          ).thenAnswer((_) async => false),
+          build: () => BackgroundPublishBloc(
+            videoPublishServiceFactory: defaultVieoPublishServiceFactory,
+            draftStorageService: mockDraftStorageService,
+          ),
+          act: (bloc) => bloc.add(
+            BackgroundPublishRequested(
+              draft: scheduledDraft,
+              publishmentProcess: Future.value(scheduled),
+            ),
+          ),
+          errors: () => isEmpty,
+          verify: (bloc) {
+            expect(bloc.state.uploads, isEmpty);
+            verify(
+              () => mockDraftStorageService.deleteDraft(sourceDraftId),
+            ).called(1);
           },
         );
       });
@@ -871,6 +902,7 @@ void main() {
                 draftId: 'running',
                 status: PublishStatus.scheduled,
                 publishError: any(named: 'publishError'),
+                requireScheduledPost: true,
               ),
             ).thenAnswer((_) => scheduledWrite.future);
 

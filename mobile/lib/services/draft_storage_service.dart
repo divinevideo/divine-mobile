@@ -565,12 +565,14 @@ class DraftStorageService {
     required PublishStatus status,
     String? publishError,
     int? publishAttempts,
+    bool requireScheduledPost = false,
   }) {
     return _draftsDao.updatePublishStatus(
       id: draftId,
       publishStatus: status.name,
       publishError: publishError,
       publishAttempts: publishAttempts,
+      requireScheduledPost: requireScheduledPost,
     );
   }
 

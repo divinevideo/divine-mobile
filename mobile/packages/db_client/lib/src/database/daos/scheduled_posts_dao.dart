@@ -19,7 +19,14 @@ enum ScheduledPostStatus {
   scheduled,
   published,
   failed,
-  cancelled,
+  cancelled;
+
+  /// Whether a post in this state keeps its draft out of the drafts: it can
+  /// still go out, or it failed and waits in the scheduled posts for a retry.
+  bool get holdsDraft => switch (this) {
+    pendingSubmit || scheduled || failed => true,
+    published || cancelled => false,
+  };
 }
 
 class UnknownScheduledPostStatusException implements Exception {
