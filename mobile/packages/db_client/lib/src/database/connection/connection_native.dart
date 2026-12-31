@@ -310,6 +310,8 @@ const salvageableLocalOnlyTables = <String>[
   'saved_title_styles',
   'saved_effect_styles',
   'scheduled_posts',
+  // No app code adds rows to this table: uploads are kept in a Hive box. It
+  // stays on the list until #5853 decides whether they move here.
   'pending_uploads',
   'pending_actions',
   'pending_reports',
