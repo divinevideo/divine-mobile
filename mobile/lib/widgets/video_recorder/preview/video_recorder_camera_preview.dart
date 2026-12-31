@@ -19,6 +19,7 @@ import 'package:openvine/widgets/video_clip/clip_crop_guide.dart';
 import 'package:openvine/widgets/video_editor/chroma_key/chroma_key_backdrop.dart';
 import 'package:openvine/widgets/video_editor/chroma_key/chroma_key_tap_to_pick.dart';
 import 'package:openvine/widgets/video_editor/chroma_key/chroma_keyed_video.dart';
+import 'package:openvine/widgets/video_recorder/preview/video_recorder_camera_curtain.dart';
 import 'package:openvine/widgets/video_recorder/preview/video_recorder_dual_camera_window.dart';
 import 'package:openvine/widgets/video_recorder/preview/video_recorder_focus_peaking.dart';
 import 'package:openvine/widgets/video_recorder/preview/video_recorder_level.dart';
@@ -37,12 +38,18 @@ class VideoRecorderCameraPreview extends StatelessWidget {
     this.enableTapToFocus = true,
     this.enableFilterSwipe = false,
     this.borderRadius = .zero,
+    this.shutterInset,
     this.onColorPatchPicked,
     super.key,
   });
 
   final BorderRadius borderRadius;
   final bool enableTapToFocus;
+
+  /// How far above the bottom edge the middle of the record button is, which
+  /// the camera's picture opens around, or `null` where the picture is the
+  /// shutter itself.
+  final double? shutterInset;
 
   /// Whether a sideways swipe across the picture switches the look's filter,
   /// in the modes that offer one.
@@ -77,6 +84,7 @@ class VideoRecorderCameraPreview extends StatelessWidget {
                   ? 9 / 16
                   : availableAspectRatio
             : 1.0;
+        final shutterInset = this.shutterInset;
 
         return Center(
           child: TweenAnimationBuilder<double>(
@@ -92,7 +100,10 @@ class VideoRecorderCameraPreview extends StatelessWidget {
                   // The blur wraps the whole stack from above its camera-rebuild
                   // [ValueKey], so a switch's rebuild doesn't dispose the ramp.
                   child: _CameraSwitchBlur(
-                    child: _CameraStartCurtain(
+                    child: VideoRecorderCameraCurtain(
+                      shutterOffset: shutterInset == null
+                          ? Offset.zero
+                          : Offset(0, constraints.maxHeight / 2 - shutterInset),
                       child: _StackItems(
                         enableTapToFocus: enableTapToFocus,
                         enableFilterSwipe: enableFilterSwipe,
@@ -380,49 +391,6 @@ class _ChromaKeyViewfinderState extends State<_ChromaKeyViewfinder> {
         mirrorBackdrop: isFrontCamera,
         child: widget.child,
       ),
-    );
-  }
-}
-
-/// Covers [child], the preview with its guides, until the camera has a picture,
-/// and then lifts softly. The camera starts while the recorder already shows,
-/// as after the editor closes, and its picture would pop in otherwise.
-///
-/// Sits above the camera-rebuild [ValueKey] of [_StackItems], as the blur does:
-/// a starting camera remounts that too.
-class _CameraStartCurtain extends StatelessWidget {
-  const _CameraStartCurtain({required this.child});
-
-  final Widget child;
-
-  static const Duration _liftDuration = Duration(milliseconds: 250);
-
-  @override
-  Widget build(BuildContext context) {
-    // An error shows its message in place of the picture.
-    final isWaiting = context.select(
-      (VideoRecorderBloc b) =>
-          !b.state.isCameraInitialized &&
-          b.state.initializationError == null &&
-          !ScreenshotMode.enabled,
-    );
-    return Stack(
-      fit: .expand,
-      children: [
-        child,
-        IgnorePointer(
-          child: AnimatedOpacity(
-            opacity: isWaiting ? 1 : 0,
-            duration: MediaQuery.disableAnimationsOf(context) || isWaiting
-                ? Duration.zero
-                : _liftDuration,
-            curve: Curves.easeOut,
-            child: const ColoredBox(
-              color: VideoRecorderCameraPlaceholder.color,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

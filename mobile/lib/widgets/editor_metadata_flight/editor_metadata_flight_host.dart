@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
+import 'package:openvine/utils/is_painted.dart';
 import 'package:openvine/widgets/editor_metadata_flight/editor_metadata_flight.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas_fit.dart';
 import 'package:openvine/widgets/video_tile_transition/laid_out_transform_path.dart';
@@ -86,7 +87,7 @@ class EditorMetadataFlightHostState extends State<EditorMetadataFlightHost>
     if (region is! RenderRepaintBoundary ||
         frame == null ||
         !hasLaidOutTransformPath(region) ||
-        !_isPainted(region)) {
+        !isPainted(region)) {
       return null;
     }
     final pixelRatio = MediaQuery.devicePixelRatioOf(context);
@@ -101,17 +102,6 @@ class EditorMetadataFlightHostState extends State<EditorMetadataFlightHost>
       // other page.
       return null;
     }
-  }
-
-  /// Reading a boundary that has changes to paint asserts in debug builds,
-  /// the only ones that can tell. Release reads its last frame.
-  static bool _isPainted(RenderRepaintBoundary boundary) {
-    var isPainted = true;
-    assert(() {
-      isPainted = !boundary.debugNeedsPaint;
-      return true;
-    }(), 'debugNeedsPaint is only readable in debug builds');
-    return isPainted;
   }
 
   /// Fades the picture of [flight] into the editor's own video, which is back,

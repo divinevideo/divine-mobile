@@ -22,6 +22,9 @@ class _FakeCameraPlatform extends DivineCameraPlatform {
   /// When set, the audio-capture calls throw instead of recording.
   bool failAudioCapture = false;
 
+  /// When set, [initializeCamera] waits for it, as for a slow camera.
+  Completer<void>? opening;
+
   final List<String> audioCaptureCalls = [];
 
   /// The stabilization mode the last [initializeCamera] asked for.
@@ -73,6 +76,7 @@ class _FakeCameraPlatform extends DivineCameraPlatform {
   }) async {
     lastStabilizationMode = videoStabilizationMode;
     lastMirrorFrontCameraOutput = mirrorFrontCameraOutput;
+    await opening?.future;
     // ignore: only_throw_errors, a test sets the error a platform raises
     if (shouldFail) throw failure;
     return CameraState(
@@ -188,6 +192,31 @@ void main() {
         CameraInitializationError.failed,
       );
       expect(rebuildRequests, [isTrue]);
+    });
+
+    // Leaving the recorder again right after coming back to it. The camera
+    // starts to the end before it can be released, and what it reports then
+    // must not be the last the recorder hears.
+    test('reports a camera released while it was still starting', () async {
+      final reports = <bool>[];
+      late final CameraMobileService starting;
+      starting = CameraMobileService(
+        onUpdateState: ({forceCameraRebuild}) =>
+            reports.add(starting.isInitialized),
+        onAutoStopped: (_) {},
+      );
+      platform
+        ..shouldFail = false
+        ..opening = Completer<void>();
+      final started = starting.initialize();
+      await pumpEventQueue();
+
+      final released = starting.dispose();
+      platform.opening!.complete();
+      await started;
+      await released;
+
+      expect(reports, equals([false, true, false]));
     });
 
     test('tells a Mac without an allowed camera from a failed one', () async {

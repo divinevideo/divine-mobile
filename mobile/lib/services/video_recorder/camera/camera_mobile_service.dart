@@ -216,7 +216,11 @@ class CameraMobileService extends CameraService
     await _transition(() async {
       if (!identical(_cameraOwner, this)) return;
       _cameraOwner = null;
-      _isInitialized = false;
+      if (_isInitialized) {
+        // A start that was still running has reported its camera since.
+        _isInitialized = false;
+        onUpdateState();
+      }
       await _camera.dispose();
     });
   }
