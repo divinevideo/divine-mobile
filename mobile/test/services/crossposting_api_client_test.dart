@@ -1541,6 +1541,7 @@ void main() {
         test('marks a missing silent remote signature retryable', () async {
           final identity = _MockKeycastIdentity();
           when(() => identity.signsRemotelyNonInteractive).thenReturn(true);
+          when(() => identity.canSignWithoutUserInteraction).thenReturn(true);
           when(() => authService.currentIdentity).thenReturn(identity);
           when(
             () => authService.createAndSignEvent(
@@ -1570,6 +1571,7 @@ void main() {
           () async {
             final identity = _MockKeycastIdentity();
             when(() => identity.signsRemotelyNonInteractive).thenReturn(true);
+            when(() => identity.canSignWithoutUserInteraction).thenReturn(true);
             when(() => authService.currentIdentity).thenReturn(identity);
             when(() => authService.currentPublicKeyHex).thenReturn(
               'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',
@@ -1634,6 +1636,7 @@ void main() {
             // A signer that needs approval will not answer on a later tick.
             final identity = _MockAmberIdentity();
             when(() => identity.signsRemotelyNonInteractive).thenReturn(false);
+            when(() => identity.canSignWithoutUserInteraction).thenReturn(true);
             when(() => authService.currentIdentity).thenReturn(identity);
             when(
               () => authService.createAndSignEvent(

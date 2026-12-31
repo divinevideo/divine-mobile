@@ -11,13 +11,17 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_sdk/event.dart';
+import 'package:nostr_sdk/signer/nostr_signer.dart';
 import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/nip98_auth_service.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 class MockAuthService extends Mock implements AuthService {}
 
 class _MockKeycastIdentity extends Mock implements KeycastNostrIdentity {}
+
+class _MockNostrSigner extends Mock implements NostrSigner {}
 
 /// Sets up the mock to return an event whose tags match the requested
 /// URL and method, so `_validateAuthEvent` passes inside the service.
@@ -43,6 +47,7 @@ void main() {
           final auth = MockAuthService();
           final identity = _MockKeycastIdentity();
           when(() => identity.signsRemotelyNonInteractive).thenReturn(true);
+          when(() => identity.canSignWithoutUserInteraction).thenReturn(true);
           when(() => auth.isAuthenticated).thenReturn(true);
           when(() => auth.currentPublicKeyHex).thenReturn('a' * 64);
           when(() => auth.currentIdentity).thenReturn(identity);
@@ -372,6 +377,61 @@ void main() {
         final decoded = utf8.decode(base64Decode(token!.token));
         final decodedJson = jsonDecode(decoded) as Map<String, dynamic>;
         expect(decodedJson, isA<Map<String, dynamic>>());
+      });
+    });
+
+    group('passive calls for a signer that always asks', () {
+      const url = 'https://api.example.com/status';
+
+      setUp(() async {
+        when(() => mockAuthService.isAuthenticated).thenReturn(true);
+        when(() => mockAuthService.currentPublicKeyHex).thenReturn('a' * 64);
+        when(() => mockAuthService.currentIdentity).thenReturn(
+          BunkerNostrIdentity(
+            pubkey: 'a' * 64,
+            remoteSigner: _MockNostrSigner(),
+          ),
+        );
+        when(
+          () => mockAuthService.authenticationSource,
+        ).thenReturn(AuthenticationSource.bunker);
+        _stubSignEvent(mockAuthService);
+        await LogCaptureService().clearAllLogs();
+      });
+
+      Future<Nip98Token?> passiveToken() => service.createAuthToken(
+        url: url,
+        method: HttpMethod.get,
+        allowUserInteraction: false,
+      );
+
+      test('are skipped with one line that is not an error', () async {
+        expect(await passiveToken(), isNull);
+
+        verifyNever(
+          () => mockAuthService.createAndSignEvent(
+            kind: any(named: 'kind'),
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+            createdAt: any(named: 'createdAt'),
+            allowUserInteraction: false,
+          ),
+        );
+        final lines = LogCaptureService().getRecentLogs(
+          minLevel: LogLevel.info,
+        );
+        expect(lines.map((line) => line.level), [LogLevel.info]);
+        expect(lines.single.message, contains('/status'));
+      });
+
+      test('still reuse a token the user already approved', () async {
+        final approved = await service.createAuthToken(
+          url: url,
+          method: HttpMethod.get,
+        );
+
+        expect(approved, isNotNull);
+        expect(await passiveToken(), same(approved));
       });
     });
 
