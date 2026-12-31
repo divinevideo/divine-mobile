@@ -14461,7 +14461,28 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nie udało się sprawdzić pętli. Spróbuj ponownie.';
 
   @override
-  String get videoEditorLoopNoMatch => 'Nie udało się poprawić tej pętli';
+  String get videoEditorLoopUnavailableTitle => 'Tej pętli nie da się wyrównać';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Wyrównaj pętlę dopasowuje koniec filmu do początku, żeby powtarzał się bez widocznego przeskoku.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Tutaj ostatni obraz za bardzo różni się od pierwszego. Najlepiej działa, gdy film kończy się tak, jak się zaczął.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Potrzebne są zwykłe klipy wideo, bez przejść, krzywych prędkości, masek, klatek kluczowych, zdjęć i animacji poklatkowej.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Działa tylko z filmami do $seconds sekundy.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Ostatnia zmiana jest jeszcze przetwarzana. Spróbuj ponownie za chwilę.';
 
   @override
   String get videoEditorKeyframeEffect => 'Efekt';

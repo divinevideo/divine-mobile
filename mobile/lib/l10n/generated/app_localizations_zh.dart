@@ -13424,7 +13424,26 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorLoopFailed => '无法检查循环，请重试。';
 
   @override
-  String get videoEditorLoopNoMatch => '无法改善此循环';
+  String get videoEditorLoopUnavailableTitle => '无法对齐此循环';
+
+  @override
+  String get videoEditorLoopUnavailableBody => '“对齐循环”会让视频的结尾与开头吻合，重复播放时看不出跳跃。';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      '这里最后的画面和最初的画面相差太大。视频结尾和开头的画面相近时，效果最好。';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      '它需要普通的视频片段，不能有转场、速度曲线、蒙版、关键帧、照片或定格动画。';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return '仅适用于不超过 $seconds 秒的视频。';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy => '你的上一次编辑仍在处理中。请稍后再试。';
 
   @override
   String get videoEditorKeyframeEffect => '效果';

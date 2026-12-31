@@ -14368,8 +14368,29 @@ class AppLocalizationsIt extends AppLocalizations {
       'Impossibile controllare il loop. Riprova.';
 
   @override
-  String get videoEditorLoopNoMatch =>
-      'Non è stato possibile migliorare questo loop';
+  String get videoEditorLoopUnavailableTitle =>
+      'Non è possibile allineare questo loop';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Allinea loop fa combaciare la fine del tuo video con l’inizio, così si ripete senza un salto visibile.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Qui l’ultima immagine è troppo diversa dalla prima. Funziona meglio quando il video finisce com’è iniziato.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Servono clip video semplici, senza transizioni, curve di velocità, maschere, fotogrammi chiave, foto o stop-motion.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Funziona solo con video fino a $seconds secondi.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'La tua ultima modifica è ancora in elaborazione. Riprova tra un momento.';
 
   @override
   String get videoEditorKeyframeEffect => 'Effetto';

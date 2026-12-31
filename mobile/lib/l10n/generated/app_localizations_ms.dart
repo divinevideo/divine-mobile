@@ -14209,7 +14209,29 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorLoopFailed => 'Tidak dapat menyemak loop. Cuba lagi.';
 
   @override
-  String get videoEditorLoopNoMatch => 'Gelung ini tidak dapat diperbaiki';
+  String get videoEditorLoopUnavailableTitle =>
+      'Gelung ini tidak dapat dijajarkan';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Jajarkan gelung memadankan akhir video anda dengan permulaannya, supaya ia berulang tanpa lompatan yang ketara.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Di sini, gambar terakhir terlalu berbeza daripada yang pertama. Hasilnya paling baik apabila video berakhir seperti ia bermula.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Ia memerlukan klip video biasa, tanpa peralihan, lengkung kelajuan, topeng, bingkai kunci, foto atau stop-motion.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Ia hanya berfungsi untuk video sehingga $seconds saat.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Suntingan terakhir anda masih diproses. Cuba lagi sebentar lagi.';
 
   @override
   String get videoEditorKeyframeEffect => 'Kesan';

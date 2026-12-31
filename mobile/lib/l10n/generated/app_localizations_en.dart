@@ -14293,7 +14293,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoEditorLoopFailed => 'Couldn\'t check the loop. Try again.';
 
   @override
-  String get videoEditorLoopNoMatch => 'Couldn\'t improve this loop';
+  String get videoEditorLoopUnavailableTitle => 'Can\'t align this loop';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Align loop matches the end of your video to its start, so it repeats without a visible jump.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Here, the last picture is too different from the first. It works best when the video ends the way it started.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'It needs plain video clips, without transitions, speed curves, masks, keyframes, photos or stop motion.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'It only works for videos of up to $seconds seconds.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Your last edit is still being processed. Try again in a moment.';
 
   @override
   String get videoEditorKeyframeEffect => 'Effect';

@@ -14118,7 +14118,28 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorLoopFailed => 'Döngü kontrol edilemedi. Tekrar dene.';
 
   @override
-  String get videoEditorLoopNoMatch => 'Bu döngü iyileştirilemedi';
+  String get videoEditorLoopUnavailableTitle => 'Bu döngü hizalanamıyor';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Döngüyü hizala, videonun sonunu başıyla eşleştirir; böylece video gözle görülür bir sıçrama olmadan tekrarlanır.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Burada son görüntü ilkinden çok farklı. Video başladığı gibi bittiğinde en iyi sonucu verir.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Geçiş, hız eğrisi, maske, ana kare, fotoğraf ya da stop motion içermeyen sade video klipleri gerekir.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Yalnızca en fazla $seconds saniyelik videolarda çalışır.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Son düzenlemen hâlâ işleniyor. Birazdan tekrar dene.';
 
   @override
   String get videoEditorKeyframeEffect => 'Efekt';

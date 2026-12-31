@@ -171,6 +171,7 @@ class VideoEditorDockButton extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.onTap,
+    this.isDimmed = false,
     this.semanticLabel,
     super.key,
   });
@@ -189,10 +190,14 @@ class VideoEditorDockButton extends StatelessWidget {
   /// Called on a tap; `null` disables the button.
   final VoidCallback? onTap;
 
+  /// Whether the button looks disabled although [onTap] is set, such as to say
+  /// on a tap why it is.
+  final bool isDimmed;
+
   @override
   Widget build(BuildContext context) {
     final color = IconTheme.of(context).color!;
-    final isEnabled = onTap != null;
+    final isEnabled = onTap != null && !isDimmed;
     return Semantics(
       label: semanticLabel ?? label,
       button: true,

@@ -6299,7 +6299,12 @@
   "videoEditorLoopSemanticLabel": "Jajarkan gelung",
   "videoEditorLoopAlreadySmooth": "Ini sudah loop dengan lancar.",
   "videoEditorLoopFailed": "Tidak dapat menyemak loop. Cuba lagi.",
-  "videoEditorLoopNoMatch": "Gelung ini tidak dapat diperbaiki",
+  "videoEditorLoopUnavailableTitle": "Gelung ini tidak dapat dijajarkan",
+  "videoEditorLoopUnavailableBody": "Jajarkan gelung memadankan akhir video anda dengan permulaannya, supaya ia berulang tanpa lompatan yang ketara.",
+  "videoEditorLoopUnavailableNoMatch": "Di sini, gambar terakhir terlalu berbeza daripada yang pertama. Hasilnya paling baik apabila video berakhir seperti ia bermula.",
+  "videoEditorLoopUnavailableUnsupported": "Ia memerlukan klip video biasa, tanpa peralihan, lengkung kelajuan, topeng, bingkai kunci, foto atau stop-motion.",
+  "videoEditorLoopUnavailableTooLong": "Ia hanya berfungsi untuk video sehingga {seconds} saat.",
+  "videoEditorLoopUnavailableBusy": "Suntingan terakhir anda masih diproses. Cuba lagi sebentar lagi.",
   "videoEditorKeyframeEffect": "Kesan",
   "videoEditorKeyframeCurveSegment": "Gerakan dari bingkai kunci {from} ke {to}",
   "@videoEditorLayerAnimationButtonSemanticLabel": {

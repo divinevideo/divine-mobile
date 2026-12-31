@@ -14361,7 +14361,29 @@ class AppLocalizationsDe extends AppLocalizations {
       'Der Loop konnte nicht geprüft werden. Versuch es noch mal.';
 
   @override
-  String get videoEditorLoopNoMatch => 'Dieser Loop ließ sich nicht verbessern';
+  String get videoEditorLoopUnavailableTitle =>
+      'Dieser Loop lässt sich nicht ausrichten';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      '„Loop ausrichten“ passt das Ende deines Videos an den Anfang an, damit es sich ohne sichtbaren Sprung wiederholt.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Hier unterscheidet sich das letzte Bild zu stark vom ersten. Am besten klappt es, wenn dein Video so endet, wie es angefangen hat.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Dafür braucht es einfache Videoclips, ohne Übergänge, Tempokurven, Masken, Keyframes, Fotos oder Stop-Motion.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Das geht nur bei Videos bis $seconds Sekunden.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Deine letzte Änderung wird noch verarbeitet. Versuch es gleich noch einmal.';
 
   @override
   String get videoEditorKeyframeEffect => 'Effekt';

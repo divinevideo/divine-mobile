@@ -11,14 +11,19 @@ import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/draw_editor/video_editor_draw_bloc.dart';
 import 'package:openvine/blocs/video_editor/filter_editor/video_editor_filter_bloc.dart';
 import 'package:openvine/blocs/video_editor/last_editor_tool/last_editor_tool_cubit.dart';
+import 'package:openvine/blocs/video_editor/loop_availability/loop_availability_cubit.dart';
 import 'package:openvine/blocs/video_editor/tune_editor/video_editor_tune_bloc.dart';
 import 'package:openvine/constants/text_scale_limits.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
+import 'package:openvine/models/video_editor/loop_unavailable_reason.dart';
 import 'package:openvine/models/video_editor/video_editor_tool.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_tool_actions.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_loop_repair_listener.dart';
+import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_loop_unavailable_sheet.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// Bottom sheet that shows video editor sub-editor actions.
 ///
@@ -50,6 +55,8 @@ class VideoEditorMainActionsSheet extends StatelessWidget {
     final tuneBloc = context.read<VideoEditorTuneBloc>();
     final drawBloc = context.read<VideoEditorDrawBloc>();
     final filterBloc = context.read<VideoEditorFilterBloc>();
+    final loopAvailability = context.read<LoopAvailabilityCubit>();
+    checkEditorLoop(context);
 
     return VineBottomSheet.show(
       context: context,
@@ -71,6 +78,7 @@ class VideoEditorMainActionsSheet extends StatelessWidget {
             BlocProvider<VideoEditorTuneBloc>.value(value: tuneBloc),
             BlocProvider<VideoEditorDrawBloc>.value(value: drawBloc),
             BlocProvider<VideoEditorFilterBloc>.value(value: filterBloc),
+            BlocProvider<LoopAvailabilityCubit>.value(value: loopAvailability),
           ],
           child: VideoEditorMainActionsSheet(
             scope: scope,
@@ -87,6 +95,16 @@ class VideoEditorMainActionsSheet extends StatelessWidget {
     Navigator.pop(context);
     open();
   }
+
+  /// Says why the loop cannot be aligned, over the sheet, which stays open for
+  /// another tool.
+  void _explainLoop(BuildContext context, LoopUnavailableReason reason) =>
+      runDetached(
+        showLoopUnavailableSheet(context, reason),
+        'explain Align loop',
+        logName: 'VideoEditorMainActionsSheet',
+        category: LogCategory.ui,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -106,12 +124,19 @@ class VideoEditorMainActionsSheet extends StatelessWidget {
                     labelScaler.scale(labelStyle.fontSize!) *
                     labelStyle.height!)
             .ceilToDouble();
-    final (isStopMotion, canAlignLoop) = context.select(
+    final (isStopMotion, clipReason) = context.select(
       (ClipEditorBloc b) => (
         isStopMotionComposition(b.state.clips),
-        b.state.canAlignLoop,
+        b.state.loopUnavailableReason,
       ),
     );
+    final (isCheckingLoop, footageReason) = context.select(
+      (LoopAvailabilityCubit c) => (
+        c.state.isChecking,
+        c.state.unavailableReason,
+      ),
+    );
+    final loopReason = clipReason ?? footageReason;
     final items = <_ItemButton>[
       for (final tool in VideoEditorTool.values)
         if (tool.isOffered(scope, isStopMotion: isStopMotion))
@@ -119,8 +144,12 @@ class VideoEditorMainActionsSheet extends StatelessWidget {
             icon: tool.icon,
             label: tool.label(context.l10n),
             semanticLabel: tool.semanticLabel(context.l10n),
-            onTap: tool == .alignLoop && !canAlignLoop
-                ? null
+            // Dimmed during the check too: it rarely ends in Align loop's
+            // favor, and a tap then waits for it.
+            isDimmed:
+                tool == .alignLoop && (isCheckingLoop || loopReason != null),
+            onTap: tool == .alignLoop && loopReason != null
+                ? () => _explainLoop(context, loopReason)
                 : () => _open(context, tool),
           ),
     ];
@@ -217,19 +246,23 @@ class VideoEditorMainActionsSheet extends StatelessWidget {
 class _ItemButton extends StatelessWidget {
   const _ItemButton({
     required this.onTap,
+    required this.isDimmed,
     required this.icon,
     required this.label,
     required this.semanticLabel,
   });
 
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
+
+  /// Whether the button looks disabled. A tap then says why it is.
+  final bool isDimmed;
   final DivineIconName icon;
   final String label;
   final String semanticLabel;
 
   @override
   Widget build(BuildContext context) {
-    final enabled = onTap != null;
+    final enabled = !isDimmed;
     return Column(
       mainAxisSize: .min,
       spacing: 8,

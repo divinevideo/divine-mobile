@@ -14468,7 +14468,29 @@ class AppLocalizationsRo extends AppLocalizations {
       'Nu am putut verifica bucla. Încearcă din nou.';
 
   @override
-  String get videoEditorLoopNoMatch => 'Nu am putut îmbunătăți această buclă';
+  String get videoEditorLoopUnavailableTitle =>
+      'Bucla asta nu poate fi aliniată';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Aliniază bucla potrivește sfârșitul videoclipului tău cu începutul, ca să se repete fără un salt vizibil.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Aici, ultima imagine e prea diferită de prima. Merge cel mai bine când videoclipul se termină așa cum a început.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Are nevoie de clipuri video simple, fără tranziții, curbe de viteză, măști, cadre cheie, fotografii sau stop-motion.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Merge doar pentru videoclipuri de până la $seconds secunde.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Ultima ta modificare încă se procesează. Încearcă din nou imediat.';
 
   @override
   String get videoEditorKeyframeEffect => 'Efect';

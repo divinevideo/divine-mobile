@@ -14109,7 +14109,29 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorLoopFailed => 'Loop tidak bisa diperiksa. Coba lagi.';
 
   @override
-  String get videoEditorLoopNoMatch => 'Loop ini belum bisa diperbaiki';
+  String get videoEditorLoopUnavailableTitle =>
+      'Loop ini tidak bisa diselaraskan';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Selaraskan loop mencocokkan akhir videomu dengan awalnya, supaya berulang tanpa lompatan yang terlihat.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Di sini, gambar terakhir terlalu berbeda dari yang pertama. Hasilnya paling bagus kalau akhir videonya mirip dengan awalnya.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Fitur ini butuh klip video biasa, tanpa transisi, kurva kecepatan, masking, keyframe, foto, atau stop-motion.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Fitur ini hanya bisa untuk video hingga $seconds detik.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Editan terakhirmu masih diproses. Coba lagi sebentar lagi.';
 
   @override
   String get videoEditorKeyframeEffect => 'Efek';

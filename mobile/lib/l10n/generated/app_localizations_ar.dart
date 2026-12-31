@@ -14231,7 +14231,28 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذّر فحص التكرار. يُرجى المحاولة مجددًا.';
 
   @override
-  String get videoEditorLoopNoMatch => 'تعذّر تحسين هذا التكرار';
+  String get videoEditorLoopUnavailableTitle => 'تتعذّر محاذاة هذه الحلقة';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'تطابق محاذاة الحلقة نهاية الفيديو مع بدايته، فيتكرر بلا قفزة ظاهرة.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'الصورة الأخيرة هنا مختلفة كثيرًا عن الأولى. تكون النتيجة أفضل عندما ينتهي الفيديو كما بدأ.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'تحتاج إلى مقاطع فيديو عادية، بلا انتقالات أو منحنيات سرعة أو أقنعة أو إطارات رئيسية أو صور أو حركة إيقافية.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'تعمل فقط مع الفيديوهات التي لا تتجاوز مدتها $seconds ثانية.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'ما زالت معالجة التعديل الأخير جارية. يمكن إعادة المحاولة بعد لحظات.';
 
   @override
   String get videoEditorKeyframeEffect => 'التأثير';

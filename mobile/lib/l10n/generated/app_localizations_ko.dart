@@ -13594,7 +13594,28 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorLoopFailed => '루프를 확인하지 못했어요. 다시 시도해 보세요.';
 
   @override
-  String get videoEditorLoopNoMatch => '이 루프를 개선하지 못했어요';
+  String get videoEditorLoopUnavailableTitle => '이 루프는 정렬할 수 없어요';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      '루프 정렬은 동영상의 끝을 시작에 맞춰서 눈에 띄는 끊김 없이 반복되게 해요.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      '이 동영상은 마지막 장면이 첫 장면과 너무 달라요. 동영상이 시작할 때와 비슷한 모습으로 끝나면 가장 잘 돼요.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      '전환, 속도 곡선, 마스크, 키프레임, 사진, 스톱모션이 없는 일반 동영상 클립이 필요해요.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return '최대 $seconds초 길이의 동영상에서만 쓸 수 있어요.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      '마지막 편집을 아직 처리하고 있어요. 잠시 후 다시 시도해 주세요.';
 
   @override
   String get videoEditorKeyframeEffect => '효과';

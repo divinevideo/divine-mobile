@@ -6299,7 +6299,12 @@
   "videoEditorLoopSemanticLabel": "لوپ سیدھا کریں",
   "videoEditorLoopAlreadySmooth": "یہ پہلے ہی ہموار طریقے سے لوپ ہوتا ہے۔",
   "videoEditorLoopFailed": "لوپ چیک نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
-  "videoEditorLoopNoMatch": "اس لوپ کو بہتر نہیں کیا جا سکا",
+  "videoEditorLoopUnavailableTitle": "یہ لوپ سیدھا نہیں ہو سکتا",
+  "videoEditorLoopUnavailableBody": "لوپ سیدھا کریں آپ کی ویڈیو کے اختتام کو اس کے آغاز سے ملاتا ہے، تاکہ وہ کسی نمایاں جھٹکے کے بغیر دہرائی جائے۔",
+  "videoEditorLoopUnavailableNoMatch": "یہاں آخری تصویر پہلی سے بہت مختلف ہے۔ یہ تب بہترین کام کرتا ہے جب ویڈیو ویسے ہی ختم ہو جیسے شروع ہوئی تھی۔",
+  "videoEditorLoopUnavailableUnsupported": "اس کے لیے سادہ ویڈیو کلپس چاہییں، جن میں ٹرانزیشن، رفتار کا خم، ماسک، کی فریمز، تصاویر یا اسٹاپ موشن نہ ہو۔",
+  "videoEditorLoopUnavailableTooLong": "یہ صرف {seconds} سیکنڈ تک کی ویڈیوز کے لیے کام کرتا ہے۔",
+  "videoEditorLoopUnavailableBusy": "آپ کی آخری ترمیم پر ابھی کام جاری ہے۔ تھوڑی دیر میں دوبارہ کوشش کریں۔",
   "videoEditorKeyframeEffect": "ایفیکٹ",
   "videoEditorKeyframeCurveSegment": "کی فریم {from} سے {to} تک حرکت",
   "@videoEditorLayerAnimationButtonSemanticLabel": {

@@ -6299,7 +6299,12 @@
   "videoEditorLoopSemanticLabel": "对齐循环",
   "videoEditorLoopAlreadySmooth": "已经循环得很顺滑了。",
   "videoEditorLoopFailed": "无法检查循环，请重试。",
-  "videoEditorLoopNoMatch": "无法改善此循环",
+  "videoEditorLoopUnavailableTitle": "无法对齐此循环",
+  "videoEditorLoopUnavailableBody": "“对齐循环”会让视频的结尾与开头吻合，重复播放时看不出跳跃。",
+  "videoEditorLoopUnavailableNoMatch": "这里最后的画面和最初的画面相差太大。视频结尾和开头的画面相近时，效果最好。",
+  "videoEditorLoopUnavailableUnsupported": "它需要普通的视频片段，不能有转场、速度曲线、蒙版、关键帧、照片或定格动画。",
+  "videoEditorLoopUnavailableTooLong": "仅适用于不超过 {seconds} 秒的视频。",
+  "videoEditorLoopUnavailableBusy": "你的上一次编辑仍在处理中。请稍后再试。",
   "videoEditorKeyframeEffect": "效果",
   "videoEditorKeyframeCurveSegment": "从关键帧 {from} 到 {to} 的运动",
   "@videoEditorLayerAnimationButtonSemanticLabel": {
