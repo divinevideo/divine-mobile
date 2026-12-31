@@ -49,7 +49,7 @@ class NotifyBellCubit extends Cubit<NotifyBellState>
   /// bell holds [NotifyBellStatus.initial], and cannot be tapped, while that
   /// read is running. When it fails the bell is [NotifyBellStatus.unavailable]
   /// and a tap reads the list again. It never toggles an unverified "off":
-  /// that would publish a replacement list containing only this creator.
+  /// the viewer may already be subscribed.
   Future<void> load() async {
     _subscription ??= _repository
         .watchSubscriptions(ownerPubkey: _viewerPubkey)

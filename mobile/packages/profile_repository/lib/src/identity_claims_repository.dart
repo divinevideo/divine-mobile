@@ -46,8 +46,8 @@ typedef PassiveHttpAuthSigner =
 /// The claims already on the identity event could not be read, so a write
 /// would have replaced them with an incomplete set.
 ///
-/// Recoverable and worth retrying: it means the relays did not answer, not
-/// that anything is wrong with the claim being written.
+/// Recoverable and worth retrying: it means the current claims could not be
+/// confirmed, not that anything is wrong with the claim being written.
 class IdentityClaimReadException implements Exception {
   /// Creates an [IdentityClaimReadException].
   const IdentityClaimReadException(this.message, {this.gap});

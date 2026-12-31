@@ -555,8 +555,8 @@ class NotifySubscriptionsRepositoryImpl
     return _subjects.putIfAbsent(ownerPubkey, () {
       final seed = _snapshots[ownerPubkey]?.creators;
       // Unseeded until something has actually been read or published: an
-      // unverified empty set would let a listener enable a control whose
-      // first tap replaces the real list with just that one member.
+      // unverified empty set would show a bell as off although the viewer may
+      // already be subscribed.
       return seed == null
           ? BehaviorSubject<Set<String>>()
           : BehaviorSubject<Set<String>>.seeded(seed);
