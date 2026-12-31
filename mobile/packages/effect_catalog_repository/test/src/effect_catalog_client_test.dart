@@ -98,5 +98,40 @@ void main() {
         );
       });
     });
+
+    group('fetchFile', () {
+      test('downloads each file of a shader effect by its hash', () async {
+        final asked = <String>[];
+        final client = clientAnswering((request) async {
+          asked.add(request.url.path);
+          return http.Response.bytes([1, 2, 3], 200);
+        });
+
+        for (final file in CatalogFile.values) {
+          expect(await client.fetchFile(file, 'abc'), [1, 2, 3]);
+        }
+
+        expect(asked, [
+          '/effects/v1/files/abc.glsl',
+          '/effects/v1/files/abc.metal',
+        ]);
+      });
+
+      test('gives up on a file larger than the catalog allows', () {
+        for (final file in CatalogFile.values) {
+          final client = clientAnswering(
+            (_) async => http.Response.bytes(
+              List.filled(CatalogFile.maxBytes + 1, 0),
+              200,
+            ),
+          );
+
+          expect(
+            client.fetchFile(file, 'abc'),
+            throwsA(isA<EffectCatalogDownloadException>()),
+          );
+        }
+      });
+    });
   });
 }

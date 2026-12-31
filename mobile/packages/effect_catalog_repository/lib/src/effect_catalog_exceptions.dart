@@ -51,3 +51,16 @@ class LookTableRejectedException implements Exception {
   @override
   String toString() => 'LookTableRejectedException($tableHash)';
 }
+
+/// Thrown when a downloaded shader text is not the file its hash names, or no
+/// text at all.
+class CatalogFileRejectedException implements Exception {
+  /// Creates the exception for the file [hash] names.
+  const CatalogFileRejectedException(this.hash);
+
+  /// The hash the file was asked for by.
+  final String hash;
+
+  @override
+  String toString() => 'CatalogFileRejectedException($hash)';
+}

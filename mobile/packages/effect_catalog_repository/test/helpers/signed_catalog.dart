@@ -28,17 +28,57 @@ Map<String, Object?> effectJson({
   'file': {'sha256': tableHash ?? 'a' * 64, 'bytes': 100},
 };
 
+/// One shader effect of a catalog, as it is published.
+Map<String, Object?> shaderJson({
+  String id = 'divine.remoteShader.tide',
+  String kind = 'shader1',
+  String state = 'listed',
+  Map<String, Object?> name = const {'en': 'Tide', 'de': 'Gezeiten'},
+  Object? category = 'distort',
+  Object? flashes = false,
+  String? glslHash,
+  String? metalHash,
+  Object? settings = const [
+    {
+      'type': 'slider',
+      'key': 'size',
+      'label': 'size',
+      'group': 'look',
+      'unit': 'share',
+      'default': 1,
+      'min': 0.5,
+      'max': 2,
+    },
+  ],
+}) => {
+  'id': id,
+  'version': 1,
+  'kind': kind,
+  'state': state,
+  'name': name,
+  'category': category,
+  'flashes': flashes,
+  'glsl': {'sha256': glslHash ?? 'b' * 64, 'bytes': 100},
+  'metal': {'sha256': metalHash ?? 'c' * 64, 'bytes': 100},
+  'settings': ?settings,
+};
+
 /// The content of a catalog's event.
-String catalogContent({int revision = 1, List<Object?>? effects}) =>
-    jsonEncode({
-      'revision': revision,
-      'effects': effects ?? [effectJson()],
-    });
+String catalogContent({
+  int revision = 1,
+  List<Object?>? effects,
+  Object? shadersOffOn,
+}) => jsonEncode({
+  'revision': revision,
+  'effects': effects ?? [effectJson()],
+  'shadersOffOn': ?shadersOffOn,
+});
 
 /// The text of `catalog.json`, signed with [privateKey].
 String signedCatalog({
   int revision = 1,
   List<Object?>? effects,
+  Object? shadersOffOn,
   String? privateKey,
   int kind = EffectCatalog.eventKind,
   String identifier = EffectCatalog.eventIdentifier,
@@ -51,7 +91,11 @@ String signedCatalog({
     [
       ['d', identifier],
     ],
-    catalogContent(revision: revision, effects: effects),
+    catalogContent(
+      revision: revision,
+      effects: effects,
+      shadersOffOn: shadersOffOn,
+    ),
     createdAt: 1767052800,
   )..sign(key);
   final json = event.toJson();

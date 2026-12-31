@@ -155,6 +155,283 @@ void main() {
     });
   });
 
+  group('shader effects', () {
+    EffectCatalog read(List<Object?> effects, {Object? shadersOffOn}) =>
+        EffectCatalog.fromContent(
+          catalogContent(effects: effects, shadersOffOn: shadersOffOn),
+          platform: 'ios',
+        );
+
+    test('stand next to the looks, each kind in its order', () {
+      final catalog = read([
+        shaderJson(id: 'divine.remoteShader.a'),
+        effectJson(),
+        shaderJson(id: 'divine.remoteShader.b'),
+      ]);
+
+      expect(catalog.looks, hasLength(1));
+      expect(catalog.listedShaders.map((shader) => shader.id), [
+        'divine.remoteShader.a',
+        'divine.remoteShader.b',
+      ]);
+      expect(
+        catalog.shaderById('divine.remoteShader.b'),
+        catalog.shaders.last,
+      );
+      expect(catalog.shaderById('divine.remoteShader.c'), isNull);
+    });
+
+    test('are the same when the catalog says the same', () {
+      expect(read([shaderJson()]), read([shaderJson()]));
+      expect(
+        read([shaderJson()]),
+        isNot(read([shaderJson(glslHash: 'e' * 64)])),
+      );
+    });
+
+    test('leaves out only the ones this build cannot draw', () {
+      const slider = {'type': 'slider', 'key': 'size', 'label': 'size'};
+      final catalog = read([
+        ...[
+          shaderJson(id: 'divine.remoteLook.tide'),
+          shaderJson(kind: 'shader2'),
+          shaderJson(name: {'de': 'Nur Deutsch'}),
+          shaderJson(category: null),
+          shaderJson(flashes: 'no'),
+          shaderJson(glslHash: '../secret'),
+          shaderJson(metalHash: 'A' * 64),
+          shaderJson(settings: 'none'),
+          shaderJson(settings: List.filled(ShaderSpec.maxSettings + 1, slider)),
+          shaderJson(
+            settings: [
+              {...slider, 'default': 0.5},
+              {...slider, 'default': 0.5},
+            ],
+          ),
+          for (final setting in <Object?>[
+            'size',
+            {...slider, 'default': 2},
+            {...slider, 'default': 0.5, 'min': 1, 'max': 1},
+            {...slider, 'default': 0.5, 'max': '1'},
+            {...slider, 'default': 0.5, 'unit': 1},
+            {...slider, 'default': '0.5'},
+            {...slider, 'default': 0.5, 'key': 'size; }'},
+            {...slider, 'default': 0.5, 'type': 'later'},
+            {...slider, 'default': 1, 'type': 'toggle'},
+            {...slider, 'default': 0.5, 'type': 'color'},
+          ])
+            shaderJson(settings: [setting]),
+        ],
+        shaderJson(id: 'divine.remoteShader.last', settings: null),
+      ]);
+
+      expect(catalog.shaders.map((shader) => shader.id), [
+        'divine.remoteShader.last',
+      ]);
+    });
+
+    test('blocks an effect by its id, also one it cannot read', () {
+      final catalog = read([
+        effectJson(id: 'divine.remoteLook.blocked', state: 'blocked'),
+        shaderJson(id: 'divine.remoteShader.blocked', state: 'blocked'),
+        shaderJson(
+          id: 'divine.remoteShader.newer',
+          kind: 'shader2',
+          state: 'blocked',
+        ),
+        shaderJson(id: 'divine.remoteShader.retired', state: 'retired'),
+        shaderJson(),
+      ]);
+
+      expect(
+        [
+          'divine.remoteLook.blocked',
+          'divine.remoteShader.blocked',
+          'divine.remoteShader.newer',
+        ].every(catalog.isBlocked),
+        isTrue,
+      );
+      expect(
+        [
+          'divine.remoteShader.retired',
+          'divine.remoteShader.tide',
+          'divine.remoteShader.unknown',
+        ].any(catalog.isBlocked),
+        isFalse,
+      );
+      expect(catalog.listedShaders.map((shader) => shader.id), [
+        'divine.remoteShader.tide',
+      ]);
+    });
+
+    test('blocks one a catalog built in the app holds as blocked', () {
+      final blocked = read([shaderJson(state: 'blocked')]).shaders;
+      final look = read([effectJson(state: 'blocked')]).looks;
+      final catalog = EffectCatalog(revision: 1, looks: look, shaders: blocked);
+
+      expect(catalog.isBlocked(blocked.single.id), isTrue);
+      expect(catalog.isBlocked(look.single.id), isTrue);
+    });
+
+    test('switched off on this platform blocks every shader effect and no '
+        'look', () {
+      final catalog = read(
+        [
+          effectJson(),
+          shaderJson(),
+        ],
+        shadersOffOn: ['ios'],
+      );
+
+      expect(catalog.areShadersOff, isTrue);
+      expect(catalog.listedShaders, isEmpty);
+      expect(catalog.isBlocked('divine.remoteShader.tide'), isTrue);
+      expect(catalog.isBlocked('divine.remoteShader.unknown'), isTrue);
+      expect(catalog.isBlocked('divine.remoteLook.sunset'), isFalse);
+    });
+
+    test('stay on when they are switched off somewhere else', () {
+      final catalog = read([shaderJson()], shadersOffOn: ['macos']);
+
+      expect(catalog.areShadersOff, isFalse);
+      expect(catalog.listedShaders, hasLength(1));
+    });
+
+    test('reject a switch that cannot be read, rather than leave it on', () {
+      expect(
+        () => read([shaderJson()], shadersOffOn: 'ios'),
+        _rejectedFor(EffectCatalogRejection.malformed),
+      );
+    });
+  });
+
+  group(ShaderSpec, () {
+    test('reads back what a draft keeps of it', () {
+      final spec = EffectCatalog.fromContent(
+        catalogContent(
+          effects: [
+            shaderJson(
+              flashes: true,
+              settings: [
+                {
+                  'type': 'slider',
+                  'key': 'size',
+                  'label': 'size',
+                  'group': 'look',
+                  'unit': 'share',
+                  'default': 1,
+                  'min': 0.5,
+                  'max': 2,
+                },
+                {
+                  'type': 'color',
+                  'key': 'color',
+                  'label': 'color',
+                  'default': 0xffff0000,
+                },
+                {
+                  'type': 'toggle',
+                  'key': 'glow',
+                  'label': 'glow',
+                  'default': true,
+                },
+                {
+                  'type': 'toggle',
+                  'key': 'grain',
+                  'label': 'grain',
+                  'default': false,
+                },
+                {'type': 'shuffle', 'key': 'seed', 'label': 'shuffle'},
+              ],
+            ),
+          ],
+        ),
+      ).shaders.single.spec;
+
+      expect(spec.flashes, isTrue);
+      expect(spec.settings.map((setting) => setting.defaultValue), [
+        1,
+        0xffff0000,
+        1,
+        0,
+        0,
+      ]);
+      expect(
+        ShaderSpec.fromJson(jsonDecode(jsonEncode(spec.toJson()))),
+        spec,
+      );
+    });
+  });
+
+  group(ShaderSetting, () {
+    test('cannot take a key the app stores something else under, nor place '
+        'the center by anything but a slider', () {
+      ShaderSetting? read(String key, {String type = 'slider'}) =>
+          ShaderSetting.fromJson({
+            'type': type,
+            'key': key,
+            'label': 'size',
+            'default': type == 'toggle' ? true : 0.5,
+          });
+
+      expect(read('size'), isNotNull);
+      expect(read('centerX'), isNotNull);
+      expect(read('size', type: 'toggle'), isNotNull);
+      expect(read('centerX', type: 'toggle'), isNull);
+      for (final key in ShaderSetting.reservedKeys) {
+        expect(read(key), isNull, reason: key);
+      }
+    });
+
+    ShaderSpec specWith(List<String> keys) => ShaderSpec.fromJson(
+      shaderJson(
+        settings: [
+          for (final key in keys)
+            {'type': 'slider', 'key': key, 'label': 'size', 'default': 0.5},
+        ],
+      ),
+    )!;
+
+    test('is read by the shader under a name of its own', () {
+      final spec = specWith(['size', 'dotSize']);
+
+      expect(spec.inputs.map((setting) => setting.inputName), [
+        'pSize',
+        'pDotSize',
+      ]);
+    });
+
+    test('is no input where it places the center', () {
+      final spec = specWith(['centerX', 'size', 'centerY']);
+
+      expect(spec.settings, hasLength(3));
+      expect(spec.inputs.map((setting) => setting.key), ['size']);
+    });
+
+    test('hands a color over as red, green and blue', () {
+      const color = ShaderSetting(
+        type: ShaderSettingType.color,
+        key: 'color',
+        label: 'color',
+        defaultValue: 0xffff0033,
+      );
+
+      expect(color.inputValuesOf(color.defaultValue), [1, 0, 0.2]);
+      expect(specWith(['size']).inputs.single.inputValuesOf(0.5), [0.5]);
+    });
+  });
+
+  group(CatalogShader, () {
+    test('falls back to its English name', () {
+      final shader = EffectCatalog.fromContent(
+        catalogContent(effects: [shaderJson()]),
+      ).shaders.single;
+
+      expect(shader.nameIn('de'), 'Gezeiten');
+      expect(shader.nameIn('fr'), 'Tide');
+    });
+  });
+
   group(CatalogLook, () {
     test('falls back to its English name', () {
       final look = EffectCatalog.fromContent(catalogContent()).looks.single;
