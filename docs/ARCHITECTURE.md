@@ -63,9 +63,8 @@ policy in [docs/BLOC_UI_MIGRATION_PRD.md](BLOC_UI_MIGRATION_PRD.md).
 
 ## How CI enforces it
 
-Three scripts under `mobile/scripts/` guard these boundaries. They are **not the
-same kind of check**, and all three run **only in CI** — in the `Generated
-Files` job of
+Four scripts under `mobile/scripts/` guard these boundaries. They are **not the
+same kind of check**, and all four run **only in CI** — in the `Guards` job of
 [`.github/workflows/mobile_ci.yaml`](../.github/workflows/mobile_ci.yaml) — so a
 local `--no-verify` or a machine without the git hooks installed is caught only
 on the PR.
@@ -73,13 +72,41 @@ on the PR.
 | Script | Guards | Kind |
 |--------|--------|------|
 | [`check_ui_service_boundary.sh`](../mobile/scripts/check_ui_service_boundary.sh) | A UI-layer file (`mobile/lib/**/{screens,widgets,view,views}/**`) importing the service layer directly, bypassing BLoC/Cubit | **Shrink-only baseline ratchet** vs `origin/main` — the allowed set is frozen in [`mobile/scripts/baseline/ui_service_imports.txt`](../mobile/scripts/baseline/ui_service_imports.txt) and may only shrink; regenerate after fixing a file with `UPDATE_BASELINE=1 bash mobile/scripts/check_ui_service_boundary.sh` |
+| [`check_repository_dependencies.sh`](../mobile/scripts/check_repository_dependencies.sh) | A repository depending on another repository: a `*_repository` package on another, or a `*Repository` class in `mobile/lib/` that names or builds another one | **Shrink-only baseline ratchet** vs `origin/main`, frozen in [`mobile/scripts/baseline/repository_dependencies.txt`](../mobile/scripts/baseline/repository_dependencies.txt); see [below](#when-a-repository-needs-another-one-issue-12167) |
 | [`check_riverpod_boundary.sh`](../mobile/scripts/check_riverpod_boundary.sh) | A new `@riverpod`/`@Riverpod(` annotation or `StateProvider(` in `mobile/lib/` outside the allowed provider directories | Hardcoded directory-exclude guard — **no baseline file** |
 | [`check_changenotifier_boundary.sh`](../mobile/scripts/check_changenotifier_boundary.sh) | A new `ChangeNotifier` subclass (`extends`/`with`) in `mobile/lib/` outside the sanctioned allowlist | Hardcoded allowlist guard — **no baseline file**; adding a sanctioned class requires editing both the script's allowlist and the "Sanctioned Riverpod (STAYS)" table in [docs/BLOC_UI_MIGRATION_PRD.md](BLOC_UI_MIGRATION_PRD.md) |
 
 The riverpod and changenotifier guards scan `mobile/lib/` only (packages are out
 of scope); the ui-service guard is further narrowed to the presentation
-subtrees. The full ratchet policy is in
+subtrees, and the repository guard also reads `mobile/packages/`. The full ratchet policy is in
 [docs/BLOC_UI_MIGRATION_PRD.md](BLOC_UI_MIGRATION_PRD.md).
+
+### When a repository needs another one (issue #12167)
+
+A repository does not hold another repository. It declares what it needs, and
+the provider passes that in:
+
+- **One call:** a function type, such as `CuratedListVideosReader` or
+  `NotificationProfilesReader`. The provider passes the other repository's
+  method, for example `fetchProfiles: profileRepository.fetchBatchProfiles`.
+- **Several members:** a small interface outside the other repository, such as
+  `ProfilePlaybackHistory`, which `ProfileVisitsRepository` implements.
+- **An interface that several packages need:** a package of its own.
+  `account_state` holds the `AccountState` interface that `badge_repository`
+  and `dm_repository` use and `account_state_repository` implements.
+
+In `mobile/lib/`, importing a repository library for a value type or a constant
+is allowed. The guard checks classes named `*Repository` or `*RepositoryImpl`.
+List what it finds with
+`cd mobile && dart scripts/lib/repository_dependency_detector.dart . --detail`.
+
+Three dependencies are left in the baseline:
+
+| Entry | What removes it |
+|-------|-----------------|
+| `curation_repository:likes_repository` | #12465, which deletes the `curation_repository` package |
+| `lib/repositories/remix_consent_repository.dart:ProfileReader` | Passing in `readRawProfileFromRelays` as a function |
+| `lib/repositories/subtitle_repository.dart:VideosRepository` | Passing in `fetchLatestVideoRevision` as a function |
 
 ### Which packages may depend on Flutter (issue #3338)
 
