@@ -508,20 +508,37 @@ Uint8List tableOf(Rgb Function(Rgb) look) {
 }
 
 /// Reads a 33-point `.cube` file into the rows of the PNG strip.
+///
+/// Throws a [FormatException] when it is another table, or one for colors
+/// outside 0 to 1, which the strip has no room for.
 Uint8List readCube(String source) {
   final values = <double>[];
   var size = 0;
   for (final raw in source.split('\n')) {
     final line = raw.trim();
     if (line.isEmpty || line.startsWith('#')) continue;
-    if (line.startsWith('LUT_3D_SIZE')) {
-      size = int.parse(line.split(RegExp(r'\s+')).last);
-    } else if (RegExp(r'^[-+.\d]').hasMatch(line)) {
-      values.addAll(line.split(RegExp(r'\s+')).take(3).map(double.parse));
+    final words = line.split(RegExp(r'\s+'));
+    switch (words.first) {
+      case 'LUT_3D_SIZE':
+        size = int.parse(words.last);
+      case 'DOMAIN_MIN' when _isNotAll(words.skip(1), 0):
+      case 'DOMAIN_MAX' when _isNotAll(words.skip(1), 1):
+      case 'LUT_3D_INPUT_RANGE'
+          when _isNotAll(words.skip(1).take(1), 0) ||
+              _isNotAll(words.skip(2), 1):
+        throw FormatException('Expected colors from 0 to 1, got "$line"');
+      case final word when RegExp(r'^[-+.\d]').hasMatch(word):
+        values.addAll(words.take(3).map(double.parse));
     }
   }
   if (size != lutSize || values.length != 3 * lutSize * lutSize * lutSize) {
-    throw FormatException('Expected a $lutSize-point 3D LUT, got size $size');
+    throw FormatException(
+      'Expected a $lutSize-point 3D LUT, got size $size with '
+      '${values.length ~/ 3} colors',
+    );
+  }
+  if (values.any((value) => !value.isFinite)) {
+    throw const FormatException('Holds a color that is not a number');
   }
   // A .cube lists red fastest, then green, then blue.
   const width = lutSize * lutSize;
@@ -538,6 +555,9 @@ Uint8List readCube(String source) {
   }
   return pixels;
 }
+
+bool _isNotAll(Iterable<String> words, double value) =>
+    words.any((word) => double.parse(word) != value);
 
 /// An 8-bit RGB PNG of the strip, without colour-space chunks, so every
 /// decoder hands back exactly these values.
