@@ -167,7 +167,7 @@ class _CaptionFieldView extends ConsumerWidget {
           keyboardType: .multiline,
           textInputAction: .newline,
           primaryWhenFilled: true,
-          minLines: 3,
+          minLines: 1,
           maxLines: 10,
           onChanged:
               onSeriesPartChanged ?? (value) => _onChanged(context, ref, value),
