@@ -99,6 +99,17 @@ void main() {
       );
     });
 
+    test('lets a block of only an id and a state out', () {
+      const look = 'divine.remoteLook.sunset';
+      expect(
+        problemsOf([
+          {'id': look, 'state': 'blocked'},
+          mixOf(['glow', look]),
+        ]),
+        isEmpty,
+      );
+    });
+
     test('refuses a mix that flashes even when its look is blocked', () {
       expect(
         problemsOf([
@@ -144,13 +155,18 @@ void main() {
 
     test('names a mix the app hides because its look is blocked', () {
       const look = 'divine.remoteLook.sunset';
-      expect(
-        warningsOf([
-          effectJson(state: 'blocked'),
-          mixOf(['glow', look]),
-        ]),
-        ['divine.mix.newYear: $look is blocked, so the app hides the mix.'],
-      );
+      for (final block in [
+        effectJson(state: 'blocked'),
+        {'id': look, 'state': 'blocked'},
+      ]) {
+        expect(
+          warningsOf([
+            block,
+            mixOf(['glow', look]),
+          ]),
+          ['divine.mix.newYear: $look is blocked, so the app hides the mix.'],
+        );
+      }
     });
 
     test('says nothing about a mix the app shows or nobody is offered', () {

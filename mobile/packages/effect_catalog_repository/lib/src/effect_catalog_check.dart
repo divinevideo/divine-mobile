@@ -53,7 +53,7 @@ List<String> effectCatalogProblems(
   final json = jsonDecode(content) as Map<String, dynamic>;
   return [
     for (final (index, entry) in (json['effects'] as List<dynamic>).indexed)
-      if (catalogEntryFrom(entry) == null)
+      if (catalogEntryFrom(entry) == null && blockedIdFrom(entry) == null)
         '${_labelOf(entry, index)}: the app cannot read it.',
     for (final mix in catalog.listedMixes)
       for (final problem in _problemsOf(mix, catalog, appEffects))
@@ -104,7 +104,8 @@ List<String> _problemsOf(
       if (catalog.lookById(name) case final look?) ...[
         if (look.state == CatalogEntryState.retired)
           '$name is retired, so the app hides the mix.',
-      ] else if (!appEffects.names.contains(name))
+      ] else if (!appEffects.names.contains(name) &&
+          !catalog.otherBlockedIds.contains(name))
         'the app has no effect $name.',
     for (final name in unique.intersection(appEffects.flashing))
       '$name flashes.',
