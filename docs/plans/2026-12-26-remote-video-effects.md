@@ -1,13 +1,13 @@
 # Loading video effects from the backend
 
-**Status:** The app side of stage 1 is built ([#12572](https://github.com/divinevideo/divine-mobile/issues/12572)): the renderers, the catalog, the storage and the picker tiles. It stays inactive until `AppConfig.effectCatalogKeys` holds a key. The publish script, the keys and the first look are still open, and stage 2 is not started. Drafts keep effects the app does not know ([#12580](https://github.com/divinevideo/divine-mobile/pull/12580)); saved styles still drop them. The code references describe `main` on 2026-12-26, apart from the ones about reading drafts, which were updated on 2026-12-30.
+**Status:** The app side of stage 1 is built ([#12572](https://github.com/divinevideo/divine-mobile/issues/12572)): the renderers, the catalog, the storage and the picker tiles. It stays inactive until `AppConfig.effectCatalogKeys` holds a key. The publish script, the keys and the first look are still open. The app side of stage 2 is built as well ([#12856](https://github.com/divinevideo/divine-mobile/issues/12856)) and waits for the same key. Drafts keep effects the app does not know ([#12580](https://github.com/divinevideo/divine-mobile/pull/12580)), and saved styles never lose them. The code references describe `main` on 2026-12-26, apart from the ones about reading drafts, which were updated on 2026-12-30.
 
 ## Goal
 
 Ship new color looks in the video editor without an app release, and without a new backend service. A signed catalog and the color tables sit as static files on `static.divine.video`, where the app already gets the animated stickers (#12145).
 
 - **Stage 1:** color looks. They are pure data, about 18 KB per look.
-- **Stage 2:** simple shader effects. They use the same catalog, but start only once the Apple question under [Risks](#risks) is settled.
+- **Stage 2:** simple shader effects, one shader over the current frame. They use the same catalog; see [Shader effects](#shader-effects).
 - **Stays in the app:** everything that needs earlier frames, several passes or its own logic.
 
 ```mermaid
@@ -76,7 +76,7 @@ Catalog content, here with one look:
 
 The color table stays today's PNG of 1089 × 33 pixels. `mobile/tools/generate_looks.dart` already creates it from 33-point `.cube` files, as Resolve, Lightroom and Photoshop export them.
 
-Stage 2 adds `kind: "shader1"` with a GLSL and a Metal file, settings, a flash warning and a preview image. The preview has to be an image because Flutter loads shaders from the app's assets only. The number stands for the helper functions the app puts in front of the shader. If those change, the next kind is `shader2`.
+Shader effects have a `kind` of their own, `shader1`; see [Shader effects](#shader-effects).
 
 ## Loading and caching
 
@@ -86,7 +86,7 @@ The app asks for the catalog only when someone opens the effects picker, and kee
 | --- | --- | --- | --- |
 | Catalog | When the picker opens, at most every 6 hours | `cache_sync`, shared by all accounts | Until a new valid catalog arrives |
 | Color table | When its tile becomes visible | Own folder in the app support directory, file name = hash | Permanently |
-| Preview image (stage 2) | When the tile becomes visible | Image cache | Can be deleted at any time |
+| Shader text | When the picker opens, for every listed shader effect; when a draft with one opens; before an export | Same folder | Permanently |
 
 Keeping the tables works because they are small: today's 12 looks take 221 KB together, and 200 looks would be about 3.7 MB. So no draft has to own its files, as the 83 MB of animated stickers require.
 
@@ -102,7 +102,7 @@ Keeping the tables works because they are small: today's 12 looks take 221 KB to
 
 A draft stores the look's ID, version and hash, but no file path. The path changes with app updates on iOS, the hash never does.
 
-**Needed in stage 1:** The app skips an unknown effect without saying so (`videoEffectEntriesFromMeta`), but since #12580 it keeps the entry when someone changes the other effects in that draft. Before, the list was written back without it, and it was gone for good. Saved styles still lose such entries (`EffectStyle.fromJson`), and applying a style replaces every effect of the video, the unknown ones included.
+**Needed in stage 1:** The app skips an unknown effect without saying so (`videoEffectEntriesFromMeta`), but since #12580 it keeps the entry when someone changes the other effects in that draft. Before, the list was written back without it, and it was gone for good. A saved style does not lose one either: `EffectStyle.fromJson` skips it, but what is stored is never rewritten, so a version that knows it finds it again. Applying a style replaces every effect of the video, the unknown ones included.
 
 | Case | Behavior |
 | --- | --- |
@@ -112,12 +112,86 @@ A draft stores the look's ID, version and hash, but no file path. The path chang
 | File is missing and there is no network | The preview plays without the look and says so. Export asks: try again, or export without the look |
 | App does not know the effect | The entry stays saved, and the app points it out |
 | Look is blocked (`blocked`) | It is not drawn, and the app points it out |
+| Shader effect is blocked, or shader effects are off on this platform | Same as a blocked look |
+| This device cannot draw the shader effect | Same, with a message of its own |
 
 Animated stickers already ask this question at export (`MissingFilesRenderPrompt`). The same rules apply to saved effect styles and clips in the library.
 
 Published videos are not affected: the look is rendered into the video, and viewers need no file.
 
 Device sync already has a place for drafts (`SyncItemKind.draft`), but only syncs sounds today. Once it covers drafts, different app versions will meet the same draft more often.
+
+## Shader effects
+
+An entry of kind `shader1` in the same catalog, with a GLSL text for Android and a Metal text for iOS and macOS:
+
+```json
+{
+  "revision": 13,
+  "shadersOffOn": ["ios"],
+  "effects": [
+    {
+      "id": "divine.remoteShader.honeycomb",
+      "version": 1,
+      "kind": "shader1",
+      "state": "listed",
+      "name": { "en": "Honeycomb", "de": "Bienenwabe" },
+      "category": "art",
+      "flashes": false,
+      "glsl": { "sha256": "<64 characters>" },
+      "metal": { "sha256": "<64 characters>" },
+      "settings": [
+        { "type": "slider", "key": "size", "label": "size", "group": "look", "unit": "share", "default": 1, "min": 0.5, "max": 2 }
+      ]
+    }
+  ]
+}
+```
+
+| Field | Rule |
+| --- | --- |
+| `id` | Starts with `divine.remoteShader.`, never changes and is never reused |
+| `category` | A category of the effects picker, by its name in `EditorEffectCategory`; not `time`, `intro` or `outro`, whose effects need code of their own |
+| `flashes` | `true` puts the flashing lights warning on a post with the effect |
+| `glsl`, `metal` | Files `files/<sha256>.glsl` and `.metal`, 64 KB at most |
+| `settings` | Up to 16. `type` is `slider`, `color`, `toggle` or `shuffle`; `label`, `group` and `unit` are names the app has in `effect_setting.dart` |
+
+The app skips an effect that names a category, label, group or unit it does not know, just like an unknown `kind`.
+
+**Its tile.** The picker shows the effect on the user's own clip, as on every other tile. Flutter only loads shaders from the app's assets, so the renderer of the preview and the export draws the tile off screen (`drawTile` in `ShaderEffectCheckChannel`), once this device was found able to draw the effect.
+
+**What a text looks like.** It defines `vec3 effect(vec2 p)`, the color of the pixel at `p`, in pixels with y running up. It can read `tap(q)` (the frame), `uSize`, `uCenter`, `uIntensity`, `uTime` and every setting under `p` and its key, so `size` as `pSize`. `centerX` and `centerY` are the exception: the text reads them as `uCenter`, and the effect can then follow an object. The names GLSL has for vectors work in Metal too, so one text usually does for both. `mobile/tools/shader_effect_check/example` is one to start from.
+
+This contract must not change, because installed apps and drafts hold texts written for it. If the app has to put other code around a text, the next kind is `shader2`.
+
+**What a draft stores.** The whole entry apart from the names, so it opens and exports without the catalog.
+
+### Switching them off
+
+- **One effect:** `"state": "blocked"`, on every platform.
+- **All of them on one platform:** its name in `shadersOffOn` (`ios`, `android`, `macos`). The picker no longer offers any, and drafts with one behave as with a blocked look. A list the app cannot read makes it reject the catalog, rather than leave shader effects on.
+
+Both reach a device with the next catalog, without an app release. Looks are not affected.
+
+### Test on the device
+
+Before the picker offers a shader effect, the app draws it once off screen, away from the preview and any export (`ShaderEffectCheck`). It is offered only when the driver compiles it and one frame of 1080 × 1920 pixels takes the GPU 20 ms at most. At 30 frames a second the preview has 33 ms for a frame, and also decodes the video and draws the other effects in it.
+
+- The answer is kept until the next system update, which can bring another GPU driver.
+- One that was too slow gets three tries, one per app start, because the GPU may have been busy.
+- The app writes down that it starts a test. If the test takes the app down, that counts as a try too, so a faulty shader cannot crash it forever.
+- A preview and an export leave out an effect that did not pass. Should one fail anyway, the renderers draw the plain frame instead of stopping.
+
+### Checking an effect before it is published
+
+`dart run tools/check_shader_effect.dart <folder>`, from `mobile/` on a Mac, draws both texts with the same code around them as the app and refuses the effect when
+
+- the app could not offer it, or a text does not compile
+- the two texts look different, for the defaults and for each setting at both ends
+- it jumps into the picture instead of fading in
+- it flashes and `flashes` is not `true`
+
+It signs and uploads nothing.
 
 ## Signature and checks
 
@@ -148,7 +222,7 @@ We need a folder, a key and a script. There is no new service, no database and n
 | Cache headers | Sticker files: one year, `immutable` | Same for color tables, only 5 minutes for `catalog.json` |
 | Write access | To be clarified | A token for the script, ideally for `effects/` only |
 | Signing | Keycast | An account for the effect catalog |
-| Script | `mobile/tools/generate_looks.dart` turns `.cube` into a PNG | Check, hash, sign, upload |
+| Script | `mobile/tools/generate_looks.dart` turns `.cube` into a PNG, `mobile/tools/check_shader_effect.dart` checks a shader effect | Hash, sign, upload |
 
 How a new look goes live:
 
@@ -163,7 +237,7 @@ Files are never deleted, because drafts refer to them. A new look costs each per
 
 ### Order
 
-1. Keep unknown effects in drafts and saved styles instead of dropping them. Drafts do since #12580; saved styles are still open.
+1. Keep unknown effects in drafts and saved styles instead of dropping them. Done with #12580.
 2. Teach the app the prefix `divine.remoteLook.` and add one renderer per platform that draws any color table from a file.
 3. Add the catalog: download, checks, storage, and the tiles in the picker.
 4. Add the publish script, the staging folder and the staging key, and test one look end to end.
@@ -182,7 +256,7 @@ All paths are under `mobile/`.
 | Renderer on iOS and macOS | `ios/Runner/LookVideoEffect.swift`, shared by both | Registered in each `AppDelegate.swift`. Reads its table from the Flutter assets today |
 | Renderer on Android | `LookVideoEffect.kt` in `android/app/src/main/kotlin/co/openvine/app/videoeffects/` | Registered in `MainActivity.kt`. Reads its table from the Flutter assets today |
 | Picker tile | `lib/widgets/video_editor/effects_editor/video_editor_effects_bottom_bar.dart` | `shaders/look.frag` already draws any table, so stage 1 needs no preview images |
-| Reading drafts | `videoEffectEntriesFromMeta` in `lib/extensions/video_editor_history_extensions.dart` | Skips unknown effects; `videoEffectEntriesToMeta` beside it puts them back unchanged when the list is written. `EffectStyle.fromJson` still drops them for saved styles |
+| Reading drafts | `videoEffectEntriesFromMeta` in `lib/extensions/video_editor_history_extensions.dart` | Skips unknown effects; `videoEffectEntriesToMeta` beside it puts them back unchanged when the list is written. `EffectStyle.fromJson` skips them too, but nothing writes a saved style back |
 | Model for downloads | `lib/utils/animated_sticker.dart` | Shows the retry, stall and app-resume handling |
 
 Draw every loaded look through one native ID and pass the file path as a parameter at render time. A render that names an ID nobody registered fails, so registering each look on its own would tie rendering to the catalog.
@@ -191,9 +265,9 @@ Draw every loaded look through one native ID and pass the file path as a paramet
 
 The biggest risk only concerns stage 2: Apple could treat loaded shader text as downloaded code.
 
-- **Apple:** [Guideline 2.5.2](https://developer.apple.com/app-store/review/guidelines/#software-requirements) forbids downloading code that introduces or changes features. Color tables are data, shader text is a gray area.
+- **Apple:** [Guideline 2.5.2](https://developer.apple.com/app-store/review/guidelines/#software-requirements) forbids downloading code that introduces or changes features. Color tables are data, shader text is a gray area. We decided not to wait for an answer from Apple. Instead, `shadersOffOn` turns shader effects off on iOS without a release, and whoever submits the app has to know about them before the first version with them goes to review.
 - **Google:** [The Play policy](https://support.google.com/googleplay/android-developer/answer/9888379?hl=en) names DEX, JAR and native libraries as examples. The page does not mention shaders.
-- **Faulty shader:** It can abort the export or block the GPU. So stage 2 needs a test run on the device before an effect can be picked, and `blocked` as an emergency stop.
+- **Faulty shader:** It can abort the export or block the GPU. So every effect is [tested on the device](#test-on-the-device) before it can be picked, and `blocked` is the emergency stop.
 
 ## Open questions
 
@@ -204,6 +278,7 @@ Before stage 1:
 - Is an English name enough, or do we need every app language? Proposal: English is enough to start, the rest follows in the catalog.
 - Where do the `.cube` files and the script live? Proposal: in a small repo of their own, because a new look has nothing to do with an app release.
 
-Before stage 2:
+Before the first shader effect:
 
-- Do we ask Apple in advance, or do shaders stay in app releases?
+- Who approves new shader effects?
+- Is 20 ms per frame the right limit for older phones? It is `ShaderEffectCheck.maxFrameTime`.
