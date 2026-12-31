@@ -10,6 +10,8 @@ import 'package:http/testing.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
+import 'package:nostr_sdk/nip55/android_nostr_signer.dart';
+import 'package:nostr_sdk/signer/nostr_signer.dart';
 import 'package:openvine/models/environment_config.dart';
 import 'package:openvine/providers/app_version_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
@@ -17,6 +19,7 @@ import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/notification_activity_provider.dart';
 import 'package:openvine/providers/service_providers.dart';
+import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/ios_background_task_service.dart';
 import 'package:openvine/services/nip98_auth_service.dart';
@@ -53,6 +56,10 @@ class _FakeBackgroundTaskGuard implements BackgroundTaskGuard {
 class _MockAuthService extends Mock implements AuthService {}
 
 class _MockNostrClient extends Mock implements NostrClient {}
+
+class _MockNostrSigner extends Mock implements NostrSigner {}
+
+class _MockAndroidNostrSigner extends Mock implements AndroidNostrSigner {}
 
 class _Session extends NostrSession {
   @override
@@ -167,6 +174,77 @@ void main() {
         NotificationActivityState.foreground,
         NotificationActivityState.background,
       ]);
+      container.dispose();
+      await tester.pump();
+    });
+
+    for (final (name, identity) in [
+      (
+        'bunker',
+        BunkerNostrIdentity(pubkey: owner, remoteSigner: _MockNostrSigner()),
+      ),
+      (
+        'browser extension',
+        Nip07NostrIdentity(pubkey: owner, nip07Signer: _MockNostrSigner()),
+      ),
+    ]) {
+      testWidgets('a $name account never starts reporting activity', (
+        tester,
+      ) async {
+        when(() => auth.currentIdentity).thenReturn(identity);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        container.read(notificationActivitySyncProvider);
+        ready();
+        await tester.pump();
+        await tester.pump(
+          NotificationActivitySessionCoordinator.heartbeatInterval * 2,
+        );
+        expect(sent, isEmpty);
+        container.dispose();
+        await tester.pump();
+      });
+    }
+
+    testWidgets('an Amber account keeps reporting activity', (tester) async {
+      when(() => auth.currentIdentity).thenReturn(
+        AmberNostrIdentity(
+          pubkey: owner,
+          amberSigner: _MockAndroidNostrSigner(),
+        ),
+      );
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      container.read(notificationActivitySyncProvider);
+      ready();
+      await tester.pump();
+      expect(sent.single.state, NotificationActivityState.foreground);
+      container.dispose();
+      await tester.pump();
+    });
+
+    testWidgets('an account restored offline reports once its signer arrives', (
+      tester,
+    ) async {
+      final authStates = StreamController<AuthState>.broadcast();
+      addTearDown(authStates.close);
+      when(() => auth.authStateStream).thenAnswer((_) => authStates.stream);
+      when(() => auth.currentIdentity)
+          .thenReturn(PubkeyOnlyNostrIdentity(pubkey: owner));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      container.read(notificationActivitySyncProvider);
+      ready();
+      await tester.pump();
+      expect(sent, isEmpty);
+
+      // AuthService repeats the same state when the signer replaces the
+      // pubkey-only identity.
+      when(() => auth.currentIdentity).thenReturn(
+        KeycastNostrIdentity(pubkey: owner, rpcSigner: _MockNostrSigner()),
+      );
+      authStates.add(AuthState.authenticated);
+      await tester.pump();
+      expect(sent.single.state, NotificationActivityState.foreground);
       container.dispose();
       await tester.pump();
     });

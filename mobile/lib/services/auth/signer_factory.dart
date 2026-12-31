@@ -229,6 +229,9 @@ class SignerFactory {
   ///
   /// [authSource] is used for log/diagnostic strings only. The caller owns
   /// the authenticated/identity-present guard.
+  ///
+  /// Returns null without asking [identity] when [allowUserInteraction] is
+  /// false and [NostrIdentity.canSignWithoutUserInteraction] is too.
   Future<Event?> createAndSignEvent({
     required NostrIdentity identity,
     required AuthenticationSource authSource,
@@ -238,6 +241,16 @@ class SignerFactory {
     int? createdAt,
     bool allowUserInteraction = true,
   }) async {
+    if (!allowUserInteraction && !identity.canSignWithoutUserInteraction) {
+      Log.info(
+        'Skipped passive signing of kind $kind: the current signer cannot '
+        'sign silently (${authSource.name})',
+        name: 'SignerFactory',
+        category: LogCategory.auth,
+      );
+      return null;
+    }
+
     try {
       // 1. Prepare event metadata and tags
       // CRITICAL: Divine relays require specific tags for storage
