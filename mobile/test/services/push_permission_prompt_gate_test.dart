@@ -7,6 +7,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinite_video_feed/infinite_video_feed.dart';
 import 'package:openvine/services/push_permission_prompt_gate.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 FeedFirstFrameMetric _firstFrame() => const FeedFirstFrameMetric(
   videoId: 'video-1',
@@ -15,17 +16,19 @@ FeedFirstFrameMetric _firstFrame() => const FeedFirstFrameMetric(
   loadedFromCache: false,
 );
 
-FeedPlaybackSessionMetric _session(FeedPlaybackSessionOutcome outcome) =>
-    FeedPlaybackSessionMetric(
-      index: 0,
-      outcome: outcome,
-      end: FeedPlaybackSessionEnd.swipe,
-      active: const Duration(seconds: 3),
-      loadedFromCache: false,
-      watched: outcome == FeedPlaybackSessionOutcome.played
-          ? const Duration(seconds: 3)
-          : null,
-    );
+FeedPlaybackSessionMetric _session(
+  FeedPlaybackSessionOutcome outcome, {
+  FeedPlaybackSessionEnd end = FeedPlaybackSessionEnd.swipe,
+}) => FeedPlaybackSessionMetric(
+  index: 0,
+  outcome: outcome,
+  end: end,
+  active: const Duration(seconds: 3),
+  loadedFromCache: false,
+  watched: outcome == FeedPlaybackSessionOutcome.played
+      ? const Duration(seconds: 3)
+      : null,
+);
 
 void main() {
   group(FirstPlaybackPushPromptGate, () {
@@ -248,6 +251,256 @@ void main() {
 
         gate.dispose();
         unawaited(firstFrames.close());
+        unawaited(sessions.close());
+      });
+    });
+
+    test('holds release when a played hidden session fires while leaving '
+        'foreground until the app resumes', () {
+      fakeAsync((async) {
+        final firstFrames = StreamController<FeedFirstFrameMetric>.broadcast(
+          sync: true,
+        );
+        final sessions = StreamController<FeedPlaybackSessionMetric>.broadcast(
+          sync: true,
+        );
+        final resumes = StreamController<void>.broadcast(sync: true);
+        var inForeground = true;
+        final gate = FirstPlaybackPushPromptGate(
+          firstFrames: firstFrames.stream,
+          sessions: sessions.stream,
+          now: async.getClock(DateTime(2026, 12, 30)).now,
+          isInForeground: () => inForeground,
+          foregroundResumes: resumes.stream,
+        );
+
+        var completed = false;
+        unawaited(
+          gate
+              .waitForPrompt(cancel: Completer<void>().future)
+              .then((_) => completed = true),
+        );
+        firstFrames.add(_firstFrame());
+        async.elapse(const Duration(seconds: 2));
+        expect(completed, isFalse);
+
+        // User backgrounds the app or pulls down the notification shade.
+        inForeground = false;
+        sessions.add(
+          _session(
+            FeedPlaybackSessionOutcome.played,
+            end: FeedPlaybackSessionEnd.hidden,
+          ),
+        );
+        async.flushMicrotasks();
+        expect(completed, isFalse);
+        expect(async.pendingTimers, isEmpty);
+
+        // Returning to foreground unblocks the deferred prompt.
+        inForeground = true;
+        resumes.add(null);
+        async.flushMicrotasks();
+        expect(completed, isTrue);
+        expect(async.pendingTimers, isEmpty);
+
+        gate.dispose();
+        unawaited(firstFrames.close());
+        unawaited(sessions.close());
+        unawaited(resumes.close());
+      });
+    });
+
+    test('holds release when the grace timer expires in the background until '
+        'the app resumes', () {
+      fakeAsync((async) {
+        final firstFrames = StreamController<FeedFirstFrameMetric>.broadcast(
+          sync: true,
+        );
+        final sessions = StreamController<FeedPlaybackSessionMetric>.broadcast(
+          sync: true,
+        );
+        final resumes = StreamController<void>.broadcast(sync: true);
+        var inForeground = true;
+        final gate = FirstPlaybackPushPromptGate(
+          firstFrames: firstFrames.stream,
+          sessions: sessions.stream,
+          now: async.getClock(DateTime(2026, 12, 30)).now,
+          isInForeground: () => inForeground,
+          foregroundResumes: resumes.stream,
+        );
+
+        var graceCompleted = false;
+        unawaited(
+          gate
+              .waitForPrompt(cancel: Completer<void>().future)
+              .then((_) => graceCompleted = true),
+        );
+        firstFrames.add(_firstFrame());
+        inForeground = false;
+        async.elapse(const Duration(seconds: 6));
+        expect(graceCompleted, isFalse);
+        expect(async.pendingTimers, isEmpty);
+
+        inForeground = true;
+        resumes.add(null);
+        async.flushMicrotasks();
+        expect(graceCompleted, isTrue);
+
+        gate.dispose();
+        unawaited(firstFrames.close());
+        unawaited(sessions.close());
+        unawaited(resumes.close());
+      });
+    });
+
+    test('still aborts on cancel after the fallback timer expired in the '
+        'background', () {
+      fakeAsync((async) {
+        final firstFrames = StreamController<FeedFirstFrameMetric>.broadcast(
+          sync: true,
+        );
+        final sessions = StreamController<FeedPlaybackSessionMetric>.broadcast(
+          sync: true,
+        );
+        final resumes = StreamController<void>.broadcast(sync: true);
+        const inForeground = false;
+        final gate = FirstPlaybackPushPromptGate(
+          firstFrames: firstFrames.stream,
+          sessions: sessions.stream,
+          now: async.getClock(DateTime(2026, 12, 30)).now,
+          isInForeground: () => inForeground,
+          foregroundResumes: resumes.stream,
+        );
+
+        final cancel = Completer<void>();
+        var fallbackCompleted = false;
+        unawaited(
+          gate
+              .waitForPrompt(cancel: cancel.future)
+              .then((_) => fallbackCompleted = true),
+        );
+        async.elapse(const Duration(seconds: 35));
+        expect(fallbackCompleted, isFalse);
+        expect(async.pendingTimers, isEmpty);
+
+        cancel.complete();
+        async.flushMicrotasks();
+        expect(fallbackCompleted, isTrue);
+
+        gate.dispose();
+        unawaited(firstFrames.close());
+        unawaited(sessions.close());
+        unawaited(resumes.close());
+      });
+    });
+
+    test('keeps waiting when the app resumes before the prompt is due', () {
+      fakeAsync((async) {
+        final firstFrames = StreamController<FeedFirstFrameMetric>.broadcast(
+          sync: true,
+        );
+        final sessions = StreamController<FeedPlaybackSessionMetric>.broadcast(
+          sync: true,
+        );
+        final resumes = StreamController<void>.broadcast(sync: true);
+        final gate = FirstPlaybackPushPromptGate(
+          firstFrames: firstFrames.stream,
+          sessions: sessions.stream,
+          now: async.getClock(DateTime(2026, 12, 30)).now,
+          isInForeground: () => true,
+          foregroundResumes: resumes.stream,
+        );
+
+        var completed = false;
+        unawaited(
+          gate
+              .waitForPrompt(cancel: Completer<void>().future)
+              .then((_) => completed = true),
+        );
+        resumes.add(null);
+        async.flushMicrotasks();
+        expect(completed, isFalse);
+
+        sessions.add(_session(FeedPlaybackSessionOutcome.played));
+        async.flushMicrotasks();
+        expect(completed, isTrue);
+
+        gate.dispose();
+        unawaited(firstFrames.close());
+        unawaited(sessions.close());
+        unawaited(resumes.close());
+      });
+    });
+
+    test('holds a wait that starts in the background after playback until the '
+        'app resumes', () {
+      fakeAsync((async) {
+        final firstFrames = StreamController<FeedFirstFrameMetric>.broadcast(
+          sync: true,
+        );
+        final sessions = StreamController<FeedPlaybackSessionMetric>.broadcast(
+          sync: true,
+        );
+        final resumes = StreamController<void>.broadcast(sync: true);
+        var inForeground = false;
+        final gate = FirstPlaybackPushPromptGate(
+          firstFrames: firstFrames.stream,
+          sessions: sessions.stream,
+          now: async.getClock(DateTime(2026, 12, 30)).now,
+          isInForeground: () => inForeground,
+          foregroundResumes: resumes.stream,
+        );
+        sessions.add(_session(FeedPlaybackSessionOutcome.played));
+
+        var completed = false;
+        unawaited(
+          gate
+              .waitForPrompt(cancel: Completer<void>().future)
+              .then((_) => completed = true),
+        );
+        async.flushMicrotasks();
+        expect(completed, isFalse);
+
+        inForeground = true;
+        resumes.add(null);
+        async.flushMicrotasks();
+        expect(completed, isTrue);
+
+        gate.dispose();
+        unawaited(firstFrames.close());
+        unawaited(sessions.close());
+        unawaited(resumes.close());
+      });
+    });
+
+    test('logs once that a due prompt waits for the foreground', () async {
+      await LogCaptureService().clearAllLogs();
+      addTearDown(LogCaptureService().clearAllLogs);
+
+      fakeAsync((async) {
+        final sessions = StreamController<FeedPlaybackSessionMetric>.broadcast(
+          sync: true,
+        );
+        final gate = FirstPlaybackPushPromptGate(
+          firstFrames: const Stream.empty(),
+          sessions: sessions.stream,
+          now: async.getClock(DateTime(2026, 12, 30)).now,
+          isInForeground: () => false,
+        );
+        unawaited(gate.waitForPrompt(cancel: Completer<void>().future));
+
+        sessions.add(_session(FeedPlaybackSessionOutcome.played));
+        sessions.add(_session(FeedPlaybackSessionOutcome.played));
+        async.flushMicrotasks();
+
+        expect(
+          LogCaptureService().getRecentLogs().where(
+            (entry) => entry.name == 'PushPermissionPromptGate',
+          ),
+          hasLength(1),
+        );
+
+        gate.dispose();
         unawaited(sessions.close());
       });
     });
