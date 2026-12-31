@@ -14,10 +14,14 @@ hashtag and people search send these events too, with these differences:
 - a load ends with `feed_load_complete` alone, without
   `feed_fresh_result_complete`;
 - the two searches never send `feed_first_content_visible`;
+- refreshing an Explore tab after a finished, failed or empty load starts no new
+  one;
 - Classics and For You start no load for a reload behind videos already on
   screen, while Latest, New and Popular complete one at about 0 ms;
 - Latest and New complete a load that the app going inactive cuts short, with
-  zero videos, instead of abandoning it.
+  zero videos, instead of abandoning it;
+- Popular completes a failed first page, with zero videos, instead of abandoning
+  it.
 
 ## Event contract
 
