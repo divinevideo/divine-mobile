@@ -1,6 +1,6 @@
 # Loading video effects from the backend
 
-**Status:** The app side of stage 1 is built ([#12572](https://github.com/divinevideo/divine-mobile/issues/12572)): the renderers, the catalog, the storage and the picker tiles. It stays inactive until `AppConfig.effectCatalogKeys` holds a key. The publish script, the keys and the first look are still open, and stage 2 is not started. Drafts keep effects the app does not know ([#12580](https://github.com/divinevideo/divine-mobile/pull/12580)); saved styles still drop them. The code references describe `main` on 2026-12-26, apart from the ones about reading drafts, which were updated on 2026-12-30.
+**Status:** The app side of stage 1 is built ([#12572](https://github.com/divinevideo/divine-mobile/issues/12572)): the renderers, the catalog, the storage and the picker tiles. It stays inactive until `AppConfig.effectCatalogKeys` holds a key. The publish script, the keys and the first look are still open, and stage 2 is not started. Drafts keep effects the app does not know ([#12580](https://github.com/divinevideo/divine-mobile/pull/12580)), and saved styles never lose them. The code references describe `main` on 2026-12-26, apart from the ones about reading drafts and about blocked looks, which were updated on 2026-12-31.
 
 ## Goal
 
@@ -70,7 +70,7 @@ Catalog content, here with one look:
 | `id` | Never changes and is never reused. The prefix `divine.remoteLook.` tells the app that this is a look, even without the catalog |
 | `version` | Goes up when the look changes visually |
 | `kind` | Selects the renderer. The app skips a value it does not know, so no minimum app version is needed |
-| `state` | `listed`: in the picker. `retired`: only in existing drafts. `blocked`: no longer drawn anywhere |
+| `state` | `listed`: in the picker. `retired`: only in existing drafts. `blocked`: no longer drawn, in any version of the look (see [Blocking a look](#blocking-a-look)) |
 | `name` | English is required and fills in for a missing language |
 | `file` | If hash or size do not match, the app discards the file |
 
@@ -80,11 +80,11 @@ Stage 2 adds `kind: "shader1"` with a GLSL and a Metal file, settings, a flash w
 
 ## Loading and caching
 
-The app asks for the catalog only when someone opens the effects picker, and keeps every color table it has loaded. App start is not affected.
+The app asks for the catalog only when someone is about to use it, and keeps every color table it has loaded. App start is not affected.
 
 | What | When it loads | Where it is stored | How long |
 | --- | --- | --- | --- |
-| Catalog | When the picker opens, at most every 6 hours | `cache_sync`, shared by all accounts | Until a new valid catalog arrives |
+| Catalog | When the picker opens, when a draft with a loaded look opens, and before an export that draws one; at most every 6 hours | `cache_sync`, shared by all accounts | Until a new valid catalog arrives |
 | Color table | When its tile becomes visible | Own folder in the app support directory, file name = hash | Permanently |
 | Preview image (stage 2) | When the tile becomes visible | Image cache | Can be deleted at any time |
 
@@ -95,6 +95,8 @@ Keeping the tables works because they are small: today's 12 looks take 221 KB to
 - **Clear cache:** The storage settings keep the color tables and a copy of the last accepted catalog, and do not count them as cache. Without the copy, a blocked look would be drawn again and an older `revision` accepted.
 - **Sound:** A loaded look cannot follow the sound, because no flash check in the app has seen its colors.
 - **Offline without a catalog:** Only the built-in looks appear, with no error message.
+- **Slow network:** An export waits at most 3 seconds for a new catalog and then goes on with the stored one. A download that takes longer than 20 seconds in all is given up, and its connection closed.
+- **Stored catalog cannot be read:** The app goes on without it, so an export never fails because of it. Until the next catalog arrives, no look is blocked.
 - **Color table fails to load:** The tile shows the unchanged picture, and a tap tries again.
 - **Memory:** One decoded table takes 575 KB on iOS and 144 KB on Android. The app keeps only the most recently used ones in memory, for example eight.
 
@@ -102,7 +104,7 @@ Keeping the tables works because they are small: today's 12 looks take 221 KB to
 
 A draft stores the look's ID, version and hash, but no file path. The path changes with app updates on iOS, the hash never does.
 
-**Needed in stage 1:** The app skips an unknown effect without saying so (`videoEffectEntriesFromMeta`), but since #12580 it keeps the entry when someone changes the other effects in that draft. Before, the list was written back without it, and it was gone for good. Saved styles still lose such entries (`EffectStyle.fromJson`), and applying a style replaces every effect of the video, the unknown ones included.
+**Needed in stage 1:** The app skips an unknown effect without saying so (`videoEffectEntriesFromMeta`), but since #12580 it keeps the entry when someone changes the other effects in that draft. Before, the list was written back without it, and it was gone for good. A saved style does not lose one either: `EffectStyle.fromJson` skips it, but what is stored is never rewritten, so a version that knows it finds it again. Applying a style replaces every effect of the video, the unknown ones included.
 
 | Case | Behavior |
 | --- | --- |
@@ -116,6 +118,14 @@ A draft stores the look's ID, version and hash, but no file path. The path chang
 Animated stickers already ask this question at export (`MissingFilesRenderPrompt`). The same rules apply to saved effect styles and clips in the library.
 
 Published videos are not affected: the look is rendered into the video, and viewers need no file.
+
+### Blocking a look
+
+A block reaches a device with the next catalog, and holds for every render from then on. It does not reach back:
+
+- **A draft with a finished video** is posted as it is. The creator has seen that video, and rendering it again would change it without a word.
+- **Opening that draft in the editor** discards the finished video. The editor shows the video without the look and says so, and what is posted then matches.
+- **An entry needs only `id` and `state`** to block. An app that cannot read the rest, such as a newer `kind`, blocks it too.
 
 Device sync already has a place for drafts (`SyncItemKind.draft`), but only syncs sounds today. Once it covers drafts, different app versions will meet the same draft more often.
 
@@ -135,6 +145,7 @@ The app accepts a catalog only if all three points hold. Otherwise it keeps the 
 - **Backup key:** The app knows two public keys, one active and one in reserve. If we lose the active key, we go on publishing with the second. If it is stolen, only the next app release locks it out.
 - **Rolling back:** The old content is published again with a higher `revision`.
 - **Staging:** its own folder and its own key. Production builds reject the staging key.
+- **Old catalogs:** We accept that a device without a catalog, such as a fresh install, takes any revision we ever signed, and that a catalog never expires. Using that takes write access to the bucket, and all it brings back is an old list of our own looks. An expiry date would mean signing on a schedule, and looks that stop working when nobody does. Stage 2 has to look at this again, because there an old list can bring back a blocked shader.
 
 For color tables alone, HTTPS and the hash would be enough. We sign from the start anyway, because stage 2 loads shader text that runs on the device. That way, stolen write access to the bucket is not enough to replace it.
 
@@ -163,7 +174,7 @@ Files are never deleted, because drafts refer to them. A new look costs each per
 
 ### Order
 
-1. Keep unknown effects in drafts and saved styles instead of dropping them. Drafts do since #12580; saved styles are still open.
+1. Keep unknown effects in drafts and saved styles instead of dropping them. Done with #12580.
 2. Teach the app the prefix `divine.remoteLook.` and add one renderer per platform that draws any color table from a file.
 3. Add the catalog: download, checks, storage, and the tiles in the picker.
 4. Add the publish script, the staging folder and the staging key, and test one look end to end.
@@ -182,7 +193,7 @@ All paths are under `mobile/`.
 | Renderer on iOS and macOS | `ios/Runner/LookVideoEffect.swift`, shared by both | Registered in each `AppDelegate.swift`. Reads its table from the Flutter assets today |
 | Renderer on Android | `LookVideoEffect.kt` in `android/app/src/main/kotlin/co/openvine/app/videoeffects/` | Registered in `MainActivity.kt`. Reads its table from the Flutter assets today |
 | Picker tile | `lib/widgets/video_editor/effects_editor/video_editor_effects_bottom_bar.dart` | `shaders/look.frag` already draws any table, so stage 1 needs no preview images |
-| Reading drafts | `videoEffectEntriesFromMeta` in `lib/extensions/video_editor_history_extensions.dart` | Skips unknown effects; `videoEffectEntriesToMeta` beside it puts them back unchanged when the list is written. `EffectStyle.fromJson` still drops them for saved styles |
+| Reading drafts | `videoEffectEntriesFromMeta` in `lib/extensions/video_editor_history_extensions.dart` | Skips unknown effects; `videoEffectEntriesToMeta` beside it puts them back unchanged when the list is written. `EffectStyle.fromJson` skips them too, but nothing writes a saved style back |
 | Model for downloads | `lib/utils/animated_sticker.dart` | Shows the retry, stall and app-resume handling |
 
 Draw every loaded look through one native ID and pass the file path as a parameter at render time. A render that names an ID nobody registered fails, so registering each look on its own would tie rendering to the catalog.

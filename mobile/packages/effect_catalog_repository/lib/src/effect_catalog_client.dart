@@ -10,6 +10,8 @@ import 'package:http/http.dart' as http;
 class EffectCatalogClient {
   /// Creates a client for the catalog published in the folder [baseUrl], an
   /// address without a slash at the end.
+  ///
+  /// A download that takes longer than [timeout] in all is given up.
   EffectCatalogClient({
     required String baseUrl,
     required http.Client httpClient,
@@ -43,18 +45,35 @@ class EffectCatalogClient {
       _download('files/$tableHash.png', maxBytes: maxTableBytes);
 
   Future<Uint8List> _download(String file, {required int maxBytes}) async {
+    final ended = Completer<void>();
     try {
-      return await _read(file, maxBytes: maxBytes).timeout(_timeout);
+      return await _read(
+        file,
+        maxBytes: maxBytes,
+        abortTrigger: ended.future,
+      ).timeout(_timeout);
     } on EffectCatalogDownloadException {
       rethrow;
     } on Exception catch (error) {
       throw EffectCatalogDownloadException('$file: ${error.runtimeType}');
+    } finally {
+      // The timeout only stops the wait. This closes the connection too, which
+      // a stalled or slow server would otherwise keep open.
+      ended.complete();
     }
   }
 
-  Future<Uint8List> _read(String file, {required int maxBytes}) async {
+  Future<Uint8List> _read(
+    String file, {
+    required int maxBytes,
+    required Future<void> abortTrigger,
+  }) async {
     final response = await _httpClient.send(
-      http.Request('GET', Uri.parse('$_baseUrl/$file')),
+      http.AbortableRequest(
+        'GET',
+        Uri.parse('$_baseUrl/$file'),
+        abortTrigger: abortTrigger,
+      ),
     );
     if (response.statusCode != 200) {
       throw EffectCatalogDownloadException(
