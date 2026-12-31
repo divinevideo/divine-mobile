@@ -537,10 +537,11 @@ An RSVP sticker publishes a NIP-52 time-based calendar event
 a poll: when it cannot be published, the video is not published either. Its
 `d` tag is chosen when the sticker is made and kept in the draft, so
 publishing the video again, as an edit does, replaces the event and keeps the
-RSVPs on it. Both the event and each RSVP are addressable, so each is
-published only after the version it replaces was read from every relay with
-`NostrClient.readCurrentVersion`; a read that does not hear every relay stops
-the publish.
+RSVPs on it. Both the event and each RSVP are addressable, so each is stamped
+after the version it replaces, read with `NostrClient.readCurrentVersion`. A
+read that does not hear every relay stops an RSVP, but not the event: the
+sticker holds the whole event, so nothing is lost, and stopping it would keep
+the video from being posted. The event is then stamped now.
 
 | Tag | Format | Description |
 |-----|--------|-------------|
