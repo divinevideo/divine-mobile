@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:account_state_repository/account_state_repository.dart';
 import 'package:badge_repository/badge_repository.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
@@ -436,6 +437,7 @@ void main() {
               const PagedQueryResult(events: [], isComplete: true, pages: 1),
         );
         final publicRepository = BadgeRepository(
+          createAccountState: AccountStateRepository.new,
           nostrClient: client,
           sharedPreferences: createMockSharedPreferences(),
           currentPubkey: () => null,

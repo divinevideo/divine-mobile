@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:account_state_repository/account_state_repository.dart';
+import 'package:account_state/account_state.dart';
 import 'package:badge_repository/src/badge_account_state_closed_exception.dart';
 import 'package:badge_repository/src/nip58_badge_models.dart';
 import 'package:nostr_client/nostr_client.dart';
@@ -15,16 +15,39 @@ class BadgeDismissalSyncException implements Exception {
   String toString() => 'BadgeDismissalSyncException: $message';
 }
 
+/// Creates the synced state of the account [pubkey] with the given storage
+/// settings. `AccountStateRepository.new` has this signature.
+typedef BadgeAccountStateFactory =
+    AccountState Function({
+      required NostrClient nostrClient,
+      required SharedPreferences sharedPreferences,
+      required String pubkey,
+      required NostrSigner Function() signer,
+      required String namespace,
+      required String payloadEntriesKey,
+      required String entryValueKey,
+      required String cacheKeyPrefix,
+    });
+
 /// Compatibility facade for the original encrypted badge namespace and schema.
 class BadgeDismissalSync {
   BadgeDismissalSync({
     required NostrClient client,
     required SharedPreferences preferences,
     required NostrSigner Function() signer,
+    required BadgeAccountStateFactory createAccountState,
     this.onAccountCreated,
   }) : _client = client,
        _preferences = preferences,
-       _signer = signer;
+       _signer = signer,
+       _createAccountState = createAccountState;
+
+  // Installed apps and other devices already use these values: changing one
+  // brings back every badge the user has dismissed.
+  static const _namespace = 'divine:badge-dismissals';
+  static const _payloadEntriesKey = 'decisions';
+  static const _entryValueKey = 'hidden';
+  static const _cacheKeyPrefix = 'badge_dismissal_event_';
 
   /// Registers the exact owner's local write drain before any account work.
   final void Function(String owner, Future<void> Function() close)?
@@ -33,7 +56,8 @@ class BadgeDismissalSync {
   final NostrClient _client;
   final SharedPreferences _preferences;
   final NostrSigner Function() _signer;
-  final _accounts = <String, AccountStateRepository>{};
+  final BadgeAccountStateFactory _createAccountState;
+  final _accounts = <String, AccountState>{};
 
   final _closedOwners = <String>{};
   final _compatibilityWrites = <String, Set<Future<void>>>{};
@@ -41,21 +65,21 @@ class BadgeDismissalSync {
 
   bool _isClosed(String pubkey) => _closed || _closedOwners.contains(pubkey);
 
-  AccountStateRepository _account(String pubkey) {
+  AccountState _account(String pubkey) {
     if (_isClosed(pubkey)) {
       throw StateError('Badge account state is closed');
     }
     final existing = _accounts[pubkey];
     if (existing != null) return existing;
-    final account = AccountStateRepository(
+    final account = _createAccountState(
       nostrClient: _client,
       sharedPreferences: _preferences,
       pubkey: pubkey,
       signer: _signer,
-      namespace: 'divine:badge-dismissals',
-      payloadEntriesKey: 'decisions',
-      entryValueKey: 'hidden',
-      cacheKeyPrefix: 'badge_dismissal_event_',
+      namespace: _namespace,
+      payloadEntriesKey: _payloadEntriesKey,
+      entryValueKey: _entryValueKey,
+      cacheKeyPrefix: _cacheKeyPrefix,
     );
     _accounts[pubkey] = account;
     onAccountCreated?.call(pubkey, () => _closeAccount(pubkey));
@@ -88,7 +112,7 @@ class BadgeDismissalSync {
     }
   }
 
-  Set<String> _hidden(AccountStateRepository account) => {
+  Set<String> _hidden(AccountState account) => {
     for (final entry in account.values.entries)
       if (entry.value == true) entry.key,
   };

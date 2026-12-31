@@ -1,0 +1,8 @@
+# Frozen baseline (#12167): repositories that depend on another repository, as
+# `owner:target`. The owner is a package, or a file under mobile/lib. Generated
+# by scripts/check_repository_dependencies.sh; entries may only disappear.
+# docs/ARCHITECTURE.md says what removes each one. List the sites from mobile/
+# with: dart scripts/lib/repository_dependency_detector.dart . --detail
+curation_repository:likes_repository
+lib/repositories/remix_consent_repository.dart:ProfileReader
+lib/repositories/subtitle_repository.dart:VideosRepository

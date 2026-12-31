@@ -21,7 +21,6 @@ import 'package:notification_repository/src/blocked_notification_filter.dart';
 import 'package:notification_repository/src/comment_like_cache_codec.dart';
 import 'package:notification_repository/src/local_notification_source.dart';
 import 'package:notification_repository/src/notification_page.dart';
-import 'package:profile_repository/profile_repository.dart';
 // Hide rxdart's `NotificationKind` (a stream-event enum) to avoid clashing
 // with the domain `NotificationKind` from `models`.
 import 'package:rxdart/rxdart.dart' hide NotificationKind;
@@ -43,6 +42,11 @@ typedef AuthHeadersProvider =
       String method, {
       String? body,
     });
+
+/// Reads the profiles of [pubkeys], keyed by pubkey; one that is not found is
+/// left out. `ProfileRepository.fetchBatchProfiles` has this signature.
+typedef NotificationProfilesReader =
+    Future<Map<String, UserProfile>> Function({required List<String> pubkeys});
 
 /// Maximum length for comment preview text before truncation.
 ///
@@ -252,7 +256,7 @@ const _pageSize = 20;
 ///
 /// Responsibilities:
 /// 1. Fetch raw notifications via [FunnelcakeApiClient.getNotifications]
-/// 2. Batch-fetch profiles via [ProfileRepository.fetchBatchProfiles]
+/// 2. Batch-fetch profiles via the injected [NotificationProfilesReader]
 /// 3. Fetch video metadata via [FunnelcakeApiClient.getVideosByIds], falling
 ///    back to [FunnelcakeApiClient.getVideoStats], with a short in-memory
 ///    cache
@@ -276,7 +280,7 @@ class NotificationRepository {
   /// and disposes it.
   NotificationRepository({
     required FunnelcakeApiClient funnelcakeApiClient,
-    required ProfileRepository profileRepository,
+    required NotificationProfilesReader fetchProfiles,
     required NotificationsDao notificationsDao,
     required String userPubkey,
     FunnelcakeApiClient? videoMetadataApiClient,
@@ -293,7 +297,7 @@ class NotificationRepository {
     this.localNotifications,
   }) : _funnelcakeApiClient = funnelcakeApiClient,
        _videoMetadataApiClient = videoMetadataApiClient ?? funnelcakeApiClient,
-       _profileRepository = profileRepository,
+       _fetchProfiles = fetchProfiles,
        _notificationsDao = notificationsDao,
        _userPubkey = userPubkey,
        _blockFilter = blockFilter,
@@ -333,7 +337,7 @@ class NotificationRepository {
 
   final FunnelcakeApiClient _funnelcakeApiClient;
   final FunnelcakeApiClient _videoMetadataApiClient;
-  final ProfileRepository _profileRepository;
+  final NotificationProfilesReader _fetchProfiles;
   final Map<String, _CachedVideoMetadata> _videoMetadataCache = {};
   final NotificationsDao _notificationsDao;
   final String _userPubkey;
@@ -684,7 +688,7 @@ class NotificationRepository {
 
   /// Re-seeds every live filtered feed that has not fetched yet.
   ///
-  /// The repository is constructed when [ProfileRepository] becomes
+  /// The repository is constructed when the app's profile repository becomes
   /// available, which on a cold start can land after the inbox has already
   /// mounted its tabs — so hydration finishes with the filtered feeds
   /// already minted and empty.
@@ -1258,7 +1262,7 @@ class NotificationRepository {
 
       final profilesFuture = pubkeys.isEmpty
           ? Future.value(<String, UserProfile>{})
-          : _profileRepository.fetchBatchProfiles(pubkeys: pubkeys);
+          : _fetchProfiles(pubkeys: pubkeys);
       final videosFuture = _fetchVideoMetadata(eventIds);
       final (profiles, videoMetadata) = await (
         profilesFuture,
@@ -2435,9 +2439,7 @@ class NotificationRepository {
     final pubkeys = raw.map((n) => n.sourcePubkey).toSet().toList();
     final eventIds = _videoMetadataEventIds(raw);
 
-    final profilesFuture = _profileRepository.fetchBatchProfiles(
-      pubkeys: pubkeys,
-    );
+    final profilesFuture = _fetchProfiles(pubkeys: pubkeys);
     final videosFuture = _fetchVideoMetadata(eventIds);
     final (profiles, videoMetadata) = await (profilesFuture, videosFuture).wait;
 

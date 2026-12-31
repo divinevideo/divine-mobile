@@ -352,7 +352,7 @@ BlueskyCrosspostRepository blueskyCrosspostRepository(Ref ref) {
   }
   return BlueskyCrosspostRepository(
     apiClient: ref.watch(crosspostApiClientProvider),
-    profileRepository: profileRepository,
+    lookupUsername: profileRepository.lookupUsernameByPubkey,
   );
 }
 

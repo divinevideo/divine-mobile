@@ -1,0 +1,29 @@
+# ABOUTME: CI workflow for the account_state package.
+# ABOUTME: Runs tests, formatting, and analysis only when account_state files change.
+
+name: Account State CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/packages/account_state/**"
+      - ".github/workflows/account_state.yaml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "mobile/packages/account_state/**"
+      - ".github/workflows/account_state.yaml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: VeryGoodOpenSource/very_good_workflows/.github/workflows/flutter_package.yml@v2
+    with:
+      run_bloc_lint: true
+      working_directory: "mobile/packages/account_state"
+      flutter_version: "3.50.3"
+      min_coverage: 100

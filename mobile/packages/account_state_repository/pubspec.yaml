@@ -8,6 +8,8 @@ environment:
   sdk: ^3.11.0
 
 dependencies:
+  account_state:
+    path: ../account_state
   db_client:
     path: ../db_client
   nostr_client:

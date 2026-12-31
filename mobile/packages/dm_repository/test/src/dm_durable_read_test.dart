@@ -892,7 +892,7 @@ void main() {
               directMessagesDao: db.directMessagesDao,
               conversationsDao: db.conversationsDao,
               userPubkey: owner,
-              accountStateRepository: state,
+              accountState: state,
             );
         final first = create(firstDb, firstState);
         final second = create(secondDb, secondState);

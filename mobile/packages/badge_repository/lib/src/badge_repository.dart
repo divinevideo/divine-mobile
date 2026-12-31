@@ -373,6 +373,7 @@ class BadgeRepository {
     required BadgeCurrentPubkeyReader currentPubkey,
     required BadgeEventSigner signEvent,
     required NostrSigner Function() signer,
+    required BadgeAccountStateFactory createAccountState,
     BadgeHiddenPubkeyReader? isHiddenPubkey,
     EventVerifyWorkerSpawner? discoveryVerifierSpawner,
     Iterable<String> discoveryIssuerPubkeys = const [],
@@ -394,6 +395,7 @@ class BadgeRepository {
          client: nostrClient,
          preferences: sharedPreferences,
          signer: signer,
+         createAccountState: createAccountState,
          onAccountCreated: onAccountCreated,
        ),
        _definitionRelayUrl = definitionRelayUrl {

@@ -42,6 +42,12 @@ class BlueskyCrosspostAccountStatus extends Equatable {
   ];
 }
 
+/// Looks up which Divine username an account holds.
+/// `ProfileRepository.lookupUsernameByPubkey` has this signature.
+typedef DivineUsernameReader = Future<DivineUsernameLookup> Function({
+  required String pubkeyHex,
+});
+
 /// Coordinates keycast ATProto status with Divine username ownership lookup.
 ///
 /// The divine-name-server lookup is intentional permanent redundancy alongside
@@ -51,12 +57,12 @@ class BlueskyCrosspostAccountStatus extends Equatable {
 class BlueskyCrosspostRepository {
   const BlueskyCrosspostRepository({
     required CrosspostApiClient apiClient,
-    required ProfileRepository profileRepository,
+    required DivineUsernameReader lookupUsername,
   }) : _apiClient = apiClient,
-       _profileRepository = profileRepository;
+       _lookupUsername = lookupUsername;
 
   final CrosspostApiClient _apiClient;
-  final ProfileRepository _profileRepository;
+  final DivineUsernameReader _lookupUsername;
 
   Future<BlueskyCrosspostAccountStatus> loadStatus({
     required String pubkey,
@@ -111,9 +117,7 @@ class BlueskyCrosspostRepository {
 
   Future<({UsernameClaimStatus status, String? username})>
   _lookupUsernameClaimStatus(String pubkey) async {
-    final lookup = await _profileRepository.lookupUsernameByPubkey(
-      pubkeyHex: pubkey,
-    );
+    final lookup = await _lookupUsername(pubkeyHex: pubkey);
     return switch (lookup) {
       DivineUsernameFound(:final canonical) => (
         status: UsernameClaimStatus.claimed,

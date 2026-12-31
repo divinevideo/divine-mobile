@@ -6,19 +6,31 @@ import 'dart:math' show min;
 
 import 'package:clock/clock.dart';
 import 'package:models/models.dart';
-import 'package:openvine/repositories/profile_visits_repository.dart';
+import 'package:openvine/repositories/profile_playback_history.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+/// Watches the newest videos by a group of authors, newest first.
+/// `VideosRepository.watchVideosByAuthors` has this signature.
+typedef AuthorVideosWatcher = Stream<List<VideoEvent>> Function({
+  required List<String> authorPubkeys,
+  void Function(AuthorVideoRevision)? onDiscardedRevision,
+  int limit,
+  int? publishedAfter,
+  int? until,
+});
+
 class NewProfileVideosRepository {
+  /// [videos] is called for each page, so nothing it creates starts before an
+  /// author has playback history.
   NewProfileVideosRepository({
-    required ProfileVisitsRepository history,
-    required VideosRepository Function() videos,
+    required ProfilePlaybackHistory history,
+    required AuthorVideosWatcher Function() videos,
   }) : _history = history,
        _videos = videos;
 
-  final ProfileVisitsRepository _history;
-  final VideosRepository Function() _videos;
+  final ProfilePlaybackHistory _history;
+  final AuthorVideosWatcher Function() _videos;
   final _entries = <String, _Author>{};
   final _queued = <String>{};
   static const _pageSize = 100;
@@ -238,7 +250,7 @@ class NewProfileVideosRepository {
         var page = <VideoEvent>[];
         int? oldest;
         final discarded = <AuthorVideoRevision>[];
-        final snapshots = _videos().watchVideosByAuthors(
+        final snapshots = _videos()(
           onDiscardedRevision: discarded.add,
           authorPubkeys: active.keys.toList(),
           limit: _pageSize,

@@ -1,3 +1,4 @@
+import 'package:account_state_repository/account_state_repository.dart';
 import 'package:badge_repository/badge_repository.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -62,6 +63,7 @@ void main() {
 
     BadgeRepository buildRepository({BadgeEventSigner? signEvent}) =>
         BadgeRepository(
+          createAccountState: AccountStateRepository.new,
           nostrClient: client,
           sharedPreferences: preferences,
           currentPubkey: () => account,
