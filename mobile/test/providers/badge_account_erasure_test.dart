@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:account_state_repository/account_state_repository.dart';
 import 'package:badge_repository/badge_repository.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -130,6 +131,7 @@ void main() {
             '4' * 64,
           ]);
           final reopened = BadgeRepository(
+            createAccountState: AccountStateRepository.new,
             nostrClient: client,
             sharedPreferences: prefs,
             currentPubkey: () => owner,

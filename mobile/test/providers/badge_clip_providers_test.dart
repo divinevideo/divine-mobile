@@ -1,3 +1,4 @@
+import 'package:account_state_repository/account_state_repository.dart';
 import 'package:badge_repository/badge_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -135,6 +136,7 @@ void main() {
           when(api.getBadgeDiscovery).thenAnswer((_) async => cards);
           SharedPreferences.setMockInitialValues({});
           final repository = BadgeRepository(
+            createAccountState: AccountStateRepository.new,
             nostrClient: _Client(),
             sharedPreferences: await SharedPreferences.getInstance(),
             currentPubkey: () => null,

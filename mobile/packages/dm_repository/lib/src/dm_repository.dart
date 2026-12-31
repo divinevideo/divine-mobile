@@ -9,7 +9,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:account_state_repository/account_state_repository.dart';
+import 'package:account_state/account_state.dart';
 import 'package:crypto/crypto.dart';
 import 'package:db_client/db_client.dart';
 import 'package:dm_repository/src/build_mode.dart';
@@ -728,7 +728,7 @@ class DmRepository {
     RemovedConversationsDao? removedConversationsDao,
     RemovedMessageIdsDao? removedMessageIdsDao,
     DmSyncState? syncState,
-    AccountStateRepository? accountStateRepository,
+    AccountState? accountState,
     void Function(String owner, Future<void> Function() close)?
     onReadOwnerCreated,
     NIP17MessageService? messageService,
@@ -789,7 +789,7 @@ class DmRepository {
        _removedConversationsDao = removedConversationsDao,
        _removedMessageIdsDao = removedMessageIdsDao,
        _syncState = syncState,
-       _accountStateRepository = accountStateRepository,
+       _accountState = accountState,
        _readStateWriter = DmReadStateWriter(
          conversations: conversationsDao,
          syncState: syncState,
@@ -992,12 +992,12 @@ class DmRepository {
 
   /// Fences this provider's local read actions and drains issued writes.
   Future<void> closeLocalReadState() => _readStateWriter.close();
-  final AccountStateRepository? _accountStateRepository;
+  final AccountState? _accountState;
   StreamSubscription<Map<String, Object?>>? _dismissalSubscription;
   Future<void> _dismissalTail = Future<void>.value();
 
   void _listenForDismissals() {
-    final state = _accountStateRepository;
+    final state = _accountState;
     if (state == null || state.pubkey != _ownerPubkey) return;
     _dismissalSubscription ??= state.changes.listen((_) {
       unawaited(_applyAccountDismissals());
@@ -1010,7 +1010,7 @@ class DmRepository {
     String? ownerPubkey,
     bool migrateLegacy = true,
   }) {
-    final state = _accountStateRepository;
+    final state = _accountState;
     final owner = ownerPubkey ?? _ownerPubkey;
     if (state == null ||
         owner == null ||
@@ -15386,7 +15386,7 @@ class DmRepository {
     }
     final lease = _readLease(owner);
     if (!lease.isCurrent) return false;
-    final state = _accountStateRepository;
+    final state = _accountState;
     if (state != null && state.pubkey != owner) {
       throw StateError('Dismissal state belongs to another account');
     }
@@ -15830,7 +15830,7 @@ class DmRepository {
     if (row == null || !row.isRead || (row.lastReadTimestamp ?? 0) < cursor) {
       return false;
     }
-    final state = _accountStateRepository;
+    final state = _accountState;
     final tuple = _participantTupleKey(row.participantPubkeys);
     return state == null || tuple == null || !state.contains(tuple);
   }
@@ -15843,8 +15843,7 @@ class DmRepository {
     required String? ownerPubkey,
   }) async {
     final owner = ownerPubkey;
-    if (owner == null ||
-        (_syncState == null && _accountStateRepository == null)) {
+    if (owner == null || (_syncState == null && _accountState == null)) {
       return _conversationsDao.applyReadCursor(
         id,
         readAt,
@@ -15870,7 +15869,7 @@ class DmRepository {
       if (_syncState != null && retained == cursor) {
         known = _syncState.readBoundaryMessageIds(owner, tuple);
       }
-      final state = _accountStateRepository;
+      final state = _accountState;
       if (state != null && state.pubkey == owner) {
         final value = state.value(tuple);
         if (value is Map &&

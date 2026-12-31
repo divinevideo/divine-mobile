@@ -4,6 +4,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:account_state_repository/account_state_repository.dart';
 import 'package:badge_repository/badge_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nostr_client/nostr_client.dart';
@@ -112,6 +113,7 @@ void main() {
         addTearDown(client.dispose);
         SharedPreferences.setMockInitialValues({});
         final repository = BadgeRepository(
+          createAccountState: AccountStateRepository.new,
           nostrClient: client,
           sharedPreferences: await SharedPreferences.getInstance(),
           currentPubkey: () => null,
@@ -137,6 +139,7 @@ void main() {
         expect(await repository.loadAcceptedHolders(coordinate), {member});
 
         final signedIn = BadgeRepository(
+          createAccountState: AccountStateRepository.new,
           nostrClient: client,
           sharedPreferences: await SharedPreferences.getInstance(),
           currentPubkey: () => member,

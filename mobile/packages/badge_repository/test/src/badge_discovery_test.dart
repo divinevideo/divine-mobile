@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:account_state_repository/account_state_repository.dart';
 import 'package:badge_repository/badge_repository.dart';
 import 'package:clock/clock.dart' as app_clock;
 import 'package:fake_async/fake_async.dart';
@@ -94,6 +95,7 @@ void main() {
     List<String> pinnedIssuers = const [],
     Stopwatch Function()? stopwatchFactory,
   }) async => BadgeRepository(
+    createAccountState: AccountStateRepository.new,
     nostrClient: client,
     sharedPreferences: await SharedPreferences.getInstance(),
     currentPubkey: () => null,

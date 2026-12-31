@@ -8,7 +8,8 @@ environment:
   sdk: ^3.11.0
 
 dependencies:
-  account_state_repository:
+  account_state:
+    path: ../account_state
   characters: ^1.4.1
   crypto: ^3.0.7
   db_client:
@@ -27,6 +28,8 @@ dependencies:
     path: ../unified_logger
 
 dev_dependencies:
+  account_state_repository:
+    path: ../account_state_repository
   broken_fake_guard:
     path: ../broken_fake_guard
   drift: ^2.34.0
