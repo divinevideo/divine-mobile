@@ -391,5 +391,84 @@ void main() {
         unawaited(resumes.close());
       });
     });
+
+    test('keeps waiting when the app resumes before the prompt is due', () {
+      fakeAsync((async) {
+        final firstFrames = StreamController<FeedFirstFrameMetric>.broadcast(
+          sync: true,
+        );
+        final sessions = StreamController<FeedPlaybackSessionMetric>.broadcast(
+          sync: true,
+        );
+        final resumes = StreamController<void>.broadcast(sync: true);
+        final gate = FirstPlaybackPushPromptGate(
+          firstFrames: firstFrames.stream,
+          sessions: sessions.stream,
+          now: async.getClock(DateTime(2026, 12, 30)).now,
+          isInForeground: () => true,
+          foregroundResumes: resumes.stream,
+        );
+
+        var completed = false;
+        unawaited(
+          gate
+              .waitForPrompt(cancel: Completer<void>().future)
+              .then((_) => completed = true),
+        );
+        resumes.add(null);
+        async.flushMicrotasks();
+        expect(completed, isFalse);
+
+        sessions.add(_session(FeedPlaybackSessionOutcome.played));
+        async.flushMicrotasks();
+        expect(completed, isTrue);
+
+        gate.dispose();
+        unawaited(firstFrames.close());
+        unawaited(sessions.close());
+        unawaited(resumes.close());
+      });
+    });
+
+    test('holds a wait that starts in the background after playback until the '
+        'app resumes', () {
+      fakeAsync((async) {
+        final firstFrames = StreamController<FeedFirstFrameMetric>.broadcast(
+          sync: true,
+        );
+        final sessions = StreamController<FeedPlaybackSessionMetric>.broadcast(
+          sync: true,
+        );
+        final resumes = StreamController<void>.broadcast(sync: true);
+        var inForeground = false;
+        final gate = FirstPlaybackPushPromptGate(
+          firstFrames: firstFrames.stream,
+          sessions: sessions.stream,
+          now: async.getClock(DateTime(2026, 12, 30)).now,
+          isInForeground: () => inForeground,
+          foregroundResumes: resumes.stream,
+        );
+        sessions.add(_session(FeedPlaybackSessionOutcome.played));
+
+        var completed = false;
+        unawaited(
+          gate
+              .waitForPrompt(cancel: Completer<void>().future)
+              .then((_) => completed = true),
+        );
+        async.flushMicrotasks();
+        expect(completed, isFalse);
+
+        inForeground = true;
+        resumes.add(null);
+        async.flushMicrotasks();
+        expect(completed, isTrue);
+
+        gate.dispose();
+        unawaited(firstFrames.close());
+        unawaited(sessions.close());
+        unawaited(resumes.close());
+      });
+    });
   });
 }
