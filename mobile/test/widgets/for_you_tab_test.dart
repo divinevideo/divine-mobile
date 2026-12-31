@@ -410,7 +410,7 @@ void main() {
         expect(error.$2['error_message'], isNot(contains('https://')));
       });
 
-      testWidgets('finishes a retry after a failure when its videos arrive', (
+      testWidgets('finishes a reload after a failure when its videos arrive', (
         tester,
       ) async {
         await pumpTab(tester);
@@ -422,7 +422,7 @@ void main() {
         expect(eventNames(), ['feed_load_started']);
 
         pages.last.complete(
-          VideoFeedState(videos: [_video('retried')], hasMoreContent: false),
+          VideoFeedState(videos: [_video('reloaded')], hasMoreContent: false),
         );
         await tester.pumpAndSettle();
         expect(eventNames(), [

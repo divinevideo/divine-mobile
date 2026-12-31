@@ -593,7 +593,7 @@ void main() {
         expect(error.$2['error_message'], isNot(contains('https://')));
       });
 
-      testWidgets('finishes a retry after a failure when its videos arrive', (
+      testWidgets('finishes a reload after a failure when its videos arrive', (
         tester,
       ) async {
         await pumpTab(tester);
