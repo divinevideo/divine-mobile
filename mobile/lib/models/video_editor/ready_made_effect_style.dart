@@ -3,7 +3,50 @@
 
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_style.dart';
+import 'package:openvine/models/video_editor/remote_look.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show VideoEffectType;
+
+/// An effect of a ready-made style: how strong it is, from 0 to 1, and for a
+/// look of the effect catalog the version the style shows.
+typedef ReadyMadeEffect = ({
+  EditorEffectType type,
+  double intensity,
+  RemoteLook? remoteLook,
+});
+
+/// How long the video is that the windows of [readyMadeEffectStyle] are laid
+/// out on. Only an intro and an outro have one, and keep their length on any
+/// other video; see [EffectStyle.placedOn].
+const Duration _videoEnd = Duration(seconds: 6);
+
+/// The style that puts [effects] on a video: an intro at its start, an outro at
+/// its end, and any other over all of it. [id] starts the ids of its effects,
+/// which are new again on every video.
+EffectStyle readyMadeEffectStyle(String id, List<ReadyMadeEffect> effects) =>
+    EffectStyle(
+      videoEnd: _videoEnd,
+      effects: [
+        for (final (:type, :intensity, :remoteLook) in effects)
+          _readyMadeEffect('$id-${type.name}', type, intensity, remoteLook),
+      ],
+    );
+
+EditorVideoEffect _readyMadeEffect(
+  String id,
+  EditorEffectType type,
+  double intensity,
+  RemoteLook? remoteLook,
+) {
+  final window = defaultVideoEffectWindow(type, timelineEnd: _videoEnd);
+  return EditorVideoEffect.of(
+    id: id,
+    type: type,
+    intensity: intensity,
+    remoteLook: remoteLook,
+    startTime: window.startTime,
+    endTime: window.endTime,
+  );
+}
 
 /// A mix of effects the app brings along, for a creator who knows the mood
 /// they want but not which of the many effects make it.
@@ -12,6 +55,8 @@ import 'package:pro_video_editor/pro_video_editor.dart' show VideoEffectType;
 /// video the same way, and its effects can be changed or taken off one by one
 /// afterwards. None flashes, as a creator who taps a mood does not expect the
 /// content warning a flashing effect brings.
+///
+/// The effect catalog brings more of them; see `effectStyleOfMix`.
 enum ReadyMadeEffectStyle {
   /// A tape from an old camcorder: worn VHS with light leaking in, REC and the
   /// date in the corners.
@@ -39,29 +84,11 @@ enum ReadyMadeEffectStyle {
   /// A comic panel with speed lines rushing in.
   comicAction;
 
-  /// How long the video is that the windows of [style] are laid out on. Only
-  /// an intro and an outro have one, and keep their length on any other video;
-  /// see [EffectStyle.placedOn].
-  static const Duration _videoEnd = Duration(seconds: 6);
-
   /// The effects of the mix, to put on a video.
-  EffectStyle get style => EffectStyle(
-    videoEnd: _videoEnd,
-    effects: [
-      for (final (type, intensity) in _mix)
-        EditorVideoEffect.of(
-          id: '$name-${type.name}',
-          type: type,
-          intensity: intensity,
-          startTime: type.placement == EditorEffectPlacement.ending
-              ? _videoEnd - introOutroEffectDuration
-              : null,
-          endTime: type.placement == EditorEffectPlacement.opening
-              ? introOutroEffectDuration
-              : null,
-        ),
-    ],
-  );
+  EffectStyle get style => readyMadeEffectStyle(name, [
+    for (final (type, intensity) in _mix)
+      (type: type, intensity: intensity, remoteLook: null),
+  ]);
 
   /// The effects of the mix with how strong each is, from 0 to 1.
   List<(EditorEffectType, double)> get _mix => switch (this) {

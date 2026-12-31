@@ -1,5 +1,5 @@
-// ABOUTME: The catalog of color looks Divine publishes without an app release
-// ABOUTME: (#12572), and the folder their color tables are kept in.
+// ABOUTME: The catalog of color looks and effect mixes Divine publishes without
+// ABOUTME: an app release (#12572, #12855), and the folder of the color tables.
 
 import 'dart:io';
 
