@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
@@ -13,6 +14,16 @@ import 'package:verifier_client/verifier_client.dart';
 
 class _MockIdentityClaimsRepository extends Mock
     implements IdentityClaimsRepository {}
+
+class _RecordingObserver extends BlocObserver {
+  final errors = <Object>[];
+
+  @override
+  void onError(BlocBase<dynamic> bloc, Object error, StackTrace stackTrace) {
+    errors.add(error);
+    super.onError(bloc, error, stackTrace);
+  }
+}
 
 const _pubkey =
     '1111111111111111111111111111111111111111111111111111111111111111';
@@ -989,6 +1000,28 @@ void main() {
         removed.complete(const []);
 
         await remove;
+      });
+
+      test('logs why the unlink failed after the page was left', () async {
+        final observer = _RecordingObserver();
+        final previousObserver = Bloc.observer;
+        Bloc.observer = observer;
+        addTearDown(() => Bloc.observer = previousObserver);
+        final unlink = Completer<List<List<String>>>();
+        when(() => repository.removeClaim(any())).thenAnswer(
+          (_) => unlink.future,
+        );
+        final cubit = build();
+        await cubit.load();
+
+        final remove = cubit.removeClaim(_twitter);
+        await cubit.close();
+        unlink.completeError(
+          const IdentityClaimReadException('relays went quiet'),
+        );
+        await remove;
+
+        expect(observer.errors, [isA<IdentityClaimReadException>()]);
       });
     });
 

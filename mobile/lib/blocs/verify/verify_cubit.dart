@@ -256,8 +256,8 @@ class VerifyCubit extends Cubit<VerifyState> {
         ),
       );
     } on Object catch (error, stackTrace) {
-      if (isClosed) return;
       addError(error, stackTrace);
+      if (isClosed) return;
       emit(
         state.copyWith(
           clearRemoving: true,
