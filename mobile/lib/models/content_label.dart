@@ -100,7 +100,8 @@ enum ContentLabel {
       'nsfw' => 'nudity',
       'offensive' || 'hate-speech' => 'hate',
       'recreational-drug' => 'drugs',
-      'weapon' => 'violence',
+      'weapon' || 'weapons' => 'violence',
+      'medical' => 'content-warning',
       _ => normalized,
     };
 

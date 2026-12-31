@@ -452,6 +452,45 @@ void main() {
       );
     });
 
+    group("a trusted labeler's label for an adult who shows nudity", () {
+      setUp(() async {
+        await ageVerification.setAdultContentVerified(true);
+        await contentFilterService.setPreference(
+          ContentLabel.nudity,
+          ContentFilterPreference.show,
+        );
+      });
+
+      EffectiveContentFilterDecision decideLabeled(String value) {
+        final sources = resolveEffectiveContentLabelSources(
+          _video(sha256: 'hash'),
+          moderationLabelService: _FakeModerationLabelService(
+            byHash: {
+              'hash': [_label(value)],
+            },
+          ),
+        );
+        return decide(creator: sources.creator, trusted: sources.trusted);
+      }
+
+      test('weapons counts as violence, which is always hidden', () {
+        final decision = decideLabeled('weapons');
+
+        expect(decision.hiddenLabels, equals({ContentLabel.violence}));
+        expect(
+          decision.hideReason,
+          equals(ContentFilterHideReason.alwaysFiltered),
+        );
+      });
+
+      test('medical counts as Sensitive Content, which warns', () {
+        final decision = decideLabeled('medical');
+
+        expect(decision.preference, equals(ContentFilterPreference.warn));
+        expect(decision.warnLabels, equals([ContentLabel.other.value]));
+      });
+    });
+
     test('treats a reason-less creator warning as Sensitive Content, not '
         'nudity', () {
       final decision = decide(creator: ['content-warning']);
