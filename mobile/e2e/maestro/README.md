@@ -218,7 +218,6 @@ bar, its own action rows, and no record button at all.
 | `camera_settings_button` | ✅ | ✅ | — |
 | `camera_dual_camera_button` | device | — | — |
 | `camera_color_mask_button` | device | — | — |
-| `camera_settings_button` | ✅ | ✅ | — |
 | `camera_rail_options_button` | ✅ | ✅ | — |
 
 The capture stack's rail opens **folded**: flash, the lens switch, aspect

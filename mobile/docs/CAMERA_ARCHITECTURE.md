@@ -1,7 +1,7 @@
 # Camera Architecture
 
 Status: Current
-Validated against: recorder code on `main` at `42518ed4a5` on 2026-12-30.
+Validated against: recorder code on `main` at `7350302a84` on 2026-12-31.
 
 How the video recorder is put together, from the route to the native camera. What each recorder mode offers the creator is in [`VIDEO_EDITOR_FEATURES.md`](VIDEO_EDITOR_FEATURES.md#getting-into-the-editor); the native microphone lifecycle and diagnostics are in the [`divine_camera` README](../packages/divine_camera/README.md).
 
@@ -164,7 +164,7 @@ Each stop is measured by the `recording_stop` performance trace, from the stop u
 | Slow motion | Yes | No | No | No | No | No |
 | Look and filters | Yes | Yes | No | Yes | No | No |
 
-The wheel (`VideoRecorderBottomBar`) leaves out Together for accounts whose direct messages are restricted, since its rooms run on them. It shows 60s only while `FF_SIXTY_SECOND_SERIES` (off by default) and posting into series (`canPostIntoSeriesProvider`) are both on, and never for a challenge or a video reply. A 60s recording begun before either was turned off keeps its mode until it is posted or discarded. After a switch on the wheel, `VideoRecorderModeHint` describes the new mode in one line above it for a few seconds.
+The wheel (`VideoRecorderBottomBar`) leaves out Together for accounts whose direct messages are restricted, since its rooms run on them. It shows 60s only while `FF_SIXTY_SECOND_SERIES` (off by default) and posting into series (`canPostIntoSeriesProvider`) are both on, and never for a challenge or a video reply. A 60s recording begun before either was turned off keeps its mode until it is posted or discarded.
 
 - **Capture** offers a sound and a color mask, which were the Lip Sync and Chroma Key modes until they moved in. The sound chip in the top bar picks a sound that plays during every take; it can only be picked or changed while the session has no clips, because the takes are synced to it, and the clips are muted before the editor opens, with the sound seeded as its own track. Remote record control is paused while the picker is open. The color mask button on the control rail is offered only where `ChromaKeyShader.isBackendSupported`, because at capture there is no unkeyed preview to fall back to. Turning it on opens its settings; while it is on the viewfinder is keyed live, every take carries the key as `captureChromaKey`, and stabilization, the ghost frame and the second camera are off. The mask is per take, so one session can mix masked and plain clips.
 - **Stop Motion** captures stills with `CameraService.capturePhoto`. [`StopMotionSessionStore`](../lib/services/video_recorder/stop_motion_session_store.dart) mirrors each still into the clip library as it is shot and hands the session to the clip manager on assemble. Its timer (off, 3 s, 5 s, 10 s) repeats instead of delaying a start (#6626): a shutter tap starts a loop that counts down, takes a still, beeps once it has landed and counts down again, with the screen kept awake. The next countdown starts only after the still lands, so a hand back in the scene is not in the frame. The loop ends on the next shutter tap, when the shot budget is full, when the app leaves the foreground, and on a mode switch, an assemble or navigation away. Every still taken stays in the session.
@@ -177,7 +177,7 @@ Switching between two recording modes discards the session's clips, which stay i
 
 ## Camera controls
 
-[`VideoRecorderCaptureActions`](../lib/widgets/video_recorder/modes/capture/video_recorder_capture_actions.dart) is the rail on the right of the viewfinder in Capture, Stop Motion and 60s. Folded it shows flash, flip and aspect ratio (on the front camera the flash is the screen: full brightness, with a white area around the viewfinder); unfolded it adds the timer, ghost frame, grid, second camera, stabilization, color mask and camera settings, each only where the mode and the camera offer it. The aspect ratio is locked once the session has clips.
+[`VideoRecorderCaptureActions`](../lib/widgets/video_recorder/modes/capture/video_recorder_capture_actions.dart) is the rail on the right of the viewfinder in Capture, Stop Motion and 60s. Folded it shows flash, flip and aspect ratio (on the front camera the flash is the screen: full brightness, with a white area around the viewfinder); unfolded it adds the timer, ghost frame, second camera, stabilization, color mask and camera settings, each only where the mode and the camera offer it. The aspect ratio is locked once the session has clips.
 
 ### Second camera
 
@@ -196,7 +196,7 @@ Takes are recorded at 60, 120 or 240 fps, as far as the lens offers them, and sa
 | Section | Offers | Where |
 |---|---|---|
 | Slow motion | Normal speed and the frame rates above | Capture |
-| Viewfinder | Level | iOS, Android |
+| Viewfinder | Grid; level (iOS, Android) | Modes with an editor |
 | Exposure | Brightness (up to ±2 EV), lock, low-light boost, or manual ISO and shutter speed | Per camera |
 | Focus | Lock, or manual focus with the sharp edges highlighted in the viewfinder | Per camera |
 | White balance | Presets and lock; manual temperature and tint on iOS only | Per camera |
