@@ -133,13 +133,19 @@ Iterable<RepositoryDependency> _packageDependencies(
       if (!source.text.contains('_repository/')) continue;
       final unit = _parse(source.text);
       for (final directive in unit.directives.whereType<NamespaceDirective>()) {
-        final uri = Uri.tryParse(directive.uri.stringValue ?? '');
-        if (uri == null || !uri.isScheme('package')) continue;
-        final line = unit.lineInfo.getLocation(directive.offset).lineNumber;
-        sites.putIfAbsent(
-          uri.pathSegments.first,
-          () => 'packages/${package.name}/${source.path}:$line',
-        );
+        for (final literal in [
+          directive.uri,
+          for (final configuration in directive.configurations)
+            configuration.uri,
+        ]) {
+          final uri = Uri.tryParse(literal.stringValue ?? '');
+          if (uri == null || !uri.isScheme('package')) continue;
+          final line = unit.lineInfo.getLocation(literal.offset).lineNumber;
+          sites.putIfAbsent(
+            uri.pathSegments.first,
+            () => 'packages/${package.name}/${source.path}:$line',
+          );
+        }
       }
     }
     for (final MapEntry(key: target, value: site) in sites.entries) {

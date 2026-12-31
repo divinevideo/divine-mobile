@@ -62,6 +62,26 @@ void main() {
       expect(keys(), equals(['reposts_repository:likes_repository']));
     });
 
+    test('reports conditional imports and exports on every platform', () {
+      writePackage('reposts_repository');
+      write('packages/reposts_repository/lib/src/edge.dart', '''
+import 'stub.dart'
+    if (dart.library.io) 'package:likes_repository/likes_repository.dart'
+    if (dart.library.js_interop) 'package:profile_repository/profile_repository.dart';
+export 'stub.dart'
+    if (dart.library.js_interop) 'package:comments_repository/comments_repository.dart';
+''');
+
+      expect(
+        keys(),
+        equals([
+          'reposts_repository:comments_repository',
+          'reposts_repository:likes_repository',
+          'reposts_repository:profile_repository',
+        ]),
+      );
+    });
+
     test('reports a re-export and counts one pair once', () {
       writePackage('likes_repository');
       writePackage('reposts_repository', dependencies: ['likes_repository']);
