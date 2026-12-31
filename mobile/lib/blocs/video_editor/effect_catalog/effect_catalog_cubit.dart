@@ -31,7 +31,7 @@ class EffectCatalogState extends Equatable {
   final Map<String, String> tablePaths;
 
   /// The hashes of the color tables and shader texts whose last download
-  /// failed.
+  /// failed, and of the shader texts that could not be tried out.
   final Set<String> failedTables;
 
   /// Where the texts are of the shader effects this device can draw, as far as
@@ -166,7 +166,8 @@ class EffectCatalogCubit extends Cubit<EffectCatalogState>
   }
 
   /// Makes sure the text of [shader] is on the device, and finds out whether
-  /// this device can draw it. A failed download shows as in [keepTable].
+  /// this device can draw it. A failed download shows as in [keepTable], and
+  /// so does an effect that could not be tried out.
   Future<void> keepShader(RemoteShader shader) async {
     if (state.shaderPaths.containsKey(shader) ||
         state.unusableShaders.contains(shader)) {
@@ -178,7 +179,15 @@ class EffectCatalogCubit extends Cubit<EffectCatalogState>
       keep: (hash) => _repository.keepFile(platformShaderFile, hash),
     );
     if (path == null || isClosed) return;
-    final isUsable = await _shaderCheck.passes(shader, path: path);
+    final bool isUsable;
+    try {
+      isUsable = await _shaderCheck.passes(shader, path: path);
+    } on Exception catch (error, stackTrace) {
+      if (isClosed) return;
+      addError(error, stackTrace);
+      _setFailed(shader.textHash, hasFailed: true);
+      return;
+    }
     emitIfOpen(
       isUsable
           ? state.copyWith(shaderPaths: {...state.shaderPaths, shader: path})
@@ -190,9 +199,10 @@ class EffectCatalogCubit extends Cubit<EffectCatalogState>
   /// so the effects picker can offer the ones this device can draw (see
   /// [EffectCatalogState.offeredShaders]).
   Future<void> prepareShaders() async {
-    for (final (_, shader) in state._listedShaders) {
+    for (final listed in state._listedShaders) {
       if (isClosed) return;
-      await keepShader(shader);
+      // A newer catalog may have withdrawn it during the tries before it.
+      if (state._listedShaders.contains(listed)) await keepShader(listed.$2);
     }
   }
 

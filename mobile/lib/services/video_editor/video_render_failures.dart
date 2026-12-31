@@ -58,7 +58,8 @@ class StickersUnavailableException extends VideoRenderFailedException {
 }
 
 /// Thrown when looks or shader effects of the video that are not in the app
-/// could not be downloaded, so the user can be asked what to do about them.
+/// could not be downloaded, or a shader effect not be tried out, so the user can
+/// be asked what to do about them.
 class LooksUnavailableException extends VideoRenderFailedException {
   const LooksUnavailableException(this.tableHashes, {super.cause})
     : super(VideoRenderFailureReason.lookUnavailable);

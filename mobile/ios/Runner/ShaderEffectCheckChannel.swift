@@ -16,9 +16,10 @@ import Metal
 ///
 /// `check` takes the params the effect would be drawn with and answers with
 /// `compiled` and, for one that does, `frameUs`: how long the GPU takes for one
-/// frame of 1080×1920 pixels. It fails with an error when the effect could not
-/// be tried out at all, as while the app is in the background, which says
-/// nothing about the effect.
+/// frame of 1080×1920 pixels, or else the `reason`. It fails with an error when
+/// the effect could not be tried out at all, as while the app is in the
+/// background or when its file cannot be read, which says nothing about the
+/// effect.
 ///
 /// `drawTile` takes the same params as `effect` and the path of a picture as
 /// `picturePath`, and answers with the middle of the picture with the effect on
@@ -70,6 +71,8 @@ enum ShaderEffectCheck {
   private static let height = 1920
   private static let smaller = 8
   private static let farTooSlowUs = 30_000
+  /// Five times what `ShaderEffectCheck.maxFrameTime` in Dart allows.
+  private static let farTooSlowFullUs = 100_000
   /// What a frame the system stopped waiting for took at least.
   private static let hungUs = 1_000_000
   private static let draws = 3
@@ -78,14 +81,20 @@ enum ShaderEffectCheck {
   static func run(params: [String: Any]) throws -> [String: Any] {
     guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue()
     else { throw Failure.noMetal }
+    let text: ShaderFileText
+    do {
+      text = try ShaderFileVideoEffect.compile(params: params)
+    } catch ShaderFileVideoEffect.Failure.doesNotCompile(let error) {
+      return ["compiled": false, "reason": String(describing: error)]
+    }
     let effect = ShaderFileVideoEffect(params: params)
-    guard let text = effect.text else { return ["compiled": false] }
     return ["compiled": true, "frameUs": try frameTimeUs(effect, text, device, queue)]
   }
 
   /// How long one full frame takes at the slowest of `timesUs`. A small one is
   /// drawn first: a shader that is far too slow already shows there, before a
-  /// full frame of it could hang the GPU.
+  /// full frame of it could hang the GPU. The first full one that is far too slow
+  /// is the last, as each keeps the GPU from drawing anything else.
   private static func frameTimeUs(
     _ effect: ShaderFileVideoEffect, _ text: ShaderFileText, _ device: MTLDevice,
     _ queue: MTLCommandQueue
@@ -96,11 +105,17 @@ enum ShaderEffectCheck {
       let small = try drawTimeUs(effect, text, over: picture, at: timesUs[0], on: queue)
       if small > farTooSlowUs { return small * smaller * smaller }
       let full = try Picture(width: width, height: height, device: device)
-      return try timesUs.map { timeUs in
-        try (0..<draws).map { _ in
-          try drawTimeUs(effect, text, over: full, at: timeUs, on: queue)
-        }.min() ?? 0
-      }.max() ?? 0
+      var slowest = 0
+      for timeUs in timesUs {
+        var fastest = Int.max
+        for _ in 0..<draws {
+          let time = try drawTimeUs(effect, text, over: full, at: timeUs, on: queue)
+          if time > farTooSlowFullUs { return time }
+          fastest = min(fastest, time)
+        }
+        slowest = max(slowest, fastest)
+      }
+      return slowest
     } catch Failure.notDrawn(let error as MTLCommandBufferError) where error.code == .timeout {
       return hungUs
     }

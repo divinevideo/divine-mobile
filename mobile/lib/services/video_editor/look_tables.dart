@@ -52,11 +52,13 @@ bool _isLoaded(CustomVideoEffect effect) =>
 /// effect this device cannot draw, which would cost the whole export.
 ///
 /// Throws a [LooksUnavailableException] naming the files that did not
-/// download, or a [VideoRenderFailedException] for
+/// download and the shaders that could not be tried out, or a
+/// [VideoRenderFailedException] for
 /// [VideoRenderFailureReason.insufficientStorage] on a full disk.
 Future<List<CustomVideoEffect>> withLoadedLooks(
-  List<CustomVideoEffect> effects,
+  List<CustomVideoEffect> given,
 ) async {
+  final effects = withoutRendererShaders(given);
   if (!effects.any(_isLoaded)) return effects;
 
   final blocked = blockedEffectsAmong(
@@ -94,10 +96,29 @@ Future<List<CustomVideoEffect>> withLoadedLooks(
   final shaderPaths = <RemoteShader, String>{};
   for (final shader in shaders) {
     final path = paths[shader.textHash]!;
-    if (await openVineShaderCheck.passes(shader, path: path)) {
-      shaderPaths[shader] = path;
+    try {
+      if (await openVineShaderCheck.passes(shader, path: path)) {
+        shaderPaths[shader] = path;
+      } else {
+        Log.warning(
+          'A render leaves out the shader effect ${shader.textHash}, which '
+          'this device cannot draw',
+          name: _logName,
+          category: LogCategory.video,
+        );
+      }
+    } on Exception catch (error, stackTrace) {
+      missing[shader.textHash] = error;
+      Log.error(
+        'Failed to try out the shader effect ${shader.textHash} for a render',
+        name: _logName,
+        category: LogCategory.video,
+        error: error,
+        stackTrace: stackTrace,
+      );
     }
   }
+  if (missing.isNotEmpty) throw _unavailable(missing);
   return withShaderFiles(
     withLookTables(effects, tablePaths: paths, blocked: blocked),
     paths: shaderPaths,

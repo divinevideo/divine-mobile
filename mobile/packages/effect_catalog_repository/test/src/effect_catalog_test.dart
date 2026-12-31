@@ -371,6 +371,20 @@ void main() {
       expect(catalog.isBlocked(look.single.id), isTrue);
     });
 
+    test('blocks the texts of a blocked one, whatever names them', () {
+      final catalog = read([
+        shaderJson(state: 'blocked'),
+        shaderJson(
+          id: 'divine.remoteShader.other',
+          glslHash: 'd' * 64,
+          metalHash: 'e' * 64,
+        ),
+      ]);
+
+      expect(['b' * 64, 'c' * 64].every(catalog.isTextBlocked), isTrue);
+      expect(['d' * 64, 'e' * 64, null].any(catalog.isTextBlocked), isFalse);
+    });
+
     test('switched off on this platform blocks every shader effect and no '
         'look', () {
       final catalog = read(

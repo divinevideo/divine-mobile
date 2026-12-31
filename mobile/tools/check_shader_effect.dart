@@ -33,10 +33,11 @@ import 'package:flash_detector/flash_detector.dart';
 const _width = 270;
 const _height = 480;
 
-/// The size the flash check looks at, and for how long.
+/// The size the flash check looks at, and for how many seconds: longer than a
+/// video gets.
 const _flashWidth = 72;
 const _flashHeight = 128;
-const _flashSeconds = 4;
+const _flashSeconds = 7;
 const _framesPerSecond = 30;
 
 /// The most the two texts may differ by, out of 255: on average over a frame,

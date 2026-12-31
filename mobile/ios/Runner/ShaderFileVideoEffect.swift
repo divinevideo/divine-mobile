@@ -24,6 +24,8 @@ final class ShaderFileVideoEffect: ShaderVideoEffect {
   enum Failure: Error {
     case noFile
     case unreadableInputs
+    case noMetal
+    case doesNotCompile(Error)
   }
 
   /// Its kernel, or `nil` for one that cannot be read or does not compile,
@@ -36,20 +38,30 @@ final class ShaderFileVideoEffect: ShaderVideoEffect {
   private let center: EffectCenter
 
   init(params: [String: Any]) {
-    let text = try? ShaderFileText(params: params)
-    if let text, let device = MTLCreateSystemDefaultDevice(),
-      (try? ShaderVideoEffectKernel.pipeline(
-        for: device, function: text.function, source: text.source)) != nil
-    {
-      self.text = text
-    } else {
-      NSLog("❌ ShaderFileVideoEffect: a loaded shader effect does not draw")
-      self.text = nil
+    do {
+      text = try Self.compile(params: params)
+    } catch {
+      NSLog("❌ ShaderFileVideoEffect: a loaded shader effect does not draw: \(error)")
+      text = nil
     }
     intensity = Self.readIntensity(params)
     fade = EffectFade.read(params)
     center = EffectCenter.read(params)
     super.init(function: text?.function ?? "", source: text?.source ?? "")
+  }
+
+  /// Its kernel, compiled. Throws ``Failure/doesNotCompile(_:)`` for a shader
+  /// Metal refuses, and another error when it could not get that far.
+  static func compile(params: [String: Any]) throws -> ShaderFileText {
+    let text = try ShaderFileText(params: params)
+    guard let device = MTLCreateSystemDefaultDevice() else { throw Failure.noMetal }
+    do {
+      _ = try ShaderVideoEffectKernel.pipeline(
+        for: device, function: text.function, source: text.source)
+    } catch {
+      throw Failure.doesNotCompile(error)
+    }
+    return text
   }
 
   /// Registers the effect for exports and for the editor preview.
@@ -75,10 +87,15 @@ struct ShaderFileInput {
   /// Its values as one `float4` of the kernel's buffer.
   var padded: [Double] { values + [Double](repeating: 0, count: 4 - values.count) }
 
+  /// `p` and a setting's key, as `inputName` in the Dart `ShaderSetting` writes
+  /// it.
+  private static let namePattern = #"^p[A-Z][A-Za-z0-9]{0,30}\z"#
+
   /// The inputs a channel sends: a list of maps of a `name` and its `values`.
   static func list(_ value: Any?) throws -> [ShaderFileInput] {
     try (value as? [Any] ?? []).map { entry in
       guard let map = entry as? [String: Any], let name = map["name"] as? String,
+        name.range(of: namePattern, options: .regularExpression) != nil,
         let values = (map["values"] as? [Any])?.compactMap({ ($0 as? NSNumber)?.doubleValue }),
         values.count == 1 || values.count == 3
       else { throw ShaderFileVideoEffect.Failure.unreadableInputs }

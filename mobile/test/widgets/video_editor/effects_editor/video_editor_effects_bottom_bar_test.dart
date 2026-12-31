@@ -892,6 +892,8 @@ void main() {
           looks: const [],
           shaders: [catalogShader(state: CatalogEntryState.blocked)],
         );
+        // Still here from before it was blocked.
+        effectCatalog.files[shader.textHash] = '/looks/honeycomb';
         await catalogCubit.loadStored();
         cubit.syncApplied([shaderEffect()]);
         await tester.pumpWidget(
@@ -902,6 +904,30 @@ void main() {
         expect(tile('Honeycomb'), findsWidgets);
         expect(drawnTile(), findsNothing);
         expect(shaderCheck.drawn, isEmpty);
+      });
+
+      testWidgets('leave the clip plain once a newer catalog blocks one whose '
+          'tile was drawn', (tester) async {
+        usePhoneSize(tester);
+        shaderCheck.tile = Uint8List.fromList(validTestPngBytes);
+        await showCatalog();
+        cubit.syncApplied([shaderEffect()]);
+        await tester.pumpWidget(
+          buildWidget(thumbnailPath: '/no/such/clip', reduceMotion: true),
+        );
+        await tester.pumpAndSettle();
+        expect(drawnTile(), findsWidgets);
+
+        effectCatalog.published = EffectCatalog(
+          revision: 2,
+          looks: const [],
+          shaders: [catalogShader(state: CatalogEntryState.blocked)],
+        );
+        await catalogCubit.refresh();
+        await tester.pumpAndSettle();
+
+        expect(tile('Honeycomb'), findsWidgets);
+        expect(drawnTile(), findsNothing);
       });
     });
 

@@ -171,6 +171,14 @@ class EffectCatalog extends Equatable {
       lookById(id)?.state == CatalogEntryState.blocked ||
       shaderById(id)?.state == CatalogEntryState.blocked;
 
+  /// Whether the catalog blocks a shader effect with the text [hash] names,
+  /// and so the text itself, whatever effect uses it.
+  bool isTextBlocked(String? hash) => shaders.any(
+    (shader) =>
+        shader.state == CatalogEntryState.blocked &&
+        (shader.spec.glslHash == hash || shader.spec.metalHash == hash),
+  );
+
   @override
   List<Object?> get props => [
     revision,

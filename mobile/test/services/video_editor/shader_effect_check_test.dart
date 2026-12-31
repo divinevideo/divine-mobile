@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/models/video_editor/remote_shader.dart';
 import 'package:openvine/services/video_editor/shader_effect_check.dart';
 import 'package:path/path.dart' as p;
+import 'package:unified_logger/unified_logger.dart';
 
 import '../../helpers/fake_effect_catalog.dart';
 
@@ -118,23 +119,49 @@ void main() {
       expect(tries, hasLength(ShaderEffectCheck.maxTries));
     });
 
-    test('takes none it could not try out, and goes on with the '
-        'next', () async {
+    test('has no answer for one it could not try out, which counts as no try, '
+        'and goes on with the next', () async {
       final check = start();
+      final isNotDrawn = throwsA(isA<PlatformException>());
       answer = () => throw PlatformException(code: 'NOT_DRAWN');
-      final first = check.passes(honeycomb, path: path);
-      expect(await first, isFalse);
+      for (var i = 0; i < ShaderEffectCheck.maxTries + 1; i++) {
+        final first = check.passes(honeycomb, path: path);
+        final next = check.passes(other, path: path);
+        await expectLater(first, isNotDrawn);
+        await expectLater(next, isNotDrawn);
+      }
 
       answer = () => {'compiled': true, 'frameUs': 5000};
-      expect(await check.passes(other, path: path), isTrue);
-      expect(await start().passes(honeycomb, path: path), isTrue);
+      expect(await check.passes(honeycomb, path: path), isTrue);
+      expect(await start().passes(other, path: path), isTrue);
     });
 
-    test('takes none it could not write down first', () async {
+    test('tries none it could not write down first', () async {
       File(p.join(folder.path, 'looks')).writeAsStringSync('not a folder');
 
-      expect(await start().passes(honeycomb, path: path), isFalse);
+      await expectLater(
+        start().passes(honeycomb, path: path),
+        throwsA(isA<FileSystemException>()),
+      );
       expect(tries, isEmpty);
+    });
+
+    test('logs why the driver refuses one', () async {
+      await LogCaptureService().clearAllLogs();
+      addTearDown(LogCaptureService().clearAllLogs);
+      answer = () => {'compiled': false, 'reason': 'undeclared identifier'};
+
+      expect(await start().passes(honeycomb, path: path), isFalse);
+
+      expect(
+        LogCaptureService().getRecentLogs().map((entry) => entry.message),
+        contains(
+          allOf(
+            contains(honeycomb.textHash),
+            contains('undeclared identifier'),
+          ),
+        ),
+      );
     });
 
     test('tries every effect again when what it kept is damaged', () async {

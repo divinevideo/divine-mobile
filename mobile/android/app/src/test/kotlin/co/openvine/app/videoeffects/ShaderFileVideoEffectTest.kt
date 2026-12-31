@@ -1,5 +1,6 @@
 package co.openvine.app.videoeffects
 
+import java.io.IOException
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -34,6 +35,22 @@ class ShaderFileVideoEffectTest {
     fun refusesAnInputThatIsNeitherANumberNorAColour() {
         assertThrows(IllegalArgumentException::class.java) {
             ShaderFileInput.listOf(listOf(mapOf("name" to "pSize", "values" to listOf(1.0, 2.0))))
+        }
+    }
+
+    @Test
+    fun refusesAnInputWhoseNameIsMoreThanAName() {
+        for (name in listOf("", "size", "psize", "pSize;", "pSize\n", "pSize = 1.0", "p" + "A".repeat(32))) {
+            assertThrows(name, IllegalArgumentException::class.java) {
+                ShaderFileInput.listOf(listOf(mapOf("name" to name, "values" to listOf(1.0))))
+            }
+        }
+    }
+
+    @Test
+    fun saysWhenTheFileCannotBeReadRatherThanThatItDoesNotCompile() {
+        assertThrows(IOException::class.java) {
+            ShaderFileVideoEffect.compile(mapOf("shaderPath" to "/no/such/file.glsl"))
         }
     }
 

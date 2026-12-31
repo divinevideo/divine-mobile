@@ -83,9 +83,20 @@ class FakeEffectCatalog extends Fake implements EffectCatalogRepository {
 
 /// A device that draws every shader effect but the [unusable] ones.
 class FakeShaderCheck extends Fake implements ShaderEffectCheck {
-  FakeShaderCheck({this.unusable = const {}, this.tile});
+  FakeShaderCheck({
+    this.unusable = const {},
+    this.tile,
+    this.error,
+    this.onTry,
+  });
 
   final Set<RemoteShader> unusable;
+
+  /// Why no effect can be tried out now, or `null` when they can.
+  Exception? error;
+
+  /// What happens while an effect is tried out.
+  final Future<void> Function()? onTry;
 
   /// What every tile looks like, or `null` while none can be drawn.
   Uint8List? tile;
@@ -100,6 +111,8 @@ class FakeShaderCheck extends Fake implements ShaderEffectCheck {
   @override
   Future<bool> passes(RemoteShader shader, {required String path}) async {
     checked.add(shader);
+    await onTry?.call();
+    if (error case final error?) throw error;
     return !unusable.contains(shader);
   }
 

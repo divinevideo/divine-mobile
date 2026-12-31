@@ -122,8 +122,13 @@ class ShaderFileInput(val name: String, val values: FloatArray) {
                 else -> throw IllegalArgumentException("An input without values")
             }
             require(values.size == 1 || values.size == 3) { "An input of ${values.size} values" }
-            ShaderFileInput(map["name"] as String, values)
+            val name = map["name"] as String
+            require(NAME.matches(name)) { "An input without a name" }
+            ShaderFileInput(name, values)
         }
+
+        /** `p` and a setting's key, as `inputName` in the Dart `ShaderSetting` writes it. */
+        private val NAME = Regex("p[A-Z][A-Za-z0-9]{0,30}")
     }
 }
 

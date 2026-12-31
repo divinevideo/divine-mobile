@@ -187,6 +187,16 @@ void main() {
       );
     });
 
+    test('is not read under the id only the renderers use', () {
+      final map = shaderEffect().toMap();
+      (map['custom'] as Map)['id'] = shaderFileRendererId;
+
+      expect(
+        () => EditorVideoEffect.fromMap(map, fallbackId: 'a'),
+        throwsArgumentError,
+      );
+    });
+
     test('is a type by its id, whatever version it shows', () {
       final first = shaderEffect().type;
       final second = shaderEffect(spec: shaderSpec(version: 2)).type;
@@ -311,7 +321,34 @@ void main() {
     });
   });
 
+  group('withoutRendererShaders', () {
+    test('and withShaderFiles leave out one that was not made here', () {
+      final effect = shaderEffect();
+      final shader = effect.type.remoteShader!;
+      final foreign = shaderFileEffect(shader, effect.custom!, path: '/other');
+
+      expect(withoutRendererShaders([foreign, snow]), [snow]);
+      expect(
+        withShaderFiles([foreign, snow], paths: {shader: '/looks/a.glsl'}),
+        [snow],
+      );
+    });
+  });
+
   group('blockedEffectsAmong', () {
+    test('names one with the text of a withdrawn one under another id', () {
+      final renamed = shaderEffect(shaderId: 'divine.remoteShader.other');
+      final catalog = EffectCatalog(
+        revision: 1,
+        looks: const [],
+        shaders: [catalogShader(state: CatalogEntryState.blocked)],
+      );
+
+      expect(blockedEffectsAmong([snow, renamed.custom!], catalog), {
+        'divine.remoteShader.other',
+      });
+    });
+
     test('names the withdrawn ones, and every one where they are off', () {
       final effects = [snow, shaderEffect().custom!];
 

@@ -247,6 +247,57 @@ void main() {
         },
       );
 
+      late EffectCatalogCubit withdrawing;
+      final tryingFirst = FakeShaderCheck(onTry: () => withdrawing.refresh());
+      test('prepareShaders tries none a newer catalog withdrew '
+          'meanwhile', () async {
+        withdrawing = EffectCatalogCubit(
+          repository: FakeEffectCatalog(
+            stored: EffectCatalog(
+              revision: 1,
+              looks: const [],
+              shaders: [effect, next],
+            ),
+            published: const EffectCatalog(
+              revision: 2,
+              looks: [],
+              areShadersOff: true,
+            ),
+            files: {
+              shader.textHash: path,
+              RemoteShader.of(next.spec)!.textHash: '/looks/f.glsl',
+            },
+          ),
+          shaderCheck: tryingFirst,
+        );
+        addTearDown(withdrawing.close);
+        await withdrawing.loadStored();
+
+        await withdrawing.prepareShaders();
+
+        expect(withdrawing.state.catalog!.revision, 2);
+        expect(tryingFirst.checked, [shader]);
+      });
+
+      final busy = FakeShaderCheck(error: Exception('no GPU'));
+      blocTest<EffectCatalogCubit, EffectCatalogState>(
+        'keepShader neither offers nor gives up one that could not be tried '
+        'out, and tries it again',
+        build: () => cubitWith(files: {shader.textHash: path}, check: busy),
+        act: (cubit) async {
+          await cubit.keepShader(shader);
+          busy.error = null;
+          await cubit.keepShader(shader);
+        },
+        expect: () => [
+          EffectCatalogState(failedTables: {shader.textHash}),
+          const EffectCatalogState(),
+          EffectCatalogState(shaderPaths: {shader: path}),
+        ],
+        errors: () => [isA<Exception>()],
+        verify: (_) => expect(busy.checked, [shader, shader]),
+      );
+
       const picture = '/clips/first.jpg';
       final tile = Uint8List.fromList([1, 2, 3]);
       final drawing = FakeShaderCheck(tile: tile);

@@ -11674,6 +11674,21 @@ final class ShaderFileVideoEffectTests: XCTestCase {
 
     XCTAssertEqual(answer["compiled"] as? Bool, false)
     XCTAssertNil(answer["frameUs"])
+    XCTAssertTrue(try XCTUnwrap(answer["reason"] as? String).contains("undeclared"))
+  }
+
+  func testTheCheckHasNoAnswerForAFileItCannotRead() {
+    XCTAssertThrowsError(
+      try ShaderEffectCheck.run(params: ["shaderPath": "/no/such/file.metal", "intensity": 1.0]))
+  }
+
+  func testRefusesAnInputWhoseNameIsMoreThanAName() {
+    let long = "p" + String(repeating: "A", count: 32)
+    for name in ["", "size", "psize", "pSize;", "pSize\n", "pSize = 1.0", long] {
+      XCTAssertThrowsError(
+        try ShaderFileInput.list([["name": name, "values": [1.0]]]), name)
+    }
+    XCTAssertNoThrow(try ShaderFileInput.list([["name": "pSize", "values": [1.0]]]))
   }
 
   func testTheTileShowsTheMiddleOfThePictureWithTheEffectOnIt() throws {
@@ -12972,10 +12987,16 @@ final class MetalPreviewEffectTests: XCTestCase {
   func testEveryEffectLooksTheSameDrawnSmaller() throws {
     let ids = VideoFrameEffects.registeredIds.sorted()
     XCTAssertGreaterThan(ids.count, 40, "The app registered its effects")
-    // Effects that need more than an intensity to draw: an emoji's picture,
-    // and a strike or hit shortly before 1.5 s.
+    let shader = FileManager.default.temporaryDirectory
+      .appendingPathComponent("drawn_smaller_\(UUID().uuidString).metal")
+    defer { try? FileManager.default.removeItem(at: shader) }
+    try "vec3 effect(vec2 p) { return tap(p + 24.0 * sin(p.yx / 60.0)).brg; }"
+      .write(to: shader, atomically: true, encoding: .utf8)
+    // Effects that need more than an intensity to draw: an emoji's picture, a
+    // loaded effect's shader, and a strike or hit shortly before 1.5 s.
     let params: [String: Any] = [
       "intensity": 1.0, "emoji": ["text": "🍕", "image": emojiPng()],
+      "shaderPath": shader.path,
       "strikesUs": [1_400_000],
       "bolts": [Double](repeating: 0.5, count: LightningStrikes.boltValues),
     ]

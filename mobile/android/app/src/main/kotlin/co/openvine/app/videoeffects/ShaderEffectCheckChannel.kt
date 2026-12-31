@@ -17,6 +17,7 @@ import android.util.Log
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.util.concurrent.Executors
 
@@ -28,8 +29,9 @@ import java.util.concurrent.Executors
  *
  * `check` takes the params the effect would be drawn with and answers with
  * `compiled` and, for one that does, `frameUs`: how long the GPU takes for one
- * frame of 1080×1920 pixels. It fails with an error when the effect could not
- * be tried out at all, which says nothing about the effect.
+ * frame of 1080×1920 pixels, or else the `reason`. It fails with an error when
+ * the effect could not be tried out at all, as when its file cannot be read,
+ * which says nothing about the effect.
  *
  * `drawTile` takes the same params as `effect` and the path of a picture as
  * `picturePath`, and answers with the middle of the picture with the effect on
@@ -68,9 +70,11 @@ class ShaderEffectCheckChannel(messenger: BinaryMessenger) {
     private fun check(params: Map<String, Any?>): Map<String, Any?> = OffscreenGl().use { gl ->
         val effect = try {
             ShaderFileVideoEffect.compile(params)
+        } catch (error: IOException) {
+            throw error
         } catch (error: Exception) {
             Log.e(TAG, "A loaded shader effect does not compile", error)
-            return@use mapOf("compiled" to false)
+            return@use mapOf("compiled" to false, "reason" to "$error, ${error.cause}")
         }
         try {
             mapOf("compiled" to true, "frameUs" to frameTimeUs(gl, effect))
@@ -82,7 +86,8 @@ class ShaderEffectCheckChannel(messenger: BinaryMessenger) {
     /**
      * How long one full frame takes at the slowest of [TIMES_US]. A small one is
      * drawn first: a shader that is far too slow already shows there, before a
-     * full frame of it could hang the GPU.
+     * full frame of it could hang the GPU. The first full one that is far too
+     * slow is the last, as each keeps the GPU from drawing anything else.
      */
     private fun frameTimeUs(gl: OffscreenGl, effect: ShaderVideoEffect): Long {
         // Twice, as the driver may finish compiling during the first.
@@ -91,7 +96,11 @@ class ShaderEffectCheckChannel(messenger: BinaryMessenger) {
         }
         if (small > FAR_TOO_SLOW_US) return small * SMALLER * SMALLER
         return TIMES_US.maxOf { timeUs ->
-            (1..DRAWS).minOf { gl.drawTimeUs(effect, WIDTH, HEIGHT, timeUs) }
+            (1..DRAWS).minOf {
+                val full = gl.drawTimeUs(effect, WIDTH, HEIGHT, timeUs)
+                if (full > FAR_TOO_SLOW_FULL_US) return full
+                full
+            }
         }
     }
 
@@ -119,6 +128,9 @@ class ShaderEffectCheckChannel(messenger: BinaryMessenger) {
         const val HEIGHT = 1920
         const val SMALLER = 8
         const val FAR_TOO_SLOW_US = 30_000L
+
+        /** Five times what `ShaderEffectCheck.maxFrameTime` in Dart allows. */
+        const val FAR_TOO_SLOW_FULL_US = 100_000L
         const val DRAWS = 3
         val TIMES_US = longArrayOf(100_000L, 700_000L, 1_900_000L)
 

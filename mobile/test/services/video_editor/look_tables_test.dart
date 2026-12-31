@@ -13,6 +13,7 @@ import 'package:openvine/services/video_editor/video_render_failures.dart';
 import 'package:openvine/utils/effect_catalog.dart';
 import 'package:pro_image_editor/pro_image_editor.dart' show CompleteParameters;
 import 'package:pro_video_editor/pro_video_editor.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 import '../../helpers/fake_effect_catalog.dart';
 
@@ -192,8 +193,43 @@ void main() {
         files: {shader.textHash: '/looks/honeycomb'},
       );
       debugShaderCheck = FakeShaderCheck(unusable: {shader});
+      await LogCaptureService().clearAllLogs();
+      addTearDown(LogCaptureService().clearAllLogs);
 
       expect(await withLoadedLooks([snow, honeycomb.custom!]), [snow]);
+      expect(
+        LogCaptureService().getRecentLogs().map((entry) => entry.message),
+        contains(contains(shader.textHash)),
+      );
+    });
+
+    test('names a shader effect that could not be tried out, rather than leave '
+        'it out', () async {
+      debugEffectCatalog = FakeEffectCatalog(
+        files: {shader.textHash: '/looks/honeycomb'},
+      );
+      debugShaderCheck = FakeShaderCheck(error: Exception('no GPU'));
+
+      await expectLater(
+        withLoadedLooks([snow, honeycomb.custom!]),
+        throwsA(
+          isA<LooksUnavailableException>().having(
+            (error) => error.tableHashes,
+            'tableHashes',
+            {shader.textHash},
+          ),
+        ),
+      );
+    });
+
+    test('draws none that names a file itself', () async {
+      final foreign = shaderFileEffect(
+        shader,
+        honeycomb.custom!,
+        path: '/other',
+      );
+
+      expect(await withLoadedLooks([foreign, snow]), [snow]);
     });
 
     test('neither downloads nor draws a shader effect where they are switched '

@@ -201,9 +201,18 @@ An entry of kind `shader1` in the same catalog, with a GLSL text for Android and
 | `category` | A category of the effects picker, by its name in `EditorEffectCategory`; not `time`, `intro` or `outro`, whose effects need code of their own |
 | `flashes` | `true` puts the flashing lights warning on a post with the effect |
 | `glsl`, `metal` | Files `files/<sha256>.glsl` and `.metal`, 64 KB at most |
-| `settings` | Up to 16. `type` is `slider`, `color`, `toggle` or `shuffle`; `label`, `group` and `unit` are names the app has in `effect_setting.dart` |
+| `settings` | Up to 16, each as below |
 
-The app skips an effect that names a category, label, group or unit it does not know, just like an unknown `kind`.
+| Field of a setting | Rule |
+| --- | --- |
+| `type` | `slider`, `color`, `toggle` or `shuffle` |
+| `key` | A lower-case letter, then up to 30 letters or digits, and used once. Not one of `ShaderSetting.reservedKeys`, such as `intensity`, under which an effect stores something else. `centerX` and `centerY` have to be sliders |
+| `label`, `group` | Both needed: names the app has in `effect_setting.dart` |
+| `unit` | Sliders only, `share` if left out. Another name from `effect_setting.dart`, but not `seconds` |
+| `default` | A number, an ARGB integer or `true`/`false`, by `type`; none for `shuffle`. A slider's lies between `min` and `max` |
+| `min`, `max` | Sliders only, 0 and 1 if left out; `min` is the smaller one |
+
+The app skips the whole effect when one of its settings breaks a rule, and when it names a category it does not know, just like an unknown `kind`.
 
 **Its tile.** The picker shows the effect on the user's own clip, as on every other tile. Flutter only loads shaders from the app's assets, so the renderer of the preview and the export draws the tile off screen (`drawTile` in `ShaderEffectCheckChannel`), once this device was found able to draw the effect.
 
@@ -211,11 +220,11 @@ The app skips an effect that names a category, label, group or unit it does not 
 
 This contract must not change, because installed apps and drafts hold texts written for it. If the app has to put other code around a text, the next kind is `shader2`.
 
-**What a draft stores.** The whole entry apart from the names, so it opens and exports without the catalog.
+**What a draft stores.** The `id`, `version`, `category`, `flashes`, the two files and the settings, so it opens and exports without the catalog. The name, `kind` and `state` only the catalog has.
 
 ### Switching them off
 
-- **One effect:** `"state": "blocked"`, on every platform.
+- **One effect:** `"state": "blocked"`, on every platform. Keep the rest of the entry: the app then also blocks its two texts, whatever effect uses them.
 - **All of them on one platform:** its name in `shadersOffOn` (`ios`, `android`, `macos`). The picker no longer offers any, and drafts with one behave as with a [blocked look](#blocking-a-look). A list the app cannot read makes it reject the catalog, rather than leave shader effects on.
 
 Both reach a device with the next catalog, without an app release. Looks are not affected.
@@ -225,7 +234,8 @@ Both reach a device with the next catalog, without an app release. Looks are not
 Before the picker offers a shader effect, the app draws it once off screen, away from the preview and any export (`ShaderEffectCheck`). It is offered only when the driver compiles it and one frame of 1080 × 1920 pixels takes the GPU 20 ms at most. At 30 frames a second the preview has 33 ms for a frame, and also decodes the video and draws the other effects in it.
 
 - The answer is kept until the next system update, which can bring another GPU driver.
-- One that was too slow gets three tries, one per app start, because the GPU may have been busy.
+- One that was too slow gets three tries, one per app start, because the GPU may have been busy. The test stops at the first full frame that takes more than 100 ms.
+- One that could not be tried out, such as while iOS keeps the app from the GPU, is no try and no answer. The app tries again the next time it needs the effect, and an export asks what to do, as for a file that did not download.
 - The app writes down that it starts a test. If the test takes the app down, that counts as a try too, so a faulty shader cannot crash it forever.
 - A preview and an export leave out an effect that did not pass. Should one fail anyway, the renderers draw the plain frame instead of stopping.
 

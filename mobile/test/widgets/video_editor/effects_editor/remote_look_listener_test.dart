@@ -250,6 +250,57 @@ void main() {
         expect(find.byType(SnackBar), findsNothing);
       });
 
+      testWidgets('that could not be tried out, says so and tries again on '
+          'Retry', (tester) async {
+        final check = FakeShaderCheck(error: Exception('no GPU'));
+        await pump(tester, FakeEffectCatalog(files: files), shaderCheck: check);
+        effects.syncApplied([honeycomb]);
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.videoEditorLookDownloadFailed), findsOneWidget);
+        expect(looks.state.unusableShaders, isEmpty);
+
+        check.error = null;
+        await tester.tap(find.text(l10n.commonRetry));
+        await tester.pumpAndSettle();
+
+        expect(looks.state.shaderPaths, {shader: '/looks/honeycomb'});
+        expect(find.byType(SnackBar), findsNothing);
+      });
+
+      testWidgets('swapped for another version with the same text, tries that '
+          'one out too', (tester) async {
+        final next = shaderEffect(spec: shaderSpec(settings: const []));
+        await pump(tester, FakeEffectCatalog(files: files));
+        effects.syncApplied([honeycomb]);
+        await tester.pumpAndSettle();
+
+        effects.syncApplied([next]);
+        await tester.pumpAndSettle();
+
+        final nextShader = next.type.remoteShader!;
+        expect(nextShader.textHash, shader.textHash);
+        expect(looks.state.shaderPaths.keys, {shader, nextShader});
+      });
+
+      testWidgets('in a draft, asks for a new catalog', (tester) async {
+        await pump(
+          tester,
+          FakeEffectCatalog(
+            stored: catalogWith(catalogShader()),
+            published: catalogWith(
+              catalogShader(state: CatalogEntryState.blocked),
+            ),
+            files: files,
+          ),
+        );
+        await looks.loadStored();
+
+        effects.syncApplied([honeycomb]);
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoEditorLookBlocked), findsOneWidget);
+      });
+
       testWidgets('this device cannot draw, says so, also when it was known '
           'before', (tester) async {
         await pump(

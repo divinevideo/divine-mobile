@@ -28,7 +28,7 @@ class EffectCatalogRepository {
     required EffectCatalogClient client,
     required Set<String> trustedKeys,
     required Future<Directory> Function() tablesDirectory,
-    String? platform,
+    required String platform,
   }) : _client = client,
        _trustedKeys = trustedKeys,
        _tablesDirectory = tablesDirectory,
@@ -45,7 +45,7 @@ class EffectCatalogRepository {
   final EffectCatalogClient _client;
   final Set<String> _trustedKeys;
   final Future<Directory> Function() _tablesDirectory;
-  final String? _platform;
+  final String _platform;
 
   /// The downloads under way, by the name of the file.
   final _pendingFiles = <String, Future<String>>{};

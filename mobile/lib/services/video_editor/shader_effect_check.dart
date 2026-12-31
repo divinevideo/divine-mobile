@@ -64,8 +64,19 @@ class ShaderEffectCheck {
   ///
   /// Tries it out unless it already knows, one effect at a time. The answer
   /// stays the same while the app runs.
+  ///
+  /// Throws an [Exception] when it could not be tried out, as while iOS keeps
+  /// an app in the background from the GPU. That says nothing about the effect,
+  /// so it neither counts as a try nor is kept: the next call tries again.
   Future<bool> passes(RemoteShader shader, {required String path}) =>
-      _answers[shader] ??= _afterTheLast(() => _check(shader, path));
+      _answers[shader] ??= _afterTheLast(() async {
+        try {
+          return await _check(shader, path);
+        } on Exception {
+          _answers.removeWhere((asked, _) => asked == shader);
+          rethrow;
+        }
+      });
 
   /// The middle of the picture at [picturePath] with [shader], whose text is at
   /// [path], at full strength on it: a small square JPEG, or `null` when it
@@ -114,66 +125,56 @@ class ShaderEffectCheck {
   }
 
   Future<bool> _check(RemoteShader shader, String path) async {
-    try {
-      final file = File(
-        p.join((await _directory()).path, 'shader_checks.json'),
-      );
-      final key = _keyOf(shader);
-      final known = await _read(file);
-      final last = switch (known[key]) {
-        final Map<String, Object?> entry when entry[_systemKey] == _system =>
-          entry,
-        _ => const <String, Object?>{},
-      };
-      if (last[_passedKey] case final bool passed) return passed;
-      final tries = switch (last[_triesKey]) {
-        final int tries => tries,
-        _ => 0,
-      };
-      if (tries >= maxTries) return false;
+    final file = File(p.join((await _directory()).path, 'shader_checks.json'));
+    final key = _keyOf(shader);
+    final known = await _read(file);
+    final last = switch (known[key]) {
+      final Map<String, Object?> entry when entry[_systemKey] == _system =>
+        entry,
+      _ => const <String, Object?>{},
+    };
+    if (last[_passedKey] case final bool passed) return passed;
+    final triesBefore = switch (last[_triesKey]) {
+      final int tries => tries,
+      _ => 0,
+    };
+    if (triesBefore >= maxTries) return false;
 
-      Future<void> keep({bool? passed}) => _write(file, {
-        ...known,
-        key: {
-          _systemKey: _system,
-          _triesKey: tries + 1,
-          _passedKey: ?passed,
-        },
-      });
-      // Before the try, so one that takes the app down with it counts too.
-      await keep();
-      final answer = await _channel.invokeMapMethod<String, Object?>(
+    Future<void> keep({required int tries, bool? passed}) => _write(file, {
+      ...known,
+      key: {_systemKey: _system, _triesKey: tries, _passedKey: ?passed},
+    });
+    // Before the try, so one that takes the app down with it counts too.
+    await keep(tries: triesBefore + 1);
+    final Map<String, Object?>? answer;
+    try {
+      answer = await _channel.invokeMapMethod<String, Object?>(
         'check',
         _effectOf(shader, path).params,
       );
-      final frameUs = answer?['frameUs'];
-      if (answer?['compiled'] != true || frameUs is! int) {
-        await keep(passed: false);
-        Log.error(
-          'The shader effect ${shader.textHash} does not compile here',
-          name: _logName,
-          category: LogCategory.video,
-        );
-        return false;
-      }
-      final isFastEnough = frameUs <= maxFrameTime.inMicroseconds;
-      if (isFastEnough) await keep(passed: true);
-      Log.info(
-        'The shader effect ${shader.textHash} takes $frameUs µs a frame',
-        name: _logName,
-        category: LogCategory.video,
-      );
-      return isFastEnough;
-    } on Exception catch (error, stackTrace) {
+    } on Exception {
+      await keep(tries: triesBefore);
+      rethrow;
+    }
+    final frameUs = answer?['frameUs'];
+    if (answer?['compiled'] != true || frameUs is! int) {
+      await keep(tries: triesBefore + 1, passed: false);
       Log.error(
-        'The shader effect ${shader.textHash} could not be tried out',
+        'The shader effect ${shader.textHash} does not compile here: '
+        '${answer?['reason']}',
         name: _logName,
         category: LogCategory.video,
-        error: error,
-        stackTrace: stackTrace,
       );
       return false;
     }
+    final isFastEnough = frameUs <= maxFrameTime.inMicroseconds;
+    if (isFastEnough) await keep(tries: triesBefore + 1, passed: true);
+    Log.info(
+      'The shader effect ${shader.textHash} takes $frameUs µs a frame',
+      name: _logName,
+      category: LogCategory.video,
+    );
+    return isFastEnough;
   }
 
   /// Names the kernel the renderer builds: the text, and the inputs around it.

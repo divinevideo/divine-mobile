@@ -28,7 +28,7 @@ void main() {
 
     EffectCatalogRepository createRepository({
       Set<String>? trustedKeys,
-      String? platform,
+      String platform = 'android',
     }) => EffectCatalogRepository(
       client: client,
       trustedKeys: trustedKeys ?? {trustedKey},
@@ -146,7 +146,7 @@ void main() {
 
         final ios = createRepository(platform: 'ios');
         await ios.watchCatalog().toList();
-        final android = createRepository(platform: 'android');
+        final android = createRepository();
 
         expect((await ios.storedCatalog())?.listedShaders, isEmpty);
         expect((await android.storedCatalog())?.listedShaders, hasLength(1));
@@ -232,6 +232,7 @@ void main() {
           trustedKeys: {trustedKey},
           tablesDirectory: () async =>
               throw const FileSystemException('no access'),
+          platform: 'android',
         );
 
         expect(await repository.storedCatalog(), isNull);

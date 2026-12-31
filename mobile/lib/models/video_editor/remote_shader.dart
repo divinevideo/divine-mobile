@@ -10,6 +10,9 @@ import 'package:pro_video_editor/pro_video_editor.dart' show CustomVideoEffect;
 
 /// The id the native `ShaderFileVideoEffect` draws every loaded shader effect
 /// under, on Android, iOS and macOS, from the file [shaderPathParam] names.
+///
+/// Only [shaderFileEffect] makes one. A stored effect with this id is none the
+/// app wrote, so it is neither read nor drawn.
 const shaderFileRendererId = 'divine.shaderFile';
 
 /// The param [shaderFileRendererId] reads the path of its shader text from. A
@@ -181,33 +184,44 @@ Set<RemoteShader> remoteShadersOf(Iterable<CustomVideoEffect> effects) => {
 };
 
 /// The ids of the [effects] nothing draws any more, as [catalog] says: the
-/// looks and shader effects it blocks, and every shader effect where they are
-/// switched off.
+/// looks and shader effects it blocks, those with the shader text of a blocked
+/// one, and every shader effect where they are switched off.
 Set<String> blockedEffectsAmong(
   Iterable<CustomVideoEffect> effects,
   EffectCatalog? catalog,
 ) => {
   if (catalog != null)
     for (final effect in effects)
-      if (catalog.isBlocked(effect.id)) effect.id,
+      if (catalog.isBlocked(effect.id) ||
+          catalog.isTextBlocked(RemoteShader.ofEffect(effect)?.textHash))
+        effect.id,
 };
 
 /// [effects] as the renderers draw them: a loaded shader effect under
 /// [shaderFileRendererId] with the path of its shader text, from [paths].
 ///
-/// One without a path is left out, and so are the [blocked] ones, by id.
+/// One without a path is left out, and so are the [blocked] ones, by id, and
+/// any that comes with [shaderFileRendererId] already.
 List<CustomVideoEffect> withShaderFiles(
   Iterable<CustomVideoEffect> effects, {
   required Map<RemoteShader, String> paths,
   Set<String> blocked = const {},
 }) => [
-  for (final effect in effects)
+  for (final effect in withoutRendererShaders(effects))
     if (!isRemoteShaderId(effect.id))
       effect
     else if (!blocked.contains(effect.id))
       if (RemoteShader.ofEffect(effect) case final shader?)
         if (paths[shader] case final path?)
           shaderFileEffect(shader, effect, path: path),
+];
+
+/// The [effects] that do not come with [shaderFileRendererId].
+List<CustomVideoEffect> withoutRendererShaders(
+  Iterable<CustomVideoEffect> effects,
+) => [
+  for (final effect in effects)
+    if (effect.id != shaderFileRendererId) effect,
 ];
 
 /// [effect], which shows [shader], as the renderers draw it from the shader

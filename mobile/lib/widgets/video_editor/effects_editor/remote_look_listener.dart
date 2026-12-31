@@ -61,7 +61,7 @@ class RemoteLookListener extends ConsumerWidget {
           listener: (context, state) => _prepareShaders(context),
         ),
         // A newer catalog can list a withdrawn effect on the video again.
-        ..._whenAdded(context, _filesOn, _keepFiles),
+        ..._whenAdded(context, _neededOn, _keepFiles),
         BlocListener<EffectCatalogCubit, EffectCatalogState>(
           listenWhen: (previous, current) => current.failedTables
               .difference(previous.failedTables)
@@ -134,6 +134,17 @@ class RemoteLookListener extends ConsumerWidget {
       for (final effect in effects)
         if (!blocked.contains(effect.id)) effect,
     ];
+  }
+
+  /// What [_keepFiles] gets for the effects on the video: color tables by
+  /// their hash, and shader effects as a whole, as two versions of one can
+  /// share a text and are still tried out each.
+  static Set<Object> _neededOn(
+    VideoEditorEffectsState state,
+    EffectCatalogState catalog,
+  ) {
+    final drawn = _drawnOn(state, catalog);
+    return {...lookTableHashesOf(drawn), ...remoteShadersOf(drawn)};
   }
 
   /// The hashes of the files the effects on the video are drawn from.

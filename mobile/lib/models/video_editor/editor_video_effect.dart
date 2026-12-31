@@ -2486,7 +2486,8 @@ class EditorVideoEffect extends Equatable {
   /// [fallbackId]. Throws when the effect itself cannot be read, which
   /// includes a custom effect this build does not know, a remote look that
   /// does not say which color table it shows and a loaded shader effect that
-  /// does not say what it is, or asks for something this build does not have.
+  /// does not say what it is, asks for something this build does not have or
+  /// comes with the id only the renderers use (see [shaderFileRendererId]).
   factory EditorVideoEffect.fromMap(
     Map<String, dynamic> map, {
     required String fallbackId,
@@ -2498,7 +2499,8 @@ class EditorVideoEffect extends Equatable {
       final effect = CustomVideoEffect.fromMap(
         Map<String, dynamic>.from(custom),
       );
-      if (EditorEffectType.ofCustom(effect) == null) {
+      if (EditorEffectType.ofCustom(effect) == null ||
+          effect.id == shaderFileRendererId) {
         throw ArgumentError.value(effect.id, 'id', 'Unknown custom effect');
       }
       if (isRemoteLookId(effect.id) && RemoteLook.ofEffect(effect) == null) {
