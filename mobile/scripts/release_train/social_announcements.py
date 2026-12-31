@@ -10,9 +10,15 @@ Safety properties:
   Apple `READY_FOR_SALE` / `READY_FOR_DISTRIBUTION` when `ios`/`macos` is at
   `app-store`, and Android only when a trusted `PlayAvailability` adapter
   confirms a matching `production` version.
-- Fail-closed idempotency via create-only receipts in the private provenance
-  ledger (`announcements/{platform}/{channel}/{version}/{destination}.json`),
-  so hourly ticks never double-post while failed destinations retry next tick.
+- Fail-closed at-most-once delivery via write-ahead create-only claims in the
+  private provenance ledger (`announcements/{platform}/{channel}/{version}/{destination}.json`),
+  written *before* any remote post is sent. If the claim cannot be created (or
+  already exists), posting is skipped; ambiguous post outcomes (timeouts,
+  dropped reads, 5xx) are held by the claim for operator verification rather
+  than retried hourly, preventing duplicate public posts. Confirmed post
+  metadata is stored separately in a best-effort `.receipt.json` file.
+- Android announcements remain gated off in `runner.py` until a verified
+  `PlayAvailability` reader exists (matching `campaign_drafts.py`).
 - Non-fatal and secret-safe: errors never block store operations, HTTP uses
   `NoRedirect`, and credentials/webhook URLs/response bodies never appear in
   summaries or receipts.
@@ -130,6 +136,16 @@ class AnnouncementTransientError(RuntimeError):
 
 def announcement_path(platform: str, channel: str, version: str, destination: str) -> str:
     return f"announcements/{platform}/{channel}/{version}/{destination}.json"
+
+
+def announcement_receipt_path(
+    platform: str, channel: str, version: str, destination: str
+) -> str:
+    return f"announcements/{platform}/{channel}/{version}/{destination}.receipt.json"
+
+
+def _has_control_chars(value: str) -> bool:
+    return any(ord(ch) < 32 or ord(ch) == 127 for ch in value)
 
 
 def _now_unix(now=None) -> int:
@@ -816,13 +832,10 @@ def _http_json(
 
 
 def _post_discord(
-    webhook_url: str, release: ConfirmedRelease, notes: str, *, opener=None
+    validated_webhook_url: str, release: ConfirmedRelease, notes: str, *, opener=None
 ) -> PostResult:
-    validated = _validate_discord_webhook_url(webhook_url)
-    if validated is None:
-        raise AnnouncementConfigError("invalid Discord webhook URL")
     data = _http_json(
-        validated,
+        validated_webhook_url,
         format_discord_payload(release, notes),
         headers={},
         opener=opener,
@@ -836,16 +849,13 @@ def _post_discord(
 def _post_bluesky(
     handle: str,
     app_password: str,
-    pds_url: str,
+    origin: str,
     release: ConfirmedRelease,
     notes: str,
     *,
     now_iso: str,
     opener=None,
 ) -> PostResult:
-    origin = _validate_https_origin(pds_url or DEFAULT_BLUESKY_PDS_URL)
-    if origin is None:
-        raise AnnouncementConfigError("invalid Bluesky PDS URL")
     session = _http_json(
         f"{origin}/xrpc/com.atproto.server.createSession",
         {"identifier": handle, "password": app_password},
@@ -1056,16 +1066,14 @@ def _publish_nostr_event_to_relay(
 
 
 def _post_nostr(
-    raw_nsec: str,
-    raw_relays: str,
+    seckey: bytes,
+    relays: tuple[str, ...],
     release: ConfirmedRelease,
     notes: str,
     *,
     timestamp: int,
     connect=None,
 ) -> PostResult:
-    seckey = decode_nostr_seckey(raw_nsec)
-    relays = _parse_nostr_relays(raw_relays)
     event = build_nostr_release_event(seckey, release, notes, created_at=timestamp)
     connector = connect if connect is not None else _default_nostr_connect
     accepted = 0
@@ -1075,6 +1083,46 @@ def _post_nostr(
     if accepted == 0:
         raise AnnouncementTransientError("no Nostr relay accepted the release event")
     return PostResult(external_id=event["id"], relays_accepted=accepted)
+
+
+def _validate_destination_config(destination: str, env: dict):
+    """Validate local destination configuration before writing a durable claim."""
+    if destination == "discord":
+        validated = _validate_discord_webhook_url(
+            (env.get("DISCORD_RELEASE_WEBHOOK_URL") or "").strip()
+        )
+        if validated is None:
+            raise AnnouncementConfigError("invalid Discord webhook URL")
+        return validated
+    if destination == "bluesky":
+        handle = (env.get("BLUESKY_HANDLE") or "").strip()
+        app_password = (env.get("BLUESKY_APP_PASSWORD") or "").strip()
+        pds_url = (env.get("BLUESKY_PDS_URL") or "").strip()
+        origin = _validate_https_origin(pds_url or DEFAULT_BLUESKY_PDS_URL)
+        if (
+            origin is None
+            or not handle
+            or not app_password
+            or _has_control_chars(handle)
+            or _has_control_chars(app_password)
+        ):
+            raise AnnouncementConfigError("invalid Bluesky configuration")
+        return (handle, app_password, origin)
+    if destination == "x":
+        creds = (
+            (env.get("X_API_KEY") or "").strip(),
+            (env.get("X_API_SECRET") or "").strip(),
+            (env.get("X_ACCESS_TOKEN") or "").strip(),
+            (env.get("X_ACCESS_TOKEN_SECRET") or "").strip(),
+        )
+        if not all(creds) or any(_has_control_chars(value) for value in creds):
+            raise AnnouncementConfigError("invalid X credentials")
+        return creds
+    if destination == "nostr":
+        seckey = decode_nostr_seckey((env.get("NOSTR_RELEASE_NSEC") or "").strip())
+        relays = _parse_nostr_relays(env.get("NOSTR_RELEASE_RELAYS") or "")
+        return (seckey, relays)
+    raise AnnouncementConfigError("unknown announcement destination")
 
 
 def _configured_destinations(env: dict) -> tuple[list[str], list[str]]:
@@ -1169,42 +1217,87 @@ def publish_social_announcements(
             continue
         notes = _load_release_notes(release, ledger, existing_paths)
         for destination in pending:
-            receipt_path = announcement_path(
+            claim_path = announcement_path(
                 release.platform, release.channel, release.version, destination
             )
             try:
+                validated_config = _validate_destination_config(destination, env)
+            except AnnouncementConfigError:
+                messages.append(
+                    f"Release announcement ({destination}) skipped for "
+                    f"{release.platform}:{release.channel} {release.version}: "
+                    "invalid configuration."
+                )
+                continue
+
+            # Write a durable create-only claim BEFORE sending any remote post.
+            # If the claim cannot be created (e.g., write permission failure) or
+            # was already claimed concurrently, fail closed and do not post.
+            claim = {
+                "schema": 1,
+                "status": "claimed",
+                "platform": release.platform,
+                "channel": release.channel,
+                "version": release.version,
+                "destination": destination,
+                "claimed_at": now_iso,
+                "created_at": timestamp,
+            }
+            try:
+                claimed = ledger.create_json(
+                    claim_path,
+                    claim,
+                    f"Claim {release.platform} {release.version} {destination} release announcement",
+                )
+            except (LedgerError, Exception):
+                messages.append(
+                    f"Release announcement ({destination}) skipped for "
+                    f"{release.platform}:{release.channel} {release.version}: "
+                    "could not record durable claim in provenance ledger."
+                )
+                continue
+            existing_paths = existing_paths | {claim_path}
+            if not claimed:
+                continue
+
+            try:
                 if destination == "discord":
                     result = _post_discord(
-                        env["DISCORD_RELEASE_WEBHOOK_URL"].strip(),
+                        validated_config,
                         release,
                         notes,
                         opener=http_opener,
                     )
                 elif destination == "bluesky":
+                    handle, app_password, origin = validated_config
                     result = _post_bluesky(
-                        env["BLUESKY_HANDLE"].strip(),
-                        env["BLUESKY_APP_PASSWORD"].strip(),
-                        (env.get("BLUESKY_PDS_URL") or "").strip(),
+                        handle,
+                        app_password,
+                        origin,
                         release,
                         notes,
                         now_iso=now_iso,
                         opener=http_opener,
                     )
                 elif destination == "x":
+                    api_key, api_secret, access_token, access_token_secret = (
+                        validated_config
+                    )
                     result = _post_x(
-                        env["X_API_KEY"].strip(),
-                        env["X_API_SECRET"].strip(),
-                        env["X_ACCESS_TOKEN"].strip(),
-                        env["X_ACCESS_TOKEN_SECRET"].strip(),
+                        api_key,
+                        api_secret,
+                        access_token,
+                        access_token_secret,
                         release,
                         notes,
                         timestamp=timestamp,
                         opener=http_opener,
                     )
                 elif destination == "nostr":
+                    seckey, relays = validated_config
                     result = _post_nostr(
-                        env["NOSTR_RELEASE_NSEC"].strip(),
-                        env.get("NOSTR_RELEASE_RELAYS") or "",
+                        seckey,
+                        relays,
                         release,
                         notes,
                         timestamp=timestamp,
@@ -1214,40 +1307,49 @@ def publish_social_announcements(
                     continue
             except AnnouncementConfigError:
                 messages.append(
-                    f"Release announcement ({destination}) skipped for "
-                    f"{release.platform}:{release.channel} {release.version}: "
-                    "invalid configuration."
+                    f"Release announcement ({destination}) rejected for "
+                    f"{release.platform}:{release.channel} {release.version}; "
+                    "claim recorded to prevent duplicate posts—check configuration "
+                    "and verify before manual re-post."
                 )
                 continue
             except AnnouncementHttpError as error:
                 if error.retryable:
                     messages.append(
-                        f"Release announcement ({destination}) unavailable "
-                        f"(HTTP {error.status}) for {release.platform}:{release.channel} "
-                        f"{release.version}; will retry next tick."
+                        f"Release announcement ({destination}) outcome ambiguous or "
+                        f"unavailable (HTTP {error.status}) for "
+                        f"{release.platform}:{release.channel} {release.version}; "
+                        f"claim recorded to prevent duplicate posts—verify {destination} "
+                        "before manual re-post."
                     )
                 else:
                     messages.append(
                         f"Release announcement ({destination}) rejected "
                         f"(HTTP {error.status}) for {release.platform}:{release.channel} "
-                        f"{release.version}; check credentials and configuration."
+                        f"{release.version}; claim recorded to prevent duplicate posts—"
+                        "check credentials and verify before manual re-post."
                     )
                 continue
             except AnnouncementTransientError:
                 messages.append(
-                    f"Release announcement ({destination}) unavailable for "
-                    f"{release.platform}:{release.channel} {release.version}; "
-                    "will retry next tick."
+                    f"Release announcement ({destination}) outcome ambiguous or "
+                    f"unavailable for {release.platform}:{release.channel} "
+                    f"{release.version}; claim recorded to prevent duplicate posts—"
+                    f"verify {destination} before manual re-post."
                 )
                 continue
             except Exception:
                 messages.append(
                     f"Release announcement ({destination}) failed for "
                     f"{release.platform}:{release.channel} {release.version}; "
-                    "will retry next tick."
+                    f"claim recorded to prevent duplicate posts—verify {destination} "
+                    "before manual re-post."
                 )
                 continue
 
+            receipt_path = announcement_receipt_path(
+                release.platform, release.channel, release.version, destination
+            )
             receipt: dict = {
                 "schema": 1,
                 "platform": release.platform,
@@ -1263,7 +1365,7 @@ def publish_social_announcements(
                 ledger.create_json(
                     receipt_path,
                     receipt,
-                    f"Record {release.platform} {release.version} {destination} release announcement",
+                    f"Record {release.platform} {release.version} {destination} announcement receipt",
                 )
                 existing_paths = existing_paths | {receipt_path}
                 messages.append(
@@ -1272,9 +1374,9 @@ def publish_social_announcements(
                 )
             except (LedgerError, Exception):
                 messages.append(
-                    f"Release announcement posted to {destination} for "
-                    f"{release.platform}:{release.channel} {release.version}, "
-                    "but receipt could not be saved; check provenance ledger."
+                    f"Release announcement posted: {release.platform}:{release.channel} "
+                    f"{release.version} -> {destination} "
+                    "(claim recorded; outcome receipt could not be saved)."
                 )
 
     return messages

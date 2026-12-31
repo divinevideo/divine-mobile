@@ -29,6 +29,7 @@ from release_train.social_announcements import (
     _bech32_hrp_expand,
     _bech32_polymod,
     announcement_path,
+    announcement_receipt_path,
     build_nostr_release_event,
     build_oauth1_header,
     decode_nostr_seckey,
@@ -68,7 +69,7 @@ SYNTHETIC_NSEC_BECH32 = _encode_bech32("nsec", bytes.fromhex(SYNTHETIC_NSEC_HEX)
 
 ALL_SOCIAL_ENV = {
     "DISCORD_RELEASE_WEBHOOK_URL": SYNTHETIC_WEBHOOK,
-    "BLUESKY_HANDLE": "divine.bsky.social",
+    "BLUESKY_HANDLE": "divine.video",
     "BLUESKY_APP_PASSWORD": "synthetic-bsky-password",
     "BLUESKY_PDS_URL": "https://pds.example",
     "X_API_KEY": "synthetic-x-key",
@@ -465,13 +466,21 @@ class SocialAnnouncementPublisherTest(unittest.TestCase):
         self.assertEqual(source, original)
         self.assertEqual(len(messages), 4)
         for dest in ("discord", "bluesky", "x", "nostr"):
-            receipt_path = announcement_path("ios", "app_store", "1.0.52", dest)
+            claim_path = announcement_path("ios", "app_store", "1.0.52", dest)
+            receipt_path = announcement_receipt_path("ios", "app_store", "1.0.52", dest)
+            self.assertIn(claim_path, ledger.files)
             self.assertIn(receipt_path, ledger.files)
+            self.assertLess(
+                ledger.creates.index(claim_path),
+                ledger.creates.index(receipt_path),
+            )
+            claim = ledger.files[claim_path]
             receipt = ledger.files[receipt_path]
+            self.assertEqual(claim["status"], "claimed")
             self.assertEqual(receipt["platform"], "ios")
             self.assertEqual(receipt["version"], "1.0.52")
             self.assertEqual(receipt["destination"], dest)
-            serialized = json.dumps(receipt)
+            serialized = json.dumps({"claim": claim, "receipt": receipt})
             for secret in (
                 SYNTHETIC_WEBHOOK,
                 "synthetic-bsky-password",
@@ -501,7 +510,7 @@ class SocialAnnouncementPublisherTest(unittest.TestCase):
             self.assertIn("Videos load faster", event["content"])
             self.assertIn(["r", APP_STORE_URL], event["tags"])
         self.assertEqual(
-            ledger.files[announcement_path("ios", "app_store", "1.0.52", "nostr")]["relays_accepted"],
+            ledger.files[announcement_receipt_path("ios", "app_store", "1.0.52", "nostr")]["relays_accepted"],
             2,
         )
 
@@ -521,11 +530,19 @@ class SocialAnnouncementPublisherTest(unittest.TestCase):
         self.assertEqual(second_opener.requests, [])
         self.assertEqual(second_relays.received_events, [])
 
-    def test_partial_failure_retries_only_failed_destination_on_next_tick(self):
+    def test_claim_is_written_before_remote_send_and_ambiguous_outcomes_never_repost(self):
         ledger = make_ledger()
+        observed_claim_before_send = []
 
         def fail_x_only(request, timeout):
-            if request.full_url == X_TWEETS_URL:
+            if "discord.com" in request.full_url:
+                observed_claim_before_send.append(
+                    announcement_path("ios", "app_store", "1.0.52", "discord") in ledger.files
+                )
+            elif request.full_url == X_TWEETS_URL:
+                observed_claim_before_send.append(
+                    announcement_path("ios", "app_store", "1.0.52", "x") in ledger.files
+                )
                 return urllib.error.HTTPError(
                     request.full_url, 503, "synthetic-x-secret", {}, io.BytesIO(b"private")
                 )
@@ -544,21 +561,25 @@ class SocialAnnouncementPublisherTest(unittest.TestCase):
         )
         relays1.join()
 
-        # Discord, Bluesky, and Nostr (1 of 2 relays accepted) succeeded; X failed transiently.
-        self.assertIn(announcement_path("ios", "app_store", "1.0.52", "discord"), ledger.files)
-        self.assertIn(announcement_path("ios", "app_store", "1.0.52", "bluesky"), ledger.files)
-        self.assertIn(announcement_path("ios", "app_store", "1.0.52", "nostr"), ledger.files)
-        self.assertNotIn(announcement_path("ios", "app_store", "1.0.52", "x"), ledger.files)
+        self.assertEqual(observed_claim_before_send, [True, True])
+        # Claims exist for all 4 destinations; receipts exist for the 3 that succeeded.
+        for dest in ("discord", "bluesky", "x", "nostr"):
+            self.assertIn(announcement_path("ios", "app_store", "1.0.52", dest), ledger.files)
+        self.assertIn(announcement_receipt_path("ios", "app_store", "1.0.52", "discord"), ledger.files)
+        self.assertIn(announcement_receipt_path("ios", "app_store", "1.0.52", "bluesky"), ledger.files)
+        self.assertIn(announcement_receipt_path("ios", "app_store", "1.0.52", "nostr"), ledger.files)
+        self.assertNotIn(announcement_receipt_path("ios", "app_store", "1.0.52", "x"), ledger.files)
         self.assertEqual(
-            ledger.files[announcement_path("ios", "app_store", "1.0.52", "nostr")]["relays_accepted"],
+            ledger.files[announcement_receipt_path("ios", "app_store", "1.0.52", "nostr")]["relays_accepted"],
             1,
         )
         joined = " ".join(messages1)
         self.assertIn("HTTP 503", joined)
-        self.assertIn("will retry next tick", joined)
+        self.assertIn("claim recorded to prevent duplicate posts", joined)
+        self.assertNotIn("will retry next tick", joined)
         self.assertNotIn("synthetic-x-secret", joined)
 
-        # Next tick retries ONLY X.
+        # Second hourly tick makes ZERO calls (ambiguous X failure stays held by claim).
         opener2 = FakeHttpOpener()
         relays2 = FakeNostrRelayCluster()
         messages2 = publish_social_announcements(
@@ -570,12 +591,88 @@ class SocialAnnouncementPublisherTest(unittest.TestCase):
             http_opener=opener2,
             nostr_connect=relays2.connect,
         )
-        self.assertEqual(len(opener2.requests), 1)
-        self.assertEqual(opener2.requests[0][0].full_url, X_TWEETS_URL)
+        self.assertEqual(messages2, [])
+        self.assertEqual(opener2.requests, [])
         self.assertEqual(relays2.received_events, [])
-        self.assertIn(announcement_path("ios", "app_store", "1.0.52", "x"), ledger.files)
-        self.assertEqual(len(messages2), 1)
-        self.assertIn("-> x", messages2[0])
+
+    def test_post_acceptance_read_timeout_does_not_duplicate_on_next_tick(self):
+        ledger = make_ledger()
+
+        class DropOnReadResponse:
+            status = 200
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def read(self, size=-1):
+                raise TimeoutError("read timed out after server accepted POST")
+
+        opener1 = FakeHttpOpener(handler=lambda req, timeout: DropOnReadResponse())
+        msgs1 = publish_social_announcements(
+            make_snapshot(),
+            {"DISCORD_RELEASE_WEBHOOK_URL": SYNTHETIC_WEBHOOK},
+            LEVELS,
+            ledger=ledger,
+            now=1798700000,
+            http_opener=opener1,
+        )
+        self.assertEqual(len(opener1.requests), 1)
+        self.assertIn(announcement_path("ios", "app_store", "1.0.52", "discord"), ledger.files)
+        self.assertNotIn(
+            announcement_receipt_path("ios", "app_store", "1.0.52", "discord"), ledger.files
+        )
+        self.assertIn("claim recorded to prevent duplicate posts", " ".join(msgs1))
+
+        # Next hourly tick sees the durable claim and makes ZERO requests.
+        opener2 = FakeHttpOpener()
+        msgs2 = publish_social_announcements(
+            make_snapshot(),
+            {"DISCORD_RELEASE_WEBHOOK_URL": SYNTHETIC_WEBHOOK},
+            LEVELS,
+            ledger=ledger,
+            now=1798703600,
+            http_opener=opener2,
+        )
+        self.assertEqual(msgs2, [])
+        self.assertEqual(opener2.requests, [])
+
+    def test_ledger_write_failure_or_concurrent_claim_blocks_posting_across_ticks(self):
+        ledger = make_ledger()
+        ledger.create_json = Mock(side_effect=LedgerError("read-only token"))
+        opener = FakeHttpOpener()
+        relays = FakeNostrRelayCluster()
+
+        # Tick 1 and Tick 2 both fail closed before making ANY remote request.
+        for ts in (1798700000, 1798703600):
+            msgs = publish_social_announcements(
+                make_snapshot(),
+                ALL_SOCIAL_ENV,
+                LEVELS,
+                ledger=ledger,
+                now=ts,
+                http_opener=opener,
+                nostr_connect=relays.connect,
+            )
+            self.assertEqual(len(msgs), 4)
+            self.assertIn("could not record durable claim", " ".join(msgs))
+        self.assertEqual(opener.requests, [])
+        self.assertEqual(relays.received_events, [])
+
+        # Concurrent claim collision (create_json returns False) also skips posting.
+        racing_ledger = make_ledger()
+        racing_ledger.create_json = Mock(return_value=False)
+        msgs_race = publish_social_announcements(
+            make_snapshot(),
+            {"DISCORD_RELEASE_WEBHOOK_URL": SYNTHETIC_WEBHOOK},
+            LEVELS,
+            ledger=racing_ledger,
+            http_opener=opener,
+        )
+        self.assertEqual(msgs_race, [])
+        self.assertEqual(opener.requests, [])
 
     def test_fails_closed_when_ledger_missing_or_unreadable(self):
         opener = FakeHttpOpener()
@@ -609,23 +706,39 @@ class SocialAnnouncementPublisherTest(unittest.TestCase):
         self.assertEqual(relays.received_events, [])
         self.assertIn("provenance ledger unavailable", " ".join(msgs_err))
 
-    def test_receipt_save_failure_is_nonfatal_and_warns(self):
+    def test_secondary_receipt_save_failure_is_nonfatal_and_second_tick_does_not_repost(self):
         ledger = make_ledger()
+        real_create = ledger.create_json
 
-        def fail_create(path, record, message):
-            raise LedgerError("write failed")
+        def fail_only_receipt(path, record, message):
+            if path.endswith(".receipt.json"):
+                raise LedgerError("secondary receipt write failed")
+            return real_create(path, record, message)
 
-        ledger.create_json = fail_create
-        opener = FakeHttpOpener()
-        messages = publish_social_announcements(
+        ledger.create_json = fail_only_receipt
+        opener1 = FakeHttpOpener()
+        messages1 = publish_social_announcements(
             make_snapshot(),
             {"DISCORD_RELEASE_WEBHOOK_URL": SYNTHETIC_WEBHOOK},
             LEVELS,
             ledger=ledger,
-            http_opener=opener,
+            http_opener=opener1,
         )
-        self.assertEqual(len(opener.requests), 1)
-        self.assertIn("receipt could not be saved", " ".join(messages))
+        self.assertEqual(len(opener1.requests), 1)
+        self.assertIn("outcome receipt could not be saved", " ".join(messages1))
+        self.assertIn(announcement_path("ios", "app_store", "1.0.52", "discord"), ledger.files)
+
+        # Second hourly tick sees the durable claim and makes ZERO network calls.
+        opener2 = FakeHttpOpener()
+        messages2 = publish_social_announcements(
+            make_snapshot(),
+            {"DISCORD_RELEASE_WEBHOOK_URL": SYNTHETIC_WEBHOOK},
+            LEVELS,
+            ledger=ledger,
+            http_opener=opener2,
+        )
+        self.assertEqual(messages2, [])
+        self.assertEqual(opener2.requests, [])
 
     def test_unconfirmed_states_dry_run_disabled_levels_and_unconfigured_never_post(self):
         ledger = Mock()
@@ -802,8 +915,19 @@ class SocialAnnouncementPublisherTest(unittest.TestCase):
         self.assertNotIn("secret-x-key", joined)
         self.assertEqual(opener.requests, [])
         self.assertEqual(relays.received_events, [])
+        # Invalid local config never writes a durable claim, so fixing it later posts cleanly.
+        self.assertEqual(ledger.creates, [])
+        fixed_msgs = publish_social_announcements(
+            make_snapshot(),
+            {"DISCORD_RELEASE_WEBHOOK_URL": SYNTHETIC_WEBHOOK},
+            LEVELS,
+            ledger=ledger,
+            http_opener=opener,
+        )
+        self.assertEqual(len(opener.requests), 1)
+        self.assertIn("-> discord", " ".join(fixed_msgs))
 
-    def test_discord_thread_id_is_preserved_and_nostr_all_reject_retries(self):
+    def test_discord_thread_id_is_preserved_and_nostr_all_reject_holds_claim(self):
         ledger = make_ledger()
         opener = FakeHttpOpener()
         relays = FakeNostrRelayCluster({"relay1.example": "reject", "relay2.example": "bad_accept"})
@@ -823,10 +947,12 @@ class SocialAnnouncementPublisherTest(unittest.TestCase):
         self.assertIn("thread_id=987654321", opener.requests[0][0].full_url)
         self.assertIn("wait=true", opener.requests[0][0].full_url)
         self.assertIn(announcement_path("ios", "app_store", "1.0.52", "discord"), ledger.files)
-        self.assertNotIn(announcement_path("ios", "app_store", "1.0.52", "nostr"), ledger.files)
-        self.assertIn("will retry next tick", " ".join(msgs))
+        self.assertIn(announcement_receipt_path("ios", "app_store", "1.0.52", "discord"), ledger.files)
+        self.assertIn(announcement_path("ios", "app_store", "1.0.52", "nostr"), ledger.files)
+        self.assertNotIn(announcement_receipt_path("ios", "app_store", "1.0.52", "nostr"), ledger.files)
+        self.assertIn("claim recorded to prevent duplicate posts", " ".join(msgs))
 
-    def test_http_auth_failures_are_redacted_and_marked_non_retryable(self):
+    def test_http_auth_failures_are_redacted_and_hold_claim(self):
         def auth_fail(request, timeout):
             return urllib.error.HTTPError(
                 request.full_url, 401, "synthetic-bsky-password", {}, io.BytesIO(b"secret body")
@@ -835,7 +961,7 @@ class SocialAnnouncementPublisherTest(unittest.TestCase):
         msgs = publish_social_announcements(
             make_snapshot(),
             {
-                "BLUESKY_HANDLE": "divine.bsky.social",
+                "BLUESKY_HANDLE": "divine.video",
                 "BLUESKY_APP_PASSWORD": "synthetic-bsky-password",
                 "BLUESKY_PDS_URL": "https://pds.example",
             },
@@ -845,7 +971,8 @@ class SocialAnnouncementPublisherTest(unittest.TestCase):
         )
         joined = " ".join(msgs)
         self.assertIn("HTTP 401", joined)
-        self.assertIn("check credentials and configuration", joined)
+        self.assertIn("check credentials", joined)
+        self.assertIn("claim recorded to prevent duplicate posts", joined)
         self.assertNotIn("will retry", joined)
         self.assertNotIn("synthetic-bsky-password", joined)
         self.assertNotIn("secret body", joined)
@@ -897,6 +1024,10 @@ class CoordinatorAndWorkflowIntegrationTest(unittest.TestCase):
             self.assertNotIn(SYNTHETIC_WEBHOOK, output.getvalue())
             self.assertIn(
                 announcement_path("ios", "app_store", "1.0.52", "discord"),
+                ledger.files,
+            )
+            self.assertIn(
+                announcement_receipt_path("ios", "app_store", "1.0.52", "discord"),
                 ledger.files,
             )
 
