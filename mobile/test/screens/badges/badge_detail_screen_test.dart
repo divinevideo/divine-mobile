@@ -43,6 +43,7 @@ import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../../helpers/contrast.dart';
 import '../../helpers/scroll.dart';
 import '../../helpers/test_provider_overrides.dart';
 
@@ -98,6 +99,7 @@ void main() {
       List<Override> overrides = const [],
       ValueChanged<PooledFullscreenVideoFeedArgs>? onFullscreenOpened,
       Locale? locale,
+      ThemeData? theme,
     }) {
       final router = GoRouter(
         initialLocation: BadgeDetailScreen.pathFor(coordinate),
@@ -160,6 +162,7 @@ void main() {
         ],
         child: MaterialApp.router(
           locale: locale,
+          theme: theme,
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           routerConfig: router,
@@ -671,6 +674,40 @@ void main() {
       );
       expect(find.text(l10n.badgeDetailActionError), findsNothing);
       expect(find.text(l10n.relaysManageAction), findsOneWidget);
+    });
+
+    testWidgets('keeps the general message readable in dark and light', (
+      tester,
+    ) async {
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
+        (_) async => _detail(
+          definition: _definition(),
+          isOwner: false,
+          viewerAward: BadgeAwardViewData(award: _award()),
+        ),
+      );
+      when(
+        () => repository.acceptAward(any()),
+      ).thenThrow(const BadgeWriteRefusedException('clock'));
+
+      for (final theme in [VineTheme.theme, VineTheme.lightTheme]) {
+        // A live tree would fade over from the last theme's colors.
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpWidget(buildSubject(theme: theme));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.badgesActionAccept));
+        await tester.pumpAndSettle();
+
+        final page = tester.widget<Scaffold>(find.byType(Scaffold));
+        final message = tester.widget<Text>(
+          find.text(l10n.badgeDetailActionError),
+        );
+        expect(
+          contrastRatio(message.style!.color!, page.backgroundColor!),
+          greaterThanOrEqualTo(4.5),
+          reason: '${theme.brightness}',
+        );
+      }
     });
 
     testWidgets('offers removing to a recipient who already accepted', (

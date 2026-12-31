@@ -14,6 +14,7 @@ import 'package:openvine/widgets/badges/awarded_badge_card.dart';
 import 'package:openvine/widgets/user_profile_tile.dart';
 
 import '../../helpers/badge_fixtures.dart';
+import '../../helpers/contrast.dart';
 import '../../helpers/go_router.dart';
 import '../../helpers/scroll.dart';
 import '../../helpers/test_provider_overrides.dart';
@@ -42,11 +43,12 @@ void main() {
     /// The issued tab renders recipients through [UserProfileTile], which
     /// reaches for auth and profile providers — hence the standard test
     /// overrides rather than a bare scope.
-    Widget buildSubject() {
+    Widget buildSubject({ThemeData? theme}) {
       return testMaterialApp(
         additionalOverrides: [
           badgeRepositoryProvider.overrideWithValue(repository),
         ],
+        theme: theme,
         home: const BadgesScreen(),
       );
     }
@@ -308,8 +310,9 @@ void main() {
     group('when accepting is refused', () {
       Future<MockGoRouter> accept(
         WidgetTester tester,
-        BadgeWriteRefusedException refusal,
-      ) async {
+        BadgeWriteRefusedException refusal, {
+        ThemeData? theme,
+      }) async {
         when(repository.loadDashboard).thenAnswer(
           (_) async => BadgeDashboardData(
             awarded: [awardedBadge],
@@ -321,7 +324,10 @@ void main() {
         final goRouter = MockGoRouter();
         when(() => goRouter.push<Object?>(any())).thenAnswer((_) async => null);
         await tester.pumpWidget(
-          MockGoRouterProvider(goRouter: goRouter, child: buildSubject()),
+          MockGoRouterProvider(
+            goRouter: goRouter,
+            child: buildSubject(theme: theme),
+          ),
         );
         await tester.pumpAndSettle();
         await tester.tap(find.text(l10n.badgesActionAccept));
@@ -424,6 +430,30 @@ void main() {
 
         expect(find.text(l10n.badgesUpdateError), findsOneWidget);
         expect(find.text(l10n.relaysManageAction), findsNothing);
+      });
+
+      testWidgets('keeps the general message readable in dark and light', (
+        tester,
+      ) async {
+        for (final theme in [VineTheme.theme, VineTheme.lightTheme]) {
+          // A live tree would fade over from the last theme's colors.
+          await tester.pumpWidget(const SizedBox.shrink());
+          await accept(
+            tester,
+            const BadgeWriteRefusedException('clock'),
+            theme: theme,
+          );
+
+          final page = tester.widget<Scaffold>(find.byType(Scaffold));
+          final message = tester.widget<Text>(
+            find.text(l10n.badgesUpdateError),
+          );
+          expect(
+            contrastRatio(message.style!.color!, page.backgroundColor!),
+            greaterThanOrEqualTo(4.5),
+            reason: '${theme.brightness}',
+          );
+        }
       });
     });
   });

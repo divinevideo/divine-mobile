@@ -322,7 +322,9 @@ class _BadgeDetailBodyState extends State<_BadgeDetailBody> {
                                       Text(
                                         l10n.badgeDetailActionError,
                                         style: VineTheme.bodySmallFont(
-                                          color: VineTheme.error,
+                                          color: context
+                                              .vineColors
+                                              .onErrorContainer,
                                         ),
                                       ),
                                   _BadgeActions(state: state),

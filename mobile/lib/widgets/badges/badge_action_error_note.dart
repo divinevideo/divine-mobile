@@ -51,7 +51,9 @@ class BadgeActionErrorNote extends StatelessWidget {
                     liveRegion: true,
                     child: Text(
                       context.l10n.badgesUpdateError,
-                      style: VineTheme.bodySmallFont(color: VineTheme.error),
+                      style: VineTheme.bodySmallFont(
+                        color: context.vineColors.onErrorContainer,
+                      ),
                     ),
                   ),
                 },
