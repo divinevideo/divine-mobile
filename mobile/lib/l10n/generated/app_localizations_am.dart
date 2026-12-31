@@ -10295,9 +10295,6 @@ class AppLocalizationsAm extends AppLocalizations {
       'የቪዲዮውን የመጀመሪያ ፍሬም ያሳያል፤ እዚያ ላይ በመጨረስ ሉፑ ያለ ክፍተት ይቀጥላል።';
 
   @override
-  String get videoRecorderRailGridLabel => 'ፍርግርግ';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'ሁለት ካሜራ';
 
   @override
@@ -10317,6 +10314,13 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'መመልከቻ';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'ፍርግርግ';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'ምስሉን በሦስት እኩል ክፍሎች የሚከፍሉ መስመሮችን ያሳያል';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'ውሃ ልክ';

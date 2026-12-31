@@ -10796,9 +10796,6 @@ class AppLocalizationsTe extends AppLocalizations {
       'మీ వీడియో మొదటి ఫ్రేమ్‌ను చూసి, అక్కడే ముగించండి, లూప్ సాఫీగా కలుస్తుంది.';
 
   @override
-  String get videoRecorderRailGridLabel => 'గ్రిడ్';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'డ్యూయల్ కెమెరా';
 
   @override
@@ -10819,6 +10816,13 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'వ్యూఫైండర్';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'గ్రిడ్';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'చిత్రాన్ని మూడు భాగాలుగా విభజించే గీతలను చూపిస్తుంది';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'లెవెల్';

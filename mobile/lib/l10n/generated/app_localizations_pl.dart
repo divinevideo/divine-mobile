@@ -10774,9 +10774,6 @@ class AppLocalizationsPl extends AppLocalizations {
       'Zobacz pierwszą klatkę filmu i zakończ na niej, żeby pętla była płynna.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Siatka';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Dwa aparaty';
 
   @override
@@ -10797,6 +10794,13 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Wizjer';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Siatka';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Pokazuje linie, które dzielą obraz na trzy części';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Poziomica';

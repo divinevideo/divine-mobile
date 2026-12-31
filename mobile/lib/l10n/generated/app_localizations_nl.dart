@@ -10579,9 +10579,6 @@ class AppLocalizationsNl extends AppLocalizations {
       'Zie het eerste beeld van je video en eindig erop voor een naadloze loop.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Raster';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Twee camera\'s';
 
   @override
@@ -10602,6 +10599,13 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Zoeker';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Raster';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Toont lijnen die het beeld in drieën verdelen';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Waterpas';

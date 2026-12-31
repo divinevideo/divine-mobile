@@ -36,12 +36,11 @@ const OrdinalSortKey _flipReadingOrder = OrdinalSortKey(1);
 const OrdinalSortKey _aspectRatioReadingOrder = OrdinalSortKey(2);
 const OrdinalSortKey _timerReadingOrder = OrdinalSortKey(3);
 const OrdinalSortKey _ghostFrameReadingOrder = OrdinalSortKey(4);
-const OrdinalSortKey _gridReadingOrder = OrdinalSortKey(5);
-const OrdinalSortKey _dualCameraReadingOrder = OrdinalSortKey(6);
-const OrdinalSortKey _stabilizationReadingOrder = OrdinalSortKey(7);
-const OrdinalSortKey _colorMaskReadingOrder = OrdinalSortKey(8);
-const OrdinalSortKey _cameraSettingsReadingOrder = OrdinalSortKey(9);
-const OrdinalSortKey _optionsButtonReadingOrder = OrdinalSortKey(10);
+const OrdinalSortKey _dualCameraReadingOrder = OrdinalSortKey(5);
+const OrdinalSortKey _stabilizationReadingOrder = OrdinalSortKey(6);
+const OrdinalSortKey _colorMaskReadingOrder = OrdinalSortKey(7);
+const OrdinalSortKey _cameraSettingsReadingOrder = OrdinalSortKey(8);
+const OrdinalSortKey _optionsButtonReadingOrder = OrdinalSortKey(9);
 
 /// Shadow under the controls' names, so they stay readable over a bright
 /// viewfinder.
@@ -74,10 +73,8 @@ class VideoRecorderCaptureActions extends ConsumerWidget {
         hasFlash: b.state.hasFlash,
         isShutterActive: b.state.isShutterActive,
         hasRecordingInFlight: b.state.hasRecordingInFlight,
-        showGridLines: b.state.showGridLines,
         isRailExpanded: b.state.isActionRailExpanded,
         supportsTimer: b.state.recorderMode.supportsCountdownTimer,
-        supportsGrid: b.state.recorderMode.supportGridLines,
         supportsGhostFrame: b.state.supportsGhostFrame,
         supportsStabilization: b.state.supportsVideoStabilization,
         offersChromaKey: b.state.offersChromaKey,
@@ -114,20 +111,6 @@ class VideoRecorderCaptureActions extends ConsumerWidget {
       if (state.supportsGhostFrame)
         const _GhostFrameButton(
           key: ValueKey(SemanticIds.cameraGhostFrameButton),
-        ),
-      if (state.supportsGrid)
-        _RailButton(
-          key: const ValueKey(SemanticIds.cameraGridButton),
-          icon: .gridNine,
-          label: l10n.videoRecorderToggleGridLabel,
-          caption: l10n.videoRecorderRailGridLabel,
-          identifier: SemanticIds.cameraGridButton,
-          sortKey: _gridReadingOrder,
-          toggled: state.showGridLines,
-          iconSlashed: !state.showGridLines,
-          onTap: () => context.read<VideoRecorderBloc>().add(
-            const VideoRecorderGridLinesToggled(),
-          ),
         ),
       if (state.supportsDualCamera)
         _RailButton(

@@ -493,7 +493,9 @@ void main() {
 
     group(VideoRecorderShowFiltersChanged, () {
       test('turns the filters on and remembers it', () async {
-        final bloc = buildBloc(const VideoRecorderBlocState());
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(showGridLines: true),
+        );
         addTearDown(bloc.close);
 
         bloc.add(const VideoRecorderShowFiltersChanged(enabled: true));
@@ -528,6 +530,7 @@ void main() {
       test('offers no filters in a mode no editor follows', () {
         const state = VideoRecorderBlocState(
           recorderMode: VideoRecorderMode.classic,
+          showGridLines: true,
           showFilters: true,
         );
 
@@ -572,6 +575,31 @@ void main() {
         verify(
           () => prefs.setBool(VideoRecorderBloc.lowLightBoostPrefsKey, false),
         ).called(1);
+      });
+
+      test('turns the grid back on and remembers it', () async {
+        when(
+          () => camera.setPictureSettings(const CameraPictureSettings()),
+        ).thenAnswer((_) async => true);
+        when(
+          () => camera.pictureSettings,
+        ).thenReturn(const CameraPictureSettings());
+        when(() => camera.pictureCapabilities).thenReturn(_capabilities);
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(pictureCapabilities: _capabilities),
+        );
+        addTearDown(bloc.close);
+        expect(bloc.state.showGridLines, isFalse);
+        expect(bloc.state.isCameraSettingsCustomized, isTrue);
+
+        bloc.add(const VideoRecorderCameraSettingsReset());
+        await pumpEventQueue();
+
+        expect(bloc.state.showGridLines, isTrue);
+        expect(bloc.state.isCameraSettingsCustomized, isFalse);
+        verify(() => prefs.setBool('camera_grid_lines_enabled', true)).called(
+          1,
+        );
       });
 
       test('turns the filters off with the look', () async {
@@ -675,7 +703,9 @@ void main() {
       });
 
       test('sets the look the next takes carry', () async {
-        final bloc = buildBloc(const VideoRecorderBlocState());
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(showGridLines: true),
+        );
         addTearDown(bloc.close);
 
         bloc.add(const VideoRecorderCaptureLookChanged(look));
@@ -689,6 +719,7 @@ void main() {
         final bloc = buildBloc(
           const VideoRecorderBlocState(
             recorderMode: VideoRecorderMode.classic,
+            showGridLines: true,
           ),
         );
         addTearDown(bloc.close);
@@ -783,7 +814,7 @@ void main() {
           const CameraPictureCapabilities(isLowLightBoostSupported: true),
         );
         final bloc = buildBloc(
-          const VideoRecorderBlocState(),
+          const VideoRecorderBlocState(showGridLines: true),
           cameraService: lowLightCamera,
         );
         addTearDown(bloc.close);
@@ -857,7 +888,10 @@ void main() {
 
       test('choosing a microphone hands it to the camera', () async {
         final bloc = buildBloc(
-          const VideoRecorderBlocState(audioInputs: [_builtIn, _usb]),
+          const VideoRecorderBlocState(
+            showGridLines: true,
+            audioInputs: [_builtIn, _usb],
+          ),
           cameraService: micCamera,
         );
         addTearDown(bloc.close);

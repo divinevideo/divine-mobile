@@ -10434,9 +10434,6 @@ class AppLocalizationsId extends AppLocalizations {
       'Lihat frame pertama videomu dan akhiri di sana agar loop-nya mulus.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Grid';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Kamera ganda';
 
   @override
@@ -10456,6 +10453,13 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Jendela bidik';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Grid';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Menampilkan garis yang membagi gambar menjadi tiga bagian';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Waterpas';

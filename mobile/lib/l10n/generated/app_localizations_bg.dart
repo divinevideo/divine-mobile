@@ -10621,9 +10621,6 @@ class AppLocalizationsBg extends AppLocalizations {
       'Виж първия кадър на видеото си и завърши на него за плавен луп.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Мрежа';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Две камери';
 
   @override
@@ -10644,6 +10641,13 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Визьор';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Мрежа';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Показва линии, които делят картината на три части';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Нивелир';

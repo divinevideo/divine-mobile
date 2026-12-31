@@ -10039,9 +10039,6 @@ class AppLocalizationsKo extends AppLocalizations {
       '영상의 첫 프레임을 보고 거기서 끝내면 루프가 자연스럽게 이어져요.';
 
   @override
-  String get videoRecorderRailGridLabel => '그리드';
-
-  @override
   String get videoRecorderRailDualCameraLabel => '듀얼 카메라';
 
   @override
@@ -10061,6 +10058,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => '뷰파인더';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => '그리드';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint => '화면을 3등분하는 선을 보여줘요';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => '수평계';

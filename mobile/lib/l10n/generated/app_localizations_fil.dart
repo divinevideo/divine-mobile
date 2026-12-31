@@ -10601,9 +10601,6 @@ class AppLocalizationsFil extends AppLocalizations {
       'Tingnan ang unang frame ng video mo, at doon tapusin para seamless ang loop.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Grid';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Dalawang camera';
 
   @override
@@ -10626,6 +10623,13 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Viewfinder';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Grid';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Nagpapakita ng mga linyang humahati sa larawan sa tatlo';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Level';

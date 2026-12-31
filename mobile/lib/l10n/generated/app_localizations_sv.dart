@@ -10537,9 +10537,6 @@ class AppLocalizationsSv extends AppLocalizations {
       'Se videons första bildruta och sluta på den för en sömlös loop.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Rutnät';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Dubbelkamera';
 
   @override
@@ -10560,6 +10557,13 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Sökare';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Rutnät';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Visar linjer som delar bilden i tredjedelar';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Vattenpass';

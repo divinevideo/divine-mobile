@@ -9909,9 +9909,6 @@ class AppLocalizationsZh extends AppLocalizations {
       '查看视频的第一帧，在这一帧结束，循环就能无缝衔接。';
 
   @override
-  String get videoRecorderRailGridLabel => '网格';
-
-  @override
   String get videoRecorderRailDualCameraLabel => '双摄像头';
 
   @override
@@ -9931,6 +9928,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => '取景器';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => '网格';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint => '显示将画面三等分的线条';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => '水平仪';

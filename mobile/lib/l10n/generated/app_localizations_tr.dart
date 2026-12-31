@@ -10448,9 +10448,6 @@ class AppLocalizationsTr extends AppLocalizations {
       'Videonun ilk karesini gör, kesintisiz bir döngü için onunla bitir.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Izgara';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Çift kamera';
 
   @override
@@ -10470,6 +10467,13 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Vizör';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Izgara';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Görüntüyü üçe bölen çizgiler gösterir';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Su terazisi';

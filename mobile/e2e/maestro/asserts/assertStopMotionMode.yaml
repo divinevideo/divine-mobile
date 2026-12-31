@@ -49,14 +49,14 @@ appId: co.openvine.app.staging
 - assertNotVisible:
     id: camera_timer_button
 
-# The rest of the rail, unfolded. The ghost frame and the grid are shared with
-# capture and classic. The timer is shared with capture too, but here it sets
+# The rest of the rail, unfolded. The ghost frame is shared with capture and
+# classic, and the settings button, which holds the grid, with capture. The timer is shared with capture too, but here it sets
 # the interval of the hands-free loop rather than a delayed start.
 - runFlow: ../utils/unfoldCaptureRail.yaml
 - assertVisible:
     id: camera_ghost_frame_button
 - assertVisible:
-    id: camera_grid_button
+    id: camera_settings_button
 
 # And the one capture mode has that this mode does not: stop-motion does not
 # declare `supportsVideoStabilization`. This is a leak guard, not what
