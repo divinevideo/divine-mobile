@@ -58,6 +58,7 @@ import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/ui/desktop/desktop_layout.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/feed_tuning/feed_tuning_swipe_overlay.dart';
+import 'package:openvine/widgets/video_feed_item/feed_settings_menu_motion.dart';
 import 'package:openvine/widgets/video_feed_item/feed_videos.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -2835,6 +2836,7 @@ void main() {
         expect(find.byType(FeedVideos), findsNothing);
         await tester.tap(find.byType(FeedSettingsMenu));
         await tester.pump();
+        await tester.pump(FeedSettingsMenuMotion.openDuration);
         await tester.tap(
           find.bySemanticsLabel(l10n.videoSettingsReactionsEnable),
         );
