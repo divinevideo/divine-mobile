@@ -19,7 +19,11 @@ class _MockVerifierClient extends Mock implements VerifierClient {}
 class _MockIdentityVerificationsDao extends Mock
     implements IdentityVerificationsDao {}
 
-class _MockNostrClient extends Mock implements NostrClient {}
+class _MockNostrClient extends Mock implements NostrClient {
+  _MockNostrClient() {
+    when(() => defaultRelayUrl).thenReturn('wss://divine.example');
+  }
+}
 
 class _MockIdentityEventsDao extends Mock implements IdentityEventsDao {}
 
@@ -2636,6 +2640,94 @@ void main() {
               throwsA(isA<IdentityClaimReadException>()),
             );
           },
+        );
+      });
+    });
+
+    group('a write refused because relays did not answer', () {
+      const oneRelaySilent = CurrentVersionFailed(
+        noRelay: false,
+        answeredRelays: ['wss://divine.example'],
+        unansweredRelays: ['wss://silent.example'],
+      );
+
+      void stubReads({
+        required CurrentVersionRead identity,
+        CurrentVersionRead kind0 = const CurrentVersionAbsent(),
+      }) {
+        when(
+          () => nostrClient.readCurrentVersion(
+            kind: any(named: 'kind'),
+            pubkey: any(named: 'pubkey'),
+          ),
+        ).thenAnswer(
+          (invocation) async =>
+              invocation.namedArguments[#kind] == 10011 ? identity : kind0,
+        );
+      }
+
+      Matcher refusedWith(RelayGap? gap) => throwsA(
+        isA<IdentityClaimReadException>().having((e) => e.gap, 'gap', gap),
+      );
+
+      const claim = IdentityClaim(
+        pubkey: _pubkey,
+        platform: 'github',
+        identity: 'octocat',
+        proof: 'abc',
+      );
+
+      test('names the relay that did not answer when linking', () async {
+        stubReads(identity: oneRelaySilent);
+
+        await expectLater(
+          () => repo.publishClaim(claim),
+          refusedWith(const RelaysUnanswered(['wss://silent.example'])),
+        );
+      });
+
+      test('names the relay that did not answer when unlinking', () async {
+        stubReads(identity: oneRelaySilent);
+
+        await expectLater(
+          () => repo.removeClaim(claim),
+          refusedWith(const RelaysUnanswered(['wss://silent.example'])),
+        );
+      });
+
+      test('names the relay that did not answer the kind-0 read', () async {
+        stubReads(
+          identity: const CurrentVersionAbsent(),
+          kind0: oneRelaySilent,
+        );
+
+        await expectLater(
+          () => repo.publishClaim(claim),
+          refusedWith(const RelaysUnanswered(['wss://silent.example'])),
+        );
+      });
+
+      test("says so when it was Divine's own relay", () async {
+        stubReads(
+          identity: const CurrentVersionFailed(
+            noRelay: false,
+            answeredRelays: ['wss://other.example'],
+            unansweredRelays: ['wss://divine.example'],
+          ),
+        );
+
+        await expectLater(
+          () => repo.publishClaim(claim),
+          refusedWith(const DefaultRelayUnanswered()),
+        );
+      });
+
+      test('says so when no relay answered', () async {
+        stubReads(identity: const CurrentVersionFailed(noRelay: true));
+
+        await expectLater(
+          () => repo.publishClaim(claim),
+          refusedWith(const NoRelayAnswered()),
         );
       });
     });

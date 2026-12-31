@@ -24,6 +24,7 @@ import 'package:openvine/screens/verify/widgets/verify_platform_row.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/semantics_announcement.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/relay_gap_message.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -158,6 +159,10 @@ class VerifyView extends StatelessWidget {
     // An unlink that fails leaves the row exactly where it was, which on its
     // own reads as a button that does nothing.
     if (error == null) return;
+    if (state.relayGap case final gap?) {
+      showRelayGapSnackBar(context, gap);
+      return;
+    }
     final l10n = context.l10n;
     ScaffoldMessenger.of(context).showSnackBar(
       DivineSnackbarContainer.snackBar(switch (error) {

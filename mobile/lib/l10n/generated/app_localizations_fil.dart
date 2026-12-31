@@ -16005,6 +16005,27 @@ class AppLocalizationsFil extends AppLocalizations {
   String get relaysManageAction => 'Pamahalaan ang mga relay';
 
   @override
+  String relaysUnansweredNothingChanged(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Hindi sumagot ang $relays, kaya walang binago. Subukan ulit, o alisin ang mga relay na hindi sumagot.',
+      one:
+          'Hindi sumagot ang $relays, kaya walang binago. Subukan ulit, o alisin ang relay na hindi sumagot.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get divineRelayUnansweredNothingChanged =>
+      'Hindi sumagot ang relay ng Divine, kaya walang binago. Subukan ulit maya-maya.';
+
+  @override
+  String get relaysUnreachableNothingChanged =>
+      'Hindi maabot ang alinman sa mga relay mo, kaya walang binago. I-check ang koneksyon mo at subukan ulit.';
+
+  @override
   String get badgeEditorLoadError => 'Hindi na-load ang badge na ito';
 
   @override

@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/blocs/verify/confirmation_requirement.dart';
 import 'package:openvine/blocs/verify/verify_connect_cubit.dart';
 import 'package:openvine/blocs/verify/verify_cubit.dart';
@@ -33,6 +34,7 @@ import 'package:openvine/screens/verify/widgets/verify_claim_row.dart';
 import 'package:openvine/screens/verify/widgets/verify_platform_row.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/relay_gap_message.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:verifier_client/verifier_client.dart';
@@ -564,6 +566,28 @@ void main() {
       await pumpFailing(tester, VerifyError.linksUnreadable);
 
       expect(find.text(l10n.verifyErrorLinksUnreadable), findsOneWidget);
+    });
+
+    testWidgets('names the relay that kept the links from being read', (
+      tester,
+    ) async {
+      const gap = RelaysUnanswered(['wss://silent.example']);
+      whenListen(
+        cubit,
+        Stream<VerifyState>.fromIterable([
+          ready().copyWith(
+            error: VerifyError.linksUnreadable,
+            relayGap: gap,
+            errorAttempt: 1,
+          ),
+        ]),
+        initialState: ready(),
+      );
+      await pump(tester, ready());
+
+      expect(find.text(relayGapText(l10n, gap)), findsOneWidget);
+      expect(find.text(l10n.relaysManageAction), findsOneWidget);
+      expect(find.text(l10n.verifyErrorLinksUnreadable), findsNothing);
     });
 
     testWidgets('blocks a second unlink while one is in flight', (

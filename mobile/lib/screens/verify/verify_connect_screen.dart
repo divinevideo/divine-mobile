@@ -24,6 +24,7 @@ import 'package:openvine/utils/clipboard_utils.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/semantics_announcement.dart';
+import 'package:openvine/widgets/relay_gap_message.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Route host for linking a single platform.
@@ -269,6 +270,10 @@ class _VerifyConnectViewState extends State<VerifyConnectView> {
         logName: 'VerifyConnectView',
         category: LogCategory.ui,
       );
+      return;
+    }
+    if (state.relayGap case final gap?) {
+      showRelayGapSnackBar(context, gap);
       return;
     }
     ScaffoldMessenger.of(context).showSnackBar(

@@ -16014,6 +16014,27 @@ class AppLocalizationsBg extends AppLocalizations {
   String get relaysManageAction => 'Управление на релетата';
 
   @override
+  String relaysUnansweredNothingChanged(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays не отговориха, затова нищо не е променено. Опитай пак или премахни тези релета.',
+      one:
+          '$relays не отговори, затова нищо не е променено. Опитай пак или премахни това реле.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get divineRelayUnansweredNothingChanged =>
+      'Релето на Divine не отговори, затова нищо не е променено. Опитай пак след малко.';
+
+  @override
+  String get relaysUnreachableNothingChanged =>
+      'Не успяхме да се свържем с нито едно от релетата ти, затова нищо не е променено. Провери връзката си и опитай пак.';
+
+  @override
   String get badgeEditorLoadError => 'Този знак не можа да се зареди';
 
   @override

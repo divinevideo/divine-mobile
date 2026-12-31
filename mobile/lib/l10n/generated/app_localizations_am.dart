@@ -15547,6 +15547,27 @@ class AppLocalizationsAm extends AppLocalizations {
   String get relaysManageAction => 'ቅብብሎሾችን ያስተዳድሩ';
 
   @override
+  String relaysUnansweredNothingChanged(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays ምላሽ አልሰጡም፣ ስለዚህ ምንም አልተቀየረም። እንደገና ይሞክሩ ወይም እነዚያን ቅብብሎሾች ያስወግዱ።',
+      one:
+          '$relays ምላሽ አልሰጠም፣ ስለዚህ ምንም አልተቀየረም። እንደገና ይሞክሩ ወይም ያንን ቅብብሎሽ ያስወግዱ።',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get divineRelayUnansweredNothingChanged =>
+      'የDivine ቅብብሎሽ ምላሽ አልሰጠም፣ ስለዚህ ምንም አልተቀየረም። ከጥቂት ቆይታ በኋላ እንደገና ይሞክሩ።';
+
+  @override
+  String get relaysUnreachableNothingChanged =>
+      'ከቅብብሎሾችዎ አንዱንም ማግኘት አልተቻለም፣ ስለዚህ ምንም አልተቀየረም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።';
+
+  @override
   String get badgeEditorLoadError => 'ይህን ባጅ መጫን አልተቻለም';
 
   @override

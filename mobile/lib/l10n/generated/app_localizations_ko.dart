@@ -15202,6 +15202,24 @@ class AppLocalizationsKo extends AppLocalizations {
   String get relaysManageAction => '릴레이 관리';
 
   @override
+  String relaysUnansweredNothingChanged(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$relays에서 응답이 없어서 아무것도 변경되지 않았어요. 다시 시도하거나 응답하지 않은 릴레이를 제거해 주세요.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get divineRelayUnansweredNothingChanged =>
+      'Divine 릴레이에서 응답이 없어서 아무것도 변경되지 않았어요. 잠시 후 다시 시도해 주세요.';
+
+  @override
+  String get relaysUnreachableNothingChanged =>
+      '어떤 릴레이에도 연결하지 못해서 아무것도 변경되지 않았어요. 연결 상태를 확인하고 다시 시도해 주세요.';
+
+  @override
   String get badgeEditorLoadError => '이 배지를 불러오지 못했어요';
 
   @override

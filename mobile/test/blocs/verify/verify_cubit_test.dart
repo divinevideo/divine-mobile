@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/blocs/verify/verify_cubit.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:verifier_client/verifier_client.dart';
@@ -923,6 +924,38 @@ void main() {
           expect(cubit.state.claims, hasLength(2));
         },
         errors: () => [isA<IdentityClaimReadException>()],
+      );
+
+      blocTest<VerifyCubit, VerifyState>(
+        'keeps which relay left the links unread, until the next failure',
+        build: build,
+        act: (cubit) async {
+          await cubit.load();
+          when(() => repository.removeClaim(any())).thenThrow(
+            const IdentityClaimReadException(
+              'a relay went quiet',
+              gap: RelaysUnanswered(['wss://silent.example']),
+            ),
+          );
+          await cubit.removeClaim(_twitter);
+          expect(
+            cubit.state.relayGap,
+            equals(const RelaysUnanswered(['wss://silent.example'])),
+          );
+
+          when(
+            () => repository.removeClaim(any()),
+          ).thenThrow(const IdentityClaimPublishException('nope'));
+          await cubit.removeClaim(_twitter);
+        },
+        verify: (cubit) {
+          expect(cubit.state.error, equals(VerifyError.remove));
+          expect(cubit.state.relayGap, isNull);
+        },
+        errors: () => [
+          isA<IdentityClaimReadException>(),
+          isA<IdentityClaimPublishException>(),
+        ],
       );
 
       blocTest<VerifyCubit, VerifyState>(

@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart' hide VerificationResult;
+import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/blocs/verify/confirmation_requirement.dart';
 import 'package:openvine/blocs/verify/verify_connect_cubit.dart';
 import 'package:openvine/features/confirmation/confirmation_access_providers.dart';
@@ -29,10 +30,12 @@ import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/supporter_providers.dart';
 import 'package:openvine/screens/verify/verify_connect_screen.dart';
 import 'package:openvine/screens/verify/verify_platform_labels.dart';
+import 'package:openvine/widgets/relay_gap_message.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:verifier_client/verifier_client.dart' show SigninRequirement;
 
+import '../../helpers/go_router.dart';
 import '../../helpers/test_provider_overrides.dart';
 
 class _MockIdentityClaimsRepository extends Mock
@@ -829,6 +832,47 @@ void main() {
       // The old behaviour showed this for every rejection, which is what sent
       // people back to re-post an npub that was already there.
       expect(find.text(l10n.verifyErrorProofRejected), findsNothing);
+    });
+
+    testWidgets('names the relay that kept the links from being read', (
+      tester,
+    ) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      const gap = RelaysUnanswered(['wss://silent.example']);
+      final failing = _MockVerifyConnectCubit();
+      const editing = VerifyConnectState(platform: discord);
+      whenListen(
+        failing,
+        Stream<VerifyConnectState>.fromIterable([
+          editing.copyWith(
+            error: VerifyConnectError.linksUnreadable,
+            relayGap: gap,
+            errorAttempt: 1,
+          ),
+        ]),
+        initialState: editing,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: VineTheme.theme,
+          home: MockGoRouterProvider(
+            goRouter: MockGoRouter(),
+            child: BlocProvider<VerifyConnectCubit>.value(
+              value: failing,
+              child: const VerifyConnectView(npub: _npub),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text(relayGapText(l10n, gap)), findsOneWidget);
+      expect(find.text(l10n.relaysManageAction), findsOneWidget);
+      expect(find.text(l10n.verifyErrorLinksUnreadable), findsNothing);
     });
 
     testWidgets('keeps the generic copy when the verifier sends no code', (

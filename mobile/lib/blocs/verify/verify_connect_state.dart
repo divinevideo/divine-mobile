@@ -114,6 +114,7 @@ class VerifyConnectState extends Equatable {
     this.identity = '',
     this.proof = '',
     this.error,
+    this.relayGap,
     this.errorAttempt = 0,
     this.linkedClaim,
     this.replacedIdentity,
@@ -138,6 +139,10 @@ class VerifyConnectState extends Equatable {
 
   /// Paired with [errorAttempt] so repeated identical errors stay observable.
   final VerifyConnectError? error;
+
+  /// Which relays did not answer, when they are why [error] is
+  /// [VerifyConnectError.linksUnreadable].
+  final RelayGap? relayGap;
 
   /// Bumped on every error emission.
   final int errorAttempt;
@@ -273,13 +278,15 @@ class VerifyConnectState extends Equatable {
     return input.proof.isNotEmpty;
   }
 
-  /// Copy of this state with the given fields replaced.
+  /// Copy of this state with the given fields replaced. A new [error] replaces
+  /// [relayGap] too, with null when none is given.
   VerifyConnectState copyWith({
     VerifierPlatform? platform,
     VerifyConnectStatus? status,
     String? identity,
     String? proof,
     VerifyConnectError? error,
+    RelayGap? relayGap,
     int? errorAttempt,
     IdentityClaim? linkedClaim,
     String? replacedIdentity,
@@ -297,6 +304,7 @@ class VerifyConnectState extends Equatable {
       identity: identity ?? this.identity,
       proof: proof ?? this.proof,
       error: clearError ? null : (error ?? this.error),
+      relayGap: clearError || error != null ? relayGap : this.relayGap,
       errorAttempt: errorAttempt ?? this.errorAttempt,
       linkedClaim: linkedClaim ?? this.linkedClaim,
       replacedIdentity: replacedIdentity ?? this.replacedIdentity,
@@ -317,6 +325,7 @@ class VerifyConnectState extends Equatable {
     identity,
     proof,
     error,
+    relayGap,
     errorAttempt,
     linkedClaim,
     replacedIdentity,

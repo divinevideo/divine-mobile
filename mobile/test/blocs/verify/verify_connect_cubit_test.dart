@@ -10,6 +10,7 @@ import 'package:clock/clock.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart' hide VerificationResult;
+import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/blocs/verify/verify_connect_cubit.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/observability/reportable_error.dart';
@@ -1182,7 +1183,12 @@ void main() {
         setUp: () {
           when(
             () => repository.publishClaim(any()),
-          ).thenThrow(const IdentityClaimReadException('relays went quiet'));
+          ).thenThrow(
+            const IdentityClaimReadException(
+              'a relay went quiet',
+              gap: RelaysUnanswered(['wss://silent.example']),
+            ),
+          );
         },
         act: (cubit) async {
           cubit
@@ -1192,6 +1198,10 @@ void main() {
         },
         verify: (cubit) {
           expect(cubit.state.error, equals(VerifyConnectError.linksUnreadable));
+          expect(
+            cubit.state.relayGap,
+            equals(const RelaysUnanswered(['wss://silent.example'])),
+          );
         },
         errors: () => [isA<IdentityClaimReadException>()],
       );
@@ -2388,11 +2398,20 @@ void main() {
               any(),
               confirmBinding: any(named: 'confirmBinding'),
             ),
-          ).thenThrow(const IdentityClaimReadException('no relay answered'));
+          ).thenThrow(
+            const IdentityClaimReadException(
+              'no relay answered',
+              gap: NoRelayAnswered(),
+            ),
+          );
           final cubit = await waiting();
           await cubit.approveSignIn();
           expect(cubit.state.status, VerifyConnectStatus.awaitingApproval);
           expect(cubit.state.error, VerifyConnectError.linksUnreadable);
+          expect(cubit.state.relayGap, const NoRelayAnswered());
+
+          cubit.identityChanged('someone');
+          expect(cubit.state.relayGap, isNull);
           await cubit.close();
         },
       );

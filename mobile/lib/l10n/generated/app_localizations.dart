@@ -27046,11 +27046,29 @@ abstract class AppLocalizations {
   /// **'This badge isn\'t on your relays anymore, so there\'s nothing to update. It may have been deleted in another app.'**
   String get badgeEditorDefinitionMissing;
 
-  /// Button beside a message naming relays that did not answer (badgeEditorRelaysUnanswered, profileRelaysUnanswered). Opens the Relays screen, where they can be removed.
+  /// Button beside a message naming relays that did not answer (badgeEditorRelaysUnanswered, profileRelaysUnanswered, relaysUnansweredNothingChanged). Opens the Relays screen, where they can be removed.
   ///
   /// In en, this message translates to:
   /// **'Manage relays'**
   String get relaysManageAction;
+
+  /// Shown when a change (linked account, notification bell, list or series deletion, event answer, badge) was not saved because relays did not answer: saving without them could overwrite a newer version. The Relays screen button beside it is relaysManageAction.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{relays} didn\'t answer, so nothing was changed. Try again, or remove that relay.} other{{relays} didn\'t answer, so nothing was changed. Try again, or remove those relays.}}'**
+  String relaysUnansweredNothingChanged(int count, String relays);
+
+  /// Like relaysUnansweredNothingChanged, but Divine's own relay did not answer. Suggests trying again and never removing it.
+  ///
+  /// In en, this message translates to:
+  /// **'Divine\'s relay didn\'t answer, so nothing was changed. Try again in a moment.'**
+  String get divineRelayUnansweredNothingChanged;
+
+  /// Like relaysUnansweredNothingChanged, but no relay answered, so the connection is the likely cause.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach any of your relays, so nothing was changed. Check your connection and try again.'**
+  String get relaysUnreachableNothingChanged;
 
   /// No description provided for @badgeEditorLoadError.
   ///
