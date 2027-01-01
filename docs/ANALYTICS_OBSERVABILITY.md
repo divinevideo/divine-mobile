@@ -247,6 +247,7 @@ carry `lipSync` or `chromaKey`; `recording_completed` now records both as
 | `recording_started` | — | Native recording succeeds, or the first stop-motion frame lands |
 | `recording_completed` | `clip_count`, `duration_ms`, `has_sound`, `has_color_mask` (each `1` or `0`) | Creator continues from the recorder |
 | `editor_opened` | — | Editor or metadata route opens |
+| `post_details_submitted` | `action` and one parameter per field, see [Post details](#post-details) | Creator taps Post, or a save for later succeeds, on the post details screen |
 | `publish_started` | `time_since_camera_open_ms` | Creator taps publish, before render/upload |
 | `publish_succeeded` | `time_since_camera_open_ms` | Publish service confirms success |
 | `publish_failed` | `reason` | Render, preparation, or publish fails |
@@ -259,6 +260,68 @@ is not written into Nostr video events. `time_since_camera_open_ms` is
 that did not open the camera in the active session, so those publishes cannot
 drag the timing distribution toward zero. Query it with `IS NOT NULL` rather
 than treating a missing value as instant.
+
+### Post details
+
+`post_details_submitted` answers which fields of the post details screen
+creators use. It is sent once each time they leave the screen by posting or by
+saving the video for later. `action` is `post` (also for a scheduled post) or
+`save_draft`. A post that fails before the upload starts and is tapped again is
+sent again, like `publish_started`. Posting a draft straight from the Library
+sends nothing, because the screen is not open. Editing a published video sends
+nothing either.
+
+Each field is `1` or `0`. `1` means the creator set it; what the app fills in
+stays `0`. A field the screen did not offer is **omitted**, so the average of a
+parameter is its use among the posts that offered it. No parameter holds a
+title, tag, name or id. The code is `postDetailsUsage`
+(`mobile/lib/features/creation_analytics/post_details_usage.dart`).
+
+| Parameter | `1` when the creator | Omitted for |
+| --- | --- | --- |
+| `has_only_me` | chose the "Only me" audience | replies, Together posts, a series with live episodes |
+| `has_cover` | picked another cover than the default frame | — |
+| `has_title` | wrote a title | — |
+| `has_description` | wrote a description | — |
+| `has_mentions` | picked an account from the description's mention suggestions | — |
+| `has_text_hashtags` | wrote a hashtag in the title or description | — |
+| `has_tags` | added a tag in the Tags field; tags from the text or from the series do not count | — |
+| `has_series` | posts into a series | "Only me", replies, Together posts, 60s recordings, series turned off |
+| `has_expiration` | set an expiration | "Only me" |
+| `has_post_time` | scheduled the post | "Only me", replies, Together posts, 60s recordings |
+| `has_collaborators` | added a collaborator | "Only me", Together posts, which add them on their own |
+| `has_inspired_by` | credited a person; a credit taken from a reused sound or clip does not count | — |
+| `has_content_warning` | picked a warning beyond the account's own defaults; the flashing-lights warning the app adds does not count | — |
+| `changed_audio_reuse` | moved the audio reuse switch away from their setting | "Only me", another creator's sound, a sound that forbids derivatives |
+| `changed_video_reuse` | turned video reuse off | "Only me", a sound that forbids derivatives |
+| `has_reply_in_feed` | shared a video reply to the feed too | everything but replies |
+
+A saved draft does not keep which tags its series filled in, so they count as
+the creator's own once it is reopened. "Only me" ends as `save_draft` while
+private videos are off, so read `has_only_me` over both actions and the other
+fields over `action = 'post'`:
+
+```sql
+SELECT
+  param.key AS field,
+  COUNT(*) AS offered,
+  SUM(param.value.int_value) AS used,
+  ROUND(100 * AVG(param.value.int_value), 1) AS used_percent
+FROM `openvine-co.analytics_<property_id>.events_*`,
+  UNNEST(event_params) AS param
+WHERE _TABLE_SUFFIX BETWEEN @start_suffix AND @end_suffix
+  AND event_name = 'post_details_submitted'
+  AND REGEXP_CONTAINS(param.key, r'^(has|changed)_')
+  AND (
+    param.key = 'has_only_me'
+    OR EXISTS (
+      SELECT 1 FROM UNNEST(event_params)
+      WHERE key = 'action' AND value.string_value = 'post'
+    )
+  )
+GROUP BY field
+ORDER BY used_percent DESC;
+```
 
 ## Notification Opens and Campaign Consent
 

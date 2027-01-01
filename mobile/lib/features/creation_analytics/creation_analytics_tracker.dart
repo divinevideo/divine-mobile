@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:analytics/analytics.dart';
+import 'package:openvine/features/creation_analytics/post_details_usage.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -182,6 +183,20 @@ class CreationAnalyticsTracker {
     _lastStage = CreationFunnelStage.editor;
     await _logEvent(name: 'editor_opened', parameters: {'mode': mode.name});
   }
+
+  /// Logs which fields the creator set on the post details screen, as
+  /// [postDetailsUsage] reports them, once they posted or saved from it.
+  Future<void> postDetailsSubmitted({
+    required PostDetailsAction action,
+    required Map<String, Object> usage,
+  }) => _logEvent(
+    name: 'post_details_submitted',
+    parameters: {
+      'mode': (activeMode ?? VideoRecorderMode.capture).name,
+      'action': action.wireName,
+      ...usage,
+    },
+  );
 
   Future<CreationAnalyticsPublishAttempt> publishStarted(
     VideoRecorderMode mode,
