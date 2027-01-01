@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/series_video_edit.dart';
 import 'package:openvine/models/video_editor/series_checkpoint.dart';
 import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
@@ -12,6 +13,7 @@ DivineVideoDraft _draft({
   String title = 'Summit day',
   Duration? maxOutputDuration,
   Map<int, VideoSeriesPartDetails> seriesParts = const {},
+  SeriesVideoEdit? seriesVideoEdit,
 }) => DivineVideoDraft(
   id: 'draft_1',
   clips: [
@@ -34,6 +36,7 @@ DivineVideoDraft _draft({
   publishAttempts: 0,
   maxOutputDuration: maxOutputDuration,
   seriesParts: seriesParts,
+  seriesVideoEdit: seriesVideoEdit,
 );
 
 void main() {
@@ -45,6 +48,22 @@ void main() {
         );
 
         expect(draft.postsAsSeries, isTrue);
+      });
+
+      test('is false for a published series edited as one video, also after '
+          'the draft is loaded again', () {
+        const edit = SeriesVideoEdit(watermarkText: 'creator');
+        final draft = _draft(
+          maxOutputDuration: const Duration(minutes: 2),
+          seriesVideoEdit: edit,
+        );
+        final loaded = DivineVideoDraft.fromJson(draft.toJson(), '/documents');
+
+        expect(draft.postsAsSeries, isFalse);
+        expect(loaded.seriesVideoEdit, edit);
+        expect(loaded.maxOutputDuration, const Duration(minutes: 2));
+        expect(loaded.postsAsSeries, isFalse);
+        expect(loaded.canPostPrivately, isFalse);
       });
 
       test('is false for a single post', () {

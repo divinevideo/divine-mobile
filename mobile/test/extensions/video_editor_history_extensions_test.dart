@@ -206,6 +206,33 @@ void main() {
       });
     });
 
+    group('adoptStartingLayers', () {
+      test('puts the layers into every entry without adding one or touching '
+          "the entry's own metadata", () {
+        final manager =
+            StateManager(
+                onStateHistoryChange: null,
+                activeBackgroundImage: null,
+              )
+              ..stateHistory = [
+                EditorStateHistory(),
+                EditorStateHistory(meta: const {'edit': 'kept'}),
+              ]
+              ..historyPointer = 1;
+
+        manager.adoptStartingLayers([
+          WidgetLayer(id: 'watermark', widget: const SizedBox.shrink()),
+        ]);
+
+        expect(manager.stateHistory, hasLength(2));
+        // Undo cannot take the layer away.
+        for (final entry in manager.stateHistory) {
+          expect(entry.layers.single.id, 'watermark');
+        }
+        expect(manager.stateHistory.last.meta, {'edit': 'kept'});
+      });
+    });
+
     group('adoptSecondaryCameraLayers', () {
       const placedKey =
           VideoEditorConstants.placedSecondaryCameraTakesStateHistoryKey;

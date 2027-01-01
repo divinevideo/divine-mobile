@@ -1,11 +1,10 @@
 // ABOUTME: Sheets that save a creator's series to the gallery as one video:
-// ABOUTME: first the choice of watermark, then the progress and its outcome.
+// ABOUTME: the choice of watermark or the editor, the progress, its outcome.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart' show NumberFormat;
 import 'package:models/models.dart';
 import 'package:openvine/blocs/series_video_save/series_video_save_cubit.dart';
 import 'package:openvine/extensions/modal_pop_extension.dart';
@@ -18,21 +17,28 @@ import 'package:openvine/utils/share_sheet.dart';
 import 'package:openvine/utils/watermark_text_resolver.dart';
 import 'package:openvine/widgets/list_owner_action_tile.dart';
 import 'package:openvine/widgets/retry_after_settings_on_resume.dart';
+import 'package:openvine/widgets/series/series_video_edit_sheet.dart';
+import 'package:openvine/widgets/series/series_video_parts.dart';
 
 const _logName = 'SeriesVideoSaveSheet';
 
-String _formatted(AppLocalizations l10n, int count) =>
-    NumberFormat.decimalPattern(l10n.localeName).format(count);
+/// What the one video of a series can become.
+enum _SeriesVideoAction { save, saveWithWatermark, edit }
 
-/// What the creator chose to save.
-typedef _SeriesVideoChoice = ({List<VideoEvent> episodes, bool withWatermark});
+/// What the creator chose, with the episodes on offer at that moment.
+typedef _SeriesVideoChoice = ({
+  List<VideoEvent> episodes,
+  _SeriesVideoAction action,
+});
 
 /// Lets the creator save their [series] to the gallery as one video, with or
 /// without the Divine watermark, and shows the progress until it is there.
+/// They can also open that video in the editor first, which saves it itself.
 ///
 /// [listId] is the id the series' videos are read under.
 Future<void> showSeriesVideoSaveSheet(
-  BuildContext context, {
+  BuildContext context,
+  WidgetRef ref, {
   required CuratedList series,
   required String listId,
 }) async {
@@ -48,6 +54,14 @@ Future<void> showSeriesVideoSaveSheet(
     ],
   );
   if (choice == null || !context.mounted) return;
+  if (choice.action == _SeriesVideoAction.edit) {
+    return openSeriesInVideoEditor(
+      context,
+      ref,
+      episodes: choice.episodes,
+      title: series.name,
+    );
+  }
   await VineBottomSheet.show<void>(
     context: context,
     scrollable: false,
@@ -59,14 +73,14 @@ Future<void> showSeriesVideoSaveSheet(
     children: [
       _SeriesVideoSaveSheet(
         episodes: choice.episodes,
-        withWatermark: choice.withWatermark,
+        withWatermark: choice.action == _SeriesVideoAction.saveWithWatermark,
       ),
     ],
   );
 }
 
-/// Offers the series with and without the watermark, and says so when some
-/// of its episodes are not available.
+/// Offers the series with and without the watermark and in the editor, and
+/// says so when some of its episodes are not available.
 class _SeriesVideoOptions extends ConsumerWidget {
   const _SeriesVideoOptions({required this.listId, required this.episodeCount});
 
@@ -90,8 +104,8 @@ class _SeriesVideoOptions extends ConsumerWidget {
               null => l10n.commonLoading,
               final available when available < episodeCount =>
                 l10n.seriesSaveVideoMissingEpisodes(
-                  _formatted(l10n, available),
-                  _formatted(l10n, episodeCount),
+                  formattedEpisodeCount(l10n, available),
+                  formattedEpisodeCount(l10n, episodeCount),
                 ),
               _ => l10n.seriesSaveVideoBody,
             },
@@ -105,14 +119,24 @@ class _SeriesVideoOptions extends ConsumerWidget {
           label: l10n.shareSheetSaveToGallery,
           icon: DivineIconName.downloadSimple,
           enabled: episodes.isNotEmpty,
-          action: (episodes: episodes, withWatermark: false),
+          action: (episodes: episodes, action: _SeriesVideoAction.save),
         ),
         ListOwnerActionTile<_SeriesVideoChoice>(
           identifier: 'series_save_video_watermark_option',
           label: l10n.shareSheetSaveWithWatermark,
           icon: DivineIconName.downloadSimple,
           enabled: episodes.isNotEmpty,
-          action: (episodes: episodes, withWatermark: true),
+          action: (
+            episodes: episodes,
+            action: _SeriesVideoAction.saveWithWatermark,
+          ),
+        ),
+        ListOwnerActionTile<_SeriesVideoChoice>(
+          identifier: 'series_edit_video_option',
+          label: l10n.seriesEditVideoAction,
+          icon: DivineIconName.pencilSimple,
+          enabled: episodes.isNotEmpty,
+          action: (episodes: episodes, action: _SeriesVideoAction.edit),
         ),
       ],
     );
@@ -221,8 +245,8 @@ class _Progress extends StatelessWidget {
     final (title, progress) = switch (state.status) {
       SeriesVideoSaveStatus.downloading => (
         l10n.seriesSaveVideoDownloading(
-          _formatted(l10n, state.downloadedCount),
-          _formatted(l10n, episodeCount),
+          formattedEpisodeCount(l10n, state.downloadedCount),
+          formattedEpisodeCount(l10n, episodeCount),
         ),
         state.downloadedCount / episodeCount,
       ),
@@ -237,14 +261,7 @@ class _Progress extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 16,
       children: [
-        _Message(title: title, description: l10n.seriesSaveVideoKeepOpen),
-        DivineLinearProgressIndicator(
-          value: progress,
-          minHeight: 6,
-          borderRadius: BorderRadius.circular(3),
-          color: context.vineColors.accentPositive,
-          backgroundColor: context.vineColors.surfaceContainer,
-        ),
+        SeriesVideoProgress(title: title, value: progress),
         // From here on the video is on its way to the gallery, and nothing
         // can stop it any more.
         DivineButton(
@@ -269,7 +286,7 @@ class _Saved extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final filePath = this.filePath;
-    return _Outcome(
+    return SeriesVideoOutcome(
       icon: DivineIconName.checkCircle,
       iconColor: context.vineColors.accentPositive,
       title: l10n.saveOriginalSavedToCameraRoll,
@@ -305,7 +322,7 @@ class _Failure extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return _Outcome(
+    return SeriesVideoOutcome(
       icon: DivineIconName.warningCircle,
       iconColor: context.vineColors.onErrorContainer,
       title: message,
@@ -348,7 +365,7 @@ class _PhotosAccessState extends ConsumerState<_PhotosAccess>
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return _Outcome(
+    return SeriesVideoOutcome(
       icon: DivineIconName.lockSimple,
       iconColor: context.vineColors.accentPositive,
       title: l10n.saveOriginalPhotosAccessNeeded,
@@ -370,79 +387,6 @@ class _PhotosAccessState extends ConsumerState<_PhotosAccess>
           expanded: true,
           onPressed: () => context.popModalIfMounted(),
         ),
-      ],
-    );
-  }
-}
-
-class _Outcome extends StatelessWidget {
-  const _Outcome({
-    required this.icon,
-    required this.iconColor,
-    required this.title,
-    required this.actions,
-    this.description,
-  });
-
-  final DivineIconName icon;
-  final Color iconColor;
-  final String title;
-  final String? description;
-  final List<Widget> actions;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 16,
-      children: [
-        ExcludeSemantics(
-          child: DivineIcon(icon: icon, color: iconColor, size: 48),
-        ),
-        _Message(title: title, description: description),
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 8,
-          children: actions,
-        ),
-      ],
-    );
-  }
-}
-
-class _Message extends StatelessWidget {
-  const _Message({required this.title, this.description});
-
-  final String title;
-  final String? description;
-
-  @override
-  Widget build(BuildContext context) {
-    final description = this.description;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 8,
-      children: [
-        Semantics(
-          liveRegion: true,
-          child: Text(
-            title,
-            style: VineTheme.titleMediumFont(
-              color: context.vineColors.primaryText,
-            ),
-            textAlign: TextAlign.center,
-          ),
-        ),
-        if (description != null)
-          Text(
-            description,
-            style: VineTheme.bodySmallFont(
-              color: context.vineColors.secondaryText,
-            ),
-            textAlign: TextAlign.center,
-          ),
       ],
     );
   }

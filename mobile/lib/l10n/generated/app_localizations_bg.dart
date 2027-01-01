@@ -6591,6 +6591,16 @@ class AppLocalizationsBg extends AppLocalizations {
       'Поредицата не можа да се запази като едно видео. Опитай пак.';
 
   @override
+  String get seriesEditVideoAction => 'Редактирай преди запазване';
+
+  @override
+  String get seriesEditVideoPreparing => 'Епизодите ти се подготвят';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'Поредицата не можа да се отвори в редактора. Опитай пак.';
+
+  @override
   String get seriesDeleteAction => 'Изтрий поредицата';
 
   @override
@@ -17831,6 +17841,9 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'Продължаване към подробностите за публикацията';
+
+  @override
+  String get videoEditorWatermarkLabel => 'Воден знак';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

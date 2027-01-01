@@ -5169,6 +5169,18 @@
   "@seriesSaveVideoFailed": {
     "description": "Shown when the episodes of a series could not be joined into one video, or that video could not be saved. A Retry button follows."
   },
+  "seriesEditVideoAction": "Edit before saving",
+  "@seriesEditVideoAction": {
+    "description": "In the sheet that saves a series as one video, below the options that save it with or without the watermark: opens the whole series in the video editor first, for example to add music, before it is saved."
+  },
+  "seriesEditVideoPreparing": "Getting your episodes ready",
+  "@seriesEditVideoPreparing": {
+    "description": "Progress title after the episodes of a series are downloaded, while they are made ready for the video editor."
+  },
+  "seriesEditVideoFailed": "Couldn't open your series in the editor. Try again.",
+  "@seriesEditVideoFailed": {
+    "description": "Shown when a series could not be opened in the video editor as one video. A Retry button follows."
+  },
   "seriesDeleteAction": "Delete series",
   "@seriesDeleteAction": {
     "description": "Owner menu action that deletes a series."
@@ -15691,6 +15703,10 @@
   "videoMetadataContentWarningsPickerConfirmSemanticLabel": "Apply selected content warnings",
   "videoEditorCloseEditorSemanticLabel": "Close video editor",
   "videoEditorContinueToPostDetailsSemanticLabel": "Continue to post details",
+  "videoEditorWatermarkLabel": "Watermark",
+  "@videoEditorWatermarkLabel": {
+    "description": "Name of the Divine watermark on its strip in the video editor's timeline. The creator can move, resize or delete it there."
+  },
   "videoEditorDiscardToolChangesSemanticLabel": "Discard changes in {tool}",
   "@videoEditorDiscardToolChangesSemanticLabel": {
     "description": "Accessibility label for closing a named video-editor tool without applying its changes.",

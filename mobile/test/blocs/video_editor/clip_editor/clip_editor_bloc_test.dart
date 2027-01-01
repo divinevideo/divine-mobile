@@ -523,6 +523,22 @@ void main() {
           ),
         ],
       );
+
+      blocTest<ClipEditorBloc, ClipEditorState>(
+        'does not cut a video that is only saved into parts',
+        build: buildBloc,
+        act: (bloc) => bloc.add(
+          const ClipEditorMaxOutputDurationChanged(
+            Duration(minutes: 2),
+            savesOnly: true,
+          ),
+        ),
+        expect: () => [
+          isA<ClipEditorState>()
+              .having((s) => s.savesOnly, 'savesOnly', isTrue)
+              .having((s) => s.postsAsSeries, 'postsAsSeries', isFalse),
+        ],
+      );
     });
 
     group('ClipEditorClipRemoved', () {

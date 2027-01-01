@@ -62,7 +62,7 @@ class TimelineDockTools extends StatelessWidget {
   Widget build(BuildContext context) {
     final (isSeries, isStopMotion) = context.select(
       (ClipEditorBloc b) => (
-        b.state.maxOutputDuration > VideoEditorConstants.maxDuration,
+        b.state.postsAsSeries,
         isStopMotionComposition(b.state.clips),
       ),
     );

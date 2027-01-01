@@ -1,5 +1,6 @@
 // ABOUTME: Pins what leaving the editor for the post details gives them: the
-// ABOUTME: picture of its video, which the editor takes back on return.
+// ABOUTME: picture of its video, which the editor takes back on return. A
+// ABOUTME: series edited as one video goes to its save page instead.
 
 import 'dart:io';
 
@@ -25,8 +26,10 @@ import 'package:openvine/blocs/video_editor/tune_editor/video_editor_tune_bloc.d
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/series_video_edit.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/router/editor_metadata_page.dart';
+import 'package:openvine/screens/video_editor/series_video_save_screen.dart';
 import 'package:openvine/screens/video_metadata/video_metadata_screen.dart';
 import 'package:openvine/widgets/editor_metadata_flight/editor_metadata_arrival.dart';
 import 'package:openvine/widgets/editor_metadata_flight/editor_metadata_flight.dart';
@@ -53,12 +56,17 @@ class _MockTimelineOverlayBloc
 
 /// Seeds the editor with [clips] instead of the recorder's session.
 class _SeededClipManagerNotifier extends ClipManagerNotifier {
-  _SeededClipManagerNotifier(this._clips);
+  _SeededClipManagerNotifier(this._clips, {SeriesVideoEdit? seriesVideoEdit})
+    : _seriesVideoEdit = seriesVideoEdit;
 
   final List<DivineVideoClip> _clips;
 
+  /// Makes the session a published series edited as one video.
+  final SeriesVideoEdit? _seriesVideoEdit;
+
   @override
-  ClipManagerState build() => ClipManagerState(clips: _clips);
+  ClipManagerState build() =>
+      ClipManagerState(clips: _clips, seriesVideoEdit: _seriesVideoEdit);
 }
 
 /// One editor session's blocs and notifiers, as `VideoEditorScreen` owns them.
@@ -166,6 +174,14 @@ class _Details extends StatelessWidget {
   Widget build(BuildContext context) => const Center(
     child: EditorMetadataCoverTarget(child: SizedBox(width: 90, height: 160)),
   );
+}
+
+/// Stands in for the page a series edited as one video is saved on.
+class _SeriesSave extends StatelessWidget {
+  const _SeriesSave();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
 }
 
 /// Alternates real async turns with frames until [count] previews are built.
@@ -302,6 +318,85 @@ void main() {
       // binding's pending-timer check.
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
+    });
+
+    testWidgets('sends a published series edited as one video to its save '
+        'page, never to the post details', (tester) async {
+      final clip = DivineVideoClip(
+        id: 'clip',
+        video: EditorVideo.file(
+          File('${tempDir.path}/clip.mp4')..writeAsBytesSync(const [0]),
+        ),
+        duration: const Duration(seconds: 3),
+        recordedAt: DateTime(2026),
+        targetAspectRatio: model.AspectRatio.vertical,
+        originalAspectRatio: 9 / 16,
+        importedSource: true,
+      );
+      installMockDivineVideoPlayer();
+      installMockDivineVideoPlayer(playerId: 1);
+      final session = _EditorSession([clip]);
+      addTearDown(session.dispose);
+      Object? saveExtra = 'not pushed';
+      final router = GoRouter(
+        initialLocation: '/editor',
+        routes: [
+          GoRoute(path: '/editor', builder: (_, _) => _EditorBody(session)),
+          GoRoute(
+            path: SeriesVideoSaveScreen.path,
+            builder: (_, state) {
+              saveExtra = state.extra;
+              return const _SeriesSave();
+            },
+          ),
+          GoRoute(
+            path: VideoMetadataScreen.path,
+            builder: (_, _) => const _Details(),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ...getStandardTestOverrides(mockSharedPreferences: prefs),
+            clipManagerProvider.overrideWith(
+              () => _SeededClipManagerNotifier(
+                [clip],
+                seriesVideoEdit: const SeriesVideoEdit(watermarkText: 'Ana'),
+              ),
+            ),
+          ],
+          child: MaterialApp.router(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            routerConfig: router,
+          ),
+        ),
+      );
+      final previews = find.byType(VideoEditorClipPreview, skipOffstage: false);
+      await _settleUntilPreviews(tester, previews, 1);
+      expect(previews, findsOneWidget);
+
+      tester
+          .widget<ProImageEditor>(find.byType(ProImageEditor))
+          .callbacks
+          .mainEditorCallbacks!
+          .onDone!();
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+
+      expect(find.byType(_SeriesSave), findsOneWidget);
+      expect(find.byType(_Details), findsNothing);
+      // The picture flies to the post details only; nothing waits for it here.
+      expect(saveExtra, isNull);
+      expect(tester.takeException(), isNull);
+
+      // Unmounts the canvas, then lets the timer it started for the push run
+      // out before the binding's pending-timer check.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 2));
     });
   });
 }

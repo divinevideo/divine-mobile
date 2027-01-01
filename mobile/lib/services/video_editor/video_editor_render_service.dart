@@ -230,6 +230,7 @@ class VideoEditorRenderService {
       render: render,
       taskId: effectiveTaskId,
       cancelTask: cancelTask,
+      timeout: VideoEditorConstants.renderWatchdogTimeoutFor(maxOutputDuration),
     );
   }
 

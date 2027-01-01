@@ -60,6 +60,7 @@ import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/playback_eligibility_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/router/route_paths.dart';
+import 'package:openvine/screens/video_editor/series_video_save_screen.dart';
 import 'package:openvine/screens/video_metadata/video_metadata_screen.dart';
 import 'package:openvine/services/haptic_service.dart';
 import 'package:openvine/services/video_editor/interrupted_render_monitor.dart';
@@ -3653,9 +3654,11 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     // A collaborative room's part goes back to its room, not to a post.
     final part = ref.read(collabRoomPartProvider);
     final partRoomId = part != null && part.isActive ? part.roomId : null;
+    // A published series edited as one video is saved, not posted.
+    final savesOnly = ref.read(clipManagerProvider).savesOnly;
     // Taken first, while the video still shows.
     final host = EditorMetadataFlightHost.maybeOf(context);
-    final flight = partRoomId == null ? host?.takeOff() : null;
+    final flight = partRoomId == null && !savesOnly ? host?.takeOff() : null;
     // A stop-motion composition has no native player — its playback is
     // [_stopMotionClock], whose playing state lives in the bloc. Read before
     // _stopMotionClock.pause() below clears it.
@@ -3695,6 +3698,8 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     final navigation = context.push(
       partRoomId != null
           ? RoutePaths.collabRoomPartFor(partRoomId)
+          : savesOnly
+          ? SeriesVideoSaveScreen.path
           : VideoMetadataScreen.pathForDraft(
               isStopMotion: _isStopMotionComposition,
             ),

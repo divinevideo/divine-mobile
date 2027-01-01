@@ -6527,6 +6527,16 @@ class AppLocalizationsSv extends AppLocalizations {
       'Det gick inte att spara din serie som en video. Försök igen.';
 
   @override
+  String get seriesEditVideoAction => 'Redigera innan du sparar';
+
+  @override
+  String get seriesEditVideoPreparing => 'Förbereder dina avsnitt';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'Det gick inte att öppna din serie i redigeraren. Försök igen.';
+
+  @override
   String get seriesDeleteAction => 'Ta bort serie';
 
   @override
@@ -17711,6 +17721,9 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'Fortsätt till inläggsinformation';
+
+  @override
+  String get videoEditorWatermarkLabel => 'Vattenmärke';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

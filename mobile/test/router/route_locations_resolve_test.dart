@@ -109,6 +109,7 @@ final _locations = <String, List<String>>{
   'storageVideoCache': [RoutePaths.storageVideoCache],
   'supportCenter': [RoutePaths.supportCenter],
   'supportReportBug': [RoutePaths.supportReportBug],
+  'seriesVideoSave': [RoutePaths.seriesVideoSave],
   'videoEditor': [RoutePaths.videoEditor],
   'videoMetadata': [RoutePaths.videoMetadata],
   'videoRecorder': [RoutePaths.videoRecorder],

@@ -10886,6 +10886,24 @@ abstract class AppLocalizations {
   /// **'Couldn\'t save your series as one video. Try again.'**
   String get seriesSaveVideoFailed;
 
+  /// In the sheet that saves a series as one video, below the options that save it with or without the watermark: opens the whole series in the video editor first, for example to add music, before it is saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit before saving'**
+  String get seriesEditVideoAction;
+
+  /// Progress title after the episodes of a series are downloaded, while they are made ready for the video editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting your episodes ready'**
+  String get seriesEditVideoPreparing;
+
+  /// Shown when a series could not be opened in the video editor as one video. A Retry button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open your series in the editor. Try again.'**
+  String get seriesEditVideoFailed;
+
   /// Owner menu action that deletes a series.
   ///
   /// In en, this message translates to:
@@ -29853,6 +29871,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Continue to post details'**
   String get videoEditorContinueToPostDetailsSemanticLabel;
+
+  /// Name of the Divine watermark on its strip in the video editor's timeline. The creator can move, resize or delete it there.
+  ///
+  /// In en, this message translates to:
+  /// **'Watermark'**
+  String get videoEditorWatermarkLabel;
 
   /// Accessibility label for closing a named video-editor tool without applying its changes.
   ///

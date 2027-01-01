@@ -6524,6 +6524,16 @@ class AppLocalizationsMs extends AppLocalizations {
       'Tidak dapat menyimpan siri anda sebagai satu video. Cuba lagi.';
 
   @override
+  String get seriesEditVideoAction => 'Edit sebelum menyimpan';
+
+  @override
+  String get seriesEditVideoPreparing => 'Menyediakan episod anda';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'Tidak dapat membuka siri anda dalam penyunting. Cuba lagi.';
+
+  @override
   String get seriesDeleteAction => 'Padam siri';
 
   @override
@@ -17655,6 +17665,9 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'Teruskan ke butiran siaran';
+
+  @override
+  String get videoEditorWatermarkLabel => 'Tera air';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

@@ -6456,6 +6456,16 @@ class AppLocalizationsId extends AppLocalizations {
       'Tidak bisa menyimpan serimu jadi satu video. Coba lagi.';
 
   @override
+  String get seriesEditVideoAction => 'Edit sebelum menyimpan';
+
+  @override
+  String get seriesEditVideoPreparing => 'Menyiapkan episodemu';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'Tidak bisa membuka serimu di editor. Coba lagi.';
+
+  @override
   String get seriesDeleteAction => 'Hapus seri';
 
   @override
@@ -17556,6 +17566,9 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'Lanjutkan ke detail postingan';
+
+  @override
+  String get videoEditorWatermarkLabel => 'Watermark';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

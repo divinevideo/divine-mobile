@@ -6475,6 +6475,16 @@ class AppLocalizationsTr extends AppLocalizations {
       'Serin tek video olarak kaydedilemedi. Tekrar dene.';
 
   @override
+  String get seriesEditVideoAction => 'Kaydetmeden önce düzenle';
+
+  @override
+  String get seriesEditVideoPreparing => 'Bölümlerin hazırlanıyor';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'Serin düzenleyicide açılamadı. Tekrar dene.';
+
+  @override
   String get seriesDeleteAction => 'Seriyi sil';
 
   @override
@@ -17583,6 +17593,9 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'Gönderi ayrıntılarına devam et';
+
+  @override
+  String get videoEditorWatermarkLabel => 'Filigran';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

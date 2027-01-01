@@ -6540,6 +6540,16 @@ class AppLocalizationsUr extends AppLocalizations {
       'آپ کی سیریز ایک ویڈیو کے طور پر محفوظ نہیں ہو سکی۔ دوبارہ کوشش کریں۔';
 
   @override
+  String get seriesEditVideoAction => 'محفوظ کرنے سے پہلے ترمیم کریں';
+
+  @override
+  String get seriesEditVideoPreparing => 'آپ کی اقساط تیار کی جا رہی ہیں';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'آپ کی سیریز ایڈیٹر میں نہیں کھل سکی۔ دوبارہ کوشش کریں۔';
+
+  @override
   String get seriesDeleteAction => 'سیریز حذف کریں';
 
   @override
@@ -17683,6 +17693,9 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'پوسٹ کی تفصیلات پر جائیں';
+
+  @override
+  String get videoEditorWatermarkLabel => 'واٹر مارک';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

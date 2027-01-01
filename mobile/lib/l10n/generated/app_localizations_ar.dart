@@ -6546,6 +6546,16 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذّر حفظ السلسلة كفيديو واحد. يُرجى إعادة المحاولة.';
 
   @override
+  String get seriesEditVideoAction => 'التعديل قبل الحفظ';
+
+  @override
+  String get seriesEditVideoPreparing => 'جارٍ تجهيز الحلقات';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'تعذّر فتح السلسلة في المحرّر. يُرجى إعادة المحاولة.';
+
+  @override
   String get seriesDeleteAction => 'حذف السلسلة';
 
   @override
@@ -17753,6 +17763,9 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'المتابعة إلى تفاصيل المنشور';
+
+  @override
+  String get videoEditorWatermarkLabel => 'العلامة المائية';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

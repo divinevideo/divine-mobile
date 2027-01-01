@@ -9,6 +9,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' show VideoEvent;
 import 'package:openvine/blocs/series_video_save/series_video_save_cubit.dart';
 import 'package:openvine/services/gallery_save_service.dart';
+import 'package:openvine/services/series_episode_files.dart';
 import 'package:openvine/services/series_video_save_service.dart';
 
 class _MockSeriesVideoSaveService extends Mock

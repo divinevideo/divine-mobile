@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:divine_camera/divine_camera.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/services.dart';
@@ -152,6 +154,10 @@ class VideoEditorConstants {
   /// placed the cuts or every [seriesPartDuration] by default.
   static const seriesMaxDuration = Duration(seconds: 60);
 
+  /// How much longer than its episodes the one video of a published series
+  /// may become in the editor, for a clip or still added to it.
+  static const seriesVideoEditHeadroom = Duration(minutes: 1);
+
   /// How often a 60s recording is cut by default: a full minute makes ten
   /// parts of the same length, where cutting at [maxDuration] would leave a
   /// short tenth part. The last part takes the rest, up to [maxDuration].
@@ -269,6 +275,17 @@ class VideoEditorConstants {
   /// [maxDuration] ceiling finishes in seconds, so this only has to sit above
   /// "slow" and below "forever" (#8488).
   static const Duration renderWatchdogTimeout = Duration(minutes: 5);
+
+  /// How long the export of a video of up to [maxOutputDuration] may run:
+  /// [renderWatchdogTimeout] for up to [seriesMaxDuration], and as much again
+  /// for every further minute a published series is long.
+  static Duration renderWatchdogTimeoutFor(Duration maxOutputDuration) =>
+      renderWatchdogTimeout *
+      math.max(
+        1,
+        (maxOutputDuration.inMilliseconds / seriesMaxDuration.inMilliseconds)
+            .ceil(),
+      );
 
   /// How long a render waits for an earlier render under its task id to let
   /// go of the id before it starts anyway.
