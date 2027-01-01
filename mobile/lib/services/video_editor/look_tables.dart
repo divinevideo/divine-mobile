@@ -42,7 +42,10 @@ Future<CompleteParameters?> prepareLooksForRender(
             (effect) => blocked.contains(effect.type.customId),
           );
     await token.waitFor(
-      withLoadedLooks(drawn?.customVideoEffectsFromCompleteMeta ?? const []),
+      withLoadedLooks(
+        drawn?.customVideoEffectsFromCompleteMeta ?? const [],
+        blocked: const {},
+      ),
     );
     return drawn;
   } on RenderCanceledException catch (error) {
@@ -71,26 +74,30 @@ bool _isLoaded(CustomVideoEffect effect) =>
 /// one of its shader; see [withLookTables] and [withShaderFiles]. Downloads the
 /// files that are not on the device yet.
 ///
-/// An effect the catalog on the device blocks is left out, and so is a shader
-/// effect this device cannot draw, which would cost the whole export.
+/// An effect in [blocked] — or, when [blocked] is omitted, one the catalog on
+/// the device blocks — is left out, and so is a shader effect this device
+/// cannot draw, which would cost the whole export.
 ///
 /// Throws a [LooksUnavailableException] naming the files that did not
 /// download and the shaders that could not be tried out, or a
 /// [VideoRenderFailedException] for
 /// [VideoRenderFailureReason.insufficientStorage] on a full disk.
 Future<List<CustomVideoEffect>> withLoadedLooks(
-  List<CustomVideoEffect> given,
-) async {
+  List<CustomVideoEffect> given, {
+  Set<String>? blocked,
+}) async {
   final effects = withoutRendererShaders(given);
   if (!effects.any(_isLoaded)) return effects;
 
-  final blocked = blockedEffectsAmong(
-    effects,
-    await openVineEffectCatalog.storedCatalog(),
-  );
+  final effectiveBlocked =
+      blocked ??
+      blockedEffectsAmong(
+        effects,
+        await openVineEffectCatalog.storedCatalog(),
+      );
   final drawn = [
     for (final effect in effects)
-      if (!blocked.contains(effect.id)) effect,
+      if (!effectiveBlocked.contains(effect.id)) effect,
   ];
   final paths = <String, String>{};
   final missing = <String, Object>{};
@@ -143,9 +150,9 @@ Future<List<CustomVideoEffect>> withLoadedLooks(
   }
   if (missing.isNotEmpty) throw _unavailable(missing);
   return withShaderFiles(
-    withLookTables(effects, tablePaths: paths, blocked: blocked),
+    withLookTables(effects, tablePaths: paths, blocked: effectiveBlocked),
     paths: shaderPaths,
-    blocked: blocked,
+    blocked: effectiveBlocked,
   );
 }
 

@@ -320,6 +320,10 @@ class VideoEditorRenderService {
           maxOutputDuration: maxOutputDuration,
           reportEveryFailure: true,
           maxLoudness: maxLoudness,
+          // `prepareLooksForRender` already stripped the withdrawn effects
+          // from `drawn`; keep that single decision through encode so the
+          // native output matches `bakedRemoteEffects`.
+          blockedEffects: const {},
         ),
       );
 
@@ -585,6 +589,7 @@ class VideoEditorRenderService {
     bool reportEveryFailure = false,
     double? maxLoudness,
     RenderPurpose purpose = RenderPurpose.export,
+    Set<String>? blockedEffects,
   }) async {
     final tempFilePaths = <String>[];
     // Tracked so a cancel or a failed final encoder attempt mid-concatenation
@@ -696,6 +701,7 @@ class VideoEditorRenderService {
         // With detached clips the base is not the export yet: the pass that
         // composites them over it is, and that one turns the mix down.
         maxLoudness: detachedPass.isActive ? null : maxLoudness,
+        blockedEffects: blockedEffects,
       );
 
       final outputPath = await detachedPass.composite(
@@ -939,6 +945,7 @@ class VideoEditorRenderService {
     Float32List? audioEnergies,
     RenderAudioFetcher? audioFetcher,
     double? maxLoudness,
+    Set<String>? blockedEffects,
   }) async {
     // Overlap transitions shorten the rendered output, so the true video
     // length is the transition-mapped output duration, capped by
@@ -1031,6 +1038,7 @@ class VideoEditorRenderService {
           beats: beats,
           soundLevels: soundLevels,
         ),
+        blocked: blockedEffects,
       ),
       segments: volumeSegments,
       frameSize: renderResolution,

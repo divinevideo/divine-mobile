@@ -190,6 +190,31 @@ void main() {
       expect(catalog.requestedTables, isEmpty);
     });
 
+    test(
+      'honors an explicit blocked set instead of re-reading the catalog',
+      () async {
+        final catalog = FakeEffectCatalog(
+          stored: EffectCatalog(
+            revision: 2,
+            looks: [catalogLook(state: CatalogEntryState.blocked)],
+          ),
+          tables: {sunsetHash: '/looks/a.png'},
+        );
+        debugEffectCatalog = catalog;
+
+        final drawn = await withLoadedLooks(
+          [snow, sunset.custom!],
+          blocked: const {},
+        );
+
+        expect(drawn.map((effect) => effect.id), [
+          snowVideoEffectId,
+          lookTableRendererId,
+        ]);
+        expect(drawn.last.params[lookTablePathParam], '/looks/a.png');
+      },
+    );
+
     test('hands the renderer the text of a shader effect, in its place among '
         'the others', () async {
       final catalog = FakeEffectCatalog(

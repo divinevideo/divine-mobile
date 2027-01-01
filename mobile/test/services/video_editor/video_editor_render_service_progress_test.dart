@@ -103,6 +103,32 @@ class _ProgressProVideoEditor extends ProVideoEditor {
     await _progressController.close();
     await renderStarts.close();
   }
+
+  void completeLatestRender() {
+    if (_pendingRenders.isNotEmpty &&
+        !_pendingRenders.last.completer.isCompleted) {
+      _pendingRenders.last.completer.complete();
+    }
+  }
+}
+
+/// Blocks [sunset] as soon as `prepareLooksForRender` downloads its table,
+/// simulating a late catalog landing between prepare and encode.
+class _LateBlockingCatalog extends FakeEffectCatalog {
+  _LateBlockingCatalog({
+    required super.stored,
+    required super.tables,
+    required this.lateCatalog,
+  });
+
+  final EffectCatalog lateCatalog;
+
+  @override
+  Future<String> keepTable(String tableHash) async {
+    final path = await super.keepTable(tableHash);
+    stored = lateCatalog;
+    return path;
+  }
 }
 
 class _PendingRender {
@@ -915,6 +941,69 @@ void main() {
       );
 
       expect(rendered.bakedRemoteEffects, {dune, honeycombId});
+    });
+
+    test('keeps the prepare decision through encode when a catalog blocks an '
+        'effect after prepareLooksForRender', () async {
+      const sunset = 'divine.remoteLook.sunset';
+      final tableHash = 'a' * 64;
+      final catalog = _LateBlockingCatalog(
+        stored: EffectCatalog(revision: 1, looks: [catalogLook()]),
+        tables: {tableHash: '/looks/a.png'},
+        lateCatalog: EffectCatalog(
+          revision: 2,
+          looks: [catalogLook(state: CatalogEntryState.blocked)],
+        ),
+      );
+      addTearDown(() {
+        debugEffectCatalog = null;
+        debugShaderCheck = null;
+      });
+      debugShaderCheck = FakeShaderCheck();
+      debugEffectCatalog = catalog;
+      VideoEditorRenderService.renderVideoOverride = null;
+
+      final originalPathProvider = PathProviderPlatform.instance;
+      final tempDir = Directory.systemTemp.createTempSync('late_block_render_');
+      addTearDown(() {
+        PathProviderPlatform.instance = originalPathProvider;
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+      });
+      PathProviderPlatform.instance = MockPathProviderPlatform()
+        ..setTemporaryPath(tempDir.path)
+        ..setApplicationDocumentsPath(tempDir.path);
+
+      VideoRenderData? nativeTask;
+      final sub = proVideoEditor.renderStarts.stream.listen((task) {
+        nativeTask = task;
+        proVideoEditor.completeLatestRender();
+      });
+      addTearDown(sub.cancel);
+
+      final (rendered, _) = await VideoEditorRenderService.renderVideoToClip(
+        clips: [_createClip(0)],
+        editorStateHistory: const {},
+        parameters: CompleteParameters.fromMap(const {}).copyWith(
+          meta: {
+            VideoEditorConstants.effectsStateHistoryKey: [
+              EditorVideoEffect.of(
+                id: sunset,
+                type: const EditorEffectType.custom(sunset),
+                intensity: 1,
+                remoteLook: RemoteLook(version: 1, tableHash: tableHash),
+              ).toMap(),
+            ],
+          },
+        ),
+        taskId: 'final-render-late-block',
+      );
+
+      expect(catalog.newestCatalog?.blockedLooks, {sunset});
+      expect(rendered.bakedRemoteEffects, {sunset});
+      expect(
+        nativeTask?.customEffects.map((e) => e.params[lookTablePathParam]),
+        contains('/looks/a.png'),
+      );
     });
 
     test(
