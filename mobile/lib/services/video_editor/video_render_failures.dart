@@ -118,8 +118,9 @@ String nativeRenderFailureLabel(Object cause) {
   return code == null ? details.domain : '${details.domain}($code)';
 }
 
-/// Whether the device's renderer itself gave up on a render, as opposed to a
-/// full disk, which the user can clear, or an input that cannot be read.
+/// Whether the native side failed a render, whether for want of a codec or over
+/// a damaged clip, as opposed to a full disk, which the user can clear, or a
+/// failure of the app's own code around it.
 bool isNativeRenderFailure(Object cause) =>
     (cause is RenderEncoderException || cause is PlatformException) &&
     nativeRenderFailureLabel(cause) != _diskFullLabel;

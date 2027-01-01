@@ -238,7 +238,7 @@ void main() {
         ),
         isFalse,
       );
-      expect(isNativeRenderFailure(Exception('unreadable clip')), isFalse);
+      expect(isNativeRenderFailure(Exception('backdrop is gone')), isFalse);
     });
   });
 
