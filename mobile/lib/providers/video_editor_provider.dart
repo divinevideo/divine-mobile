@@ -2831,7 +2831,13 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       category: .video,
     );
 
-    _reportPostDetails(.post);
+    final isMembershipRetryOnly =
+        timeline.postsAsSeries &&
+        state.seriesEpisodeNotAdded != null &&
+        state.seriesPlanFor(timeline).windows.isEmpty;
+    if (!isMembershipRetryOnly) {
+      _reportPostDetails(.post);
+    }
     final publish = ref.read(videoPublishProvider.notifier);
     if (!timeline.postsAsSeries) {
       await publish.publishVideo(context, getActiveDraft(forPublish: true));

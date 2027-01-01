@@ -297,7 +297,11 @@ title, tag, name or id. The code is `postDetailsUsage`
 | `has_reply_in_feed` | shared a video reply to the feed too | everything but replies |
 
 A saved draft does not keep which tags its series filled in, so they count as
-the creator's own once it is reopened. "Only me" ends as `save_draft` while
+the creator's own once it is reopened; a reopened draft can also carry a
+fallback cover timestamp or reflect account defaults from when it was saved.
+For 60s recordings, `has_title`, `has_description`, and `has_text_hashtags`
+read only the first part, and retrying only a failed series-membership append
+sends nothing because no form is shown. "Only me" ends as `save_draft` while
 private videos are off, so read `has_only_me` over both actions and the other
 fields over `action = 'post'`:
 

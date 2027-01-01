@@ -58,6 +58,7 @@ import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/providers/video_reply_context_provider.dart';
+import 'package:openvine/services/account_label_service.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/c2pa_signing_service.dart';
 import 'package:openvine/services/c2pa_trust_anchor_service.dart';
@@ -170,11 +171,23 @@ class _RecordingAnalyticsSink extends NoOpAnalyticsEventSink {
   }
 }
 
+class _MockAccountLabelService extends Mock implements AccountLabelService {}
+
 /// An editor session already rendered and ready to post into [series].
 class _ReadyToPostEditorNotifier extends VideoEditorNotifier {
-  _ReadyToPostEditorNotifier(this.series);
+  _ReadyToPostEditorNotifier(
+    this.series, {
+    this.clipDuration = const Duration(seconds: 3),
+    this.seriesEpisodeNotAdded,
+    this.seriesPublishedUntil,
+    this.contentWarnings = const {},
+  });
 
   final VideoSeriesSelection series;
+  final Duration clipDuration;
+  final String? seriesEpisodeNotAdded;
+  final Duration? seriesPublishedUntil;
+  final Set<ContentLabel> contentWarnings;
 
   @override
   VideoEditorProviderState build() {
@@ -182,10 +195,13 @@ class _ReadyToPostEditorNotifier extends VideoEditorNotifier {
     return VideoEditorProviderState(
       title: 'Episode',
       seriesSelection: series,
+      seriesEpisodeNotAdded: seriesEpisodeNotAdded,
+      seriesPublishedUntil: seriesPublishedUntil,
+      contentWarnings: contentWarnings,
       finalRenderedClip: DivineVideoClip(
         id: 'rendered',
         video: EditorVideo.file('/docs/rendered.mp4'),
-        duration: const Duration(seconds: 3),
+        duration: clipDuration,
         recordedAt: DateTime(2026),
         targetAspectRatio: .vertical,
         originalAspectRatio: 9 / 16,
@@ -7816,6 +7832,7 @@ void main() {
       FlashCheckService? flashChecks,
       AuthService? auth,
       AnalyticsEventSink? analytics,
+      AccountLabelService? accountLabels,
     }) async {
       final prefs = await SharedPreferences.getInstance();
       final container = ProviderContainer(
@@ -7846,6 +7863,8 @@ void main() {
           if (auth != null) authServiceProvider.overrideWithValue(auth),
           if (analytics != null)
             analyticsEventSinkProvider.overrideWithValue(analytics),
+          if (accountLabels != null)
+            accountLabelServiceProvider.overrideWithValue(accountLabels),
         ],
       );
       addTearDown(container.dispose);
@@ -8559,6 +8578,128 @@ void main() {
       expect(reported, containsPair('has_expiration', 1));
       expect(reported, containsPair('has_tags', 0));
     });
+
+    testWidgets(
+      'postVideo skips post details when retrying only a series membership',
+      (tester) async {
+        await tester.pumpWidget(const SizedBox());
+        final context = tester.element(find.byType(SizedBox));
+        final analytics = _RecordingAnalyticsSink();
+        final publish = _RecordingVideoPublishNotifier();
+        const total = Duration(seconds: 12);
+
+        await tester.runAsync(() async {
+          final container = await containerFor(
+            editor: () => _ReadyToPostEditorNotifier(
+              created,
+              clipDuration: total,
+              seriesEpisodeNotAdded: '34236:owner:part-2',
+              seriesPublishedUntil: total,
+            ),
+            publish: () => publish,
+            analytics: analytics,
+          );
+          container.read(clipManagerProvider.notifier)
+            ..setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration)
+            ..addClip(
+              limitClipDuration: false,
+              video: EditorVideo.file('/path/to/video.mp4'),
+              targetAspectRatio: AspectRatio.square,
+              originalAspectRatio: 9 / 16,
+              duration: total,
+            );
+          container.invalidate(videoEditorProvider);
+          await container.read(videoEditorProvider.notifier).postVideo(context);
+        });
+
+        expect(publish.published, hasLength(1));
+        expect(analytics.postDetails, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'postVideo still reports post details when a series has episodes left',
+      (tester) async {
+        await tester.pumpWidget(const SizedBox());
+        final context = tester.element(find.byType(SizedBox));
+        final analytics = _RecordingAnalyticsSink();
+        final publish = _RecordingVideoPublishNotifier();
+        const total = Duration(seconds: 12);
+
+        await tester.runAsync(() async {
+          final container = await containerFor(
+            editor: () => _ReadyToPostEditorNotifier(
+              created,
+              clipDuration: total,
+              seriesEpisodeNotAdded: '34236:owner:part-1',
+              seriesPublishedUntil: const Duration(seconds: 6),
+            ),
+            publish: () => publish,
+            analytics: analytics,
+          );
+          container.read(clipManagerProvider.notifier)
+            ..setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration)
+            ..addClip(
+              limitClipDuration: false,
+              video: EditorVideo.file('/path/to/video.mp4'),
+              targetAspectRatio: AspectRatio.square,
+              originalAspectRatio: 9 / 16,
+              duration: total,
+            );
+          container.invalidate(videoEditorProvider);
+          await container.read(videoEditorProvider.notifier).postVideo(context);
+        });
+
+        expect(publish.published, hasLength(1));
+        expect(analytics.postDetails, hasLength(1));
+        expect(analytics.postDetails.single, containsPair('action', 'post'));
+        expect(analytics.postDetails.single.containsKey('has_series'), isFalse);
+      },
+    );
+
+    testWidgets(
+      'postVideo forwards reply context and account defaults to post details',
+      (tester) async {
+        await tester.pumpWidget(const SizedBox());
+        final context = tester.element(find.byType(SizedBox));
+        final analytics = _RecordingAnalyticsSink();
+        final accountLabels = _MockAccountLabelService();
+        when(
+          () => accountLabels.defaultVideoLabels,
+        ).thenReturn(const {ContentLabel.nudity});
+
+        await tester.runAsync(() async {
+          final container = await containerFor(
+            editor: () => _ReadyToPostEditorNotifier(
+              created,
+              contentWarnings: const {ContentLabel.nudity},
+            ),
+            publish: _RecordingVideoPublishNotifier.new,
+            analytics: analytics,
+            accountLabels: accountLabels,
+          );
+          container
+              .read(videoReplyContextProvider.notifier)
+              .set(
+                const VideoReplyContext(
+                  rootEventId: 'root',
+                  rootEventKind: 34236,
+                  rootAuthorPubkey: 'author',
+                ),
+              );
+          final notifier = container.read(videoEditorProvider.notifier)
+            ..setShareReplyToFeed(true);
+          await notifier.postVideo(context);
+        });
+
+        final reported = analytics.postDetails.single;
+        expect(reported, containsPair('action', 'post'));
+        expect(reported, containsPair('has_reply_in_feed', 1));
+        expect(reported, containsPair('has_content_warning', 0));
+        expect(reported.containsKey('has_only_me'), isFalse);
+        expect(reported.containsKey('has_series'), isFalse);
+      },
+    );
 
     testWidgets('postVideo publishes nothing when the series was not created', (
       tester,
