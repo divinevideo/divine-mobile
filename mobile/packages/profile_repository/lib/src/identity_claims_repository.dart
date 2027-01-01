@@ -46,14 +46,18 @@ typedef PassiveHttpAuthSigner =
 /// The claims already on the identity event could not be read, so a write
 /// would have replaced them with an incomplete set.
 ///
-/// Recoverable and worth retrying: it means the relays did not answer, not
-/// that anything is wrong with the claim being written.
+/// Recoverable and worth retrying: it means the current claims could not be
+/// confirmed, not that anything is wrong with the claim being written.
 class IdentityClaimReadException implements Exception {
   /// Creates an [IdentityClaimReadException].
-  const IdentityClaimReadException(this.message);
+  const IdentityClaimReadException(this.message, {this.gap});
 
   /// Human-readable description of the failure.
   final String message;
+
+  /// Which relays did not answer, or null when they all did: the read then ran
+  /// out of time, or returned less than this device already knows.
+  final RelayGap? gap;
 
   @override
   String toString() => 'IdentityClaimReadException: $message';
@@ -1217,11 +1221,13 @@ class IdentityClaimsRepository {
       case CurrentVersionFailed(noRelay: true):
         throw const IdentityClaimReadException(
           'No relay could be asked, so the current links cannot be read',
+          gap: NoRelayAnswered(),
         );
       case CurrentVersionFailed():
-        throw const IdentityClaimReadException(
+        throw IdentityClaimReadException(
           'A relay did not answer the identity event read, so a newer version '
           'only it holds would be replaced — refusing to publish',
+          gap: RelayGap.of(identity, defaultRelayUrl: client.defaultRelayUrl),
         );
       case CurrentVersionAbsent():
         break;
@@ -1230,9 +1236,10 @@ class IdentityClaimsRepository {
     final legacyTags = switch (legacy) {
       CurrentVersionFound(:final event) => identityTagsOf(event.tags),
       CurrentVersionAbsent() => const <List<String>>[],
-      CurrentVersionFailed() => throw const IdentityClaimReadException(
+      CurrentVersionFailed() => throw IdentityClaimReadException(
         'A relay did not answer the kind-0 read that seeds the identity event '
         '— refusing to publish without the claims it may carry',
+        gap: RelayGap.of(legacy, defaultRelayUrl: client.defaultRelayUrl),
       ),
     };
     final tags = _mergeWithLastPublished(pubkey, legacyTags);

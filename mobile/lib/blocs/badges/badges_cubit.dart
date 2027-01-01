@@ -4,6 +4,7 @@
 import 'package:badge_repository/badge_repository.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:nostr_client/nostr_client.dart' show RelayGap;
 
 part 'badges_state.dart';
 
@@ -22,6 +23,7 @@ class BadgesCubit extends Cubit<BadgesState> {
       state.copyWith(
         status: BadgesStatus.loading,
         actionStatus: BadgeActionStatus.idle,
+        relayGap: () => null,
       ),
     );
     await _loadDashboard();
@@ -76,7 +78,10 @@ class BadgesCubit extends Cubit<BadgesState> {
     );
   }
 
-  Future<void> _loadDashboard({BadgeActionStatus? actionStatus}) async {
+  Future<void> _loadDashboard({
+    BadgeActionStatus? actionStatus,
+    RelayGap? relayGap,
+  }) async {
     try {
       final dashboard = await _repository.loadDashboard();
       // The dashboard load cannot be cancelled, so it can resolve after the
@@ -93,6 +98,7 @@ class BadgesCubit extends Cubit<BadgesState> {
               (state.hasSettledAction
                   ? BadgeActionStatus.idle
                   : state.actionStatus),
+          relayGap: () => relayGap,
           awarded: dashboard.awarded,
           issued: dashboard.issued,
           created: dashboard.created,
@@ -106,6 +112,7 @@ class BadgesCubit extends Cubit<BadgesState> {
         state.copyWith(
           status: BadgesStatus.error,
           actionStatus: actionStatus ?? BadgeActionStatus.idle,
+          relayGap: () => relayGap,
         ),
       );
     }
@@ -119,6 +126,7 @@ class BadgesCubit extends Cubit<BadgesState> {
     emit(
       state.copyWith(
         actionStatus: actionStatus,
+        relayGap: () => null,
       ),
     );
 
@@ -141,12 +149,17 @@ class BadgesCubit extends Cubit<BadgesState> {
     } catch (error, stackTrace) {
       addError(error, stackTrace);
       if (isClosed) return;
+      final relayGap = error is BadgeWriteRefusedException ? error.gap : null;
       if (refreshOnError) {
-        return _loadDashboard(actionStatus: BadgeActionStatus.error);
+        return _loadDashboard(
+          actionStatus: BadgeActionStatus.error,
+          relayGap: relayGap,
+        );
       }
       emit(
         state.copyWith(
           actionStatus: BadgeActionStatus.error,
+          relayGap: () => relayGap,
         ),
       );
     }

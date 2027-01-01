@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart' hide VerificationResult;
+import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/blocs/verify/confirmation_requirement.dart';
 import 'package:openvine/blocs/verify/verify_connect_cubit.dart';
 import 'package:openvine/features/confirmation/confirmation_access_providers.dart';
@@ -29,10 +30,12 @@ import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/supporter_providers.dart';
 import 'package:openvine/screens/verify/verify_connect_screen.dart';
 import 'package:openvine/screens/verify/verify_platform_labels.dart';
+import 'package:openvine/widgets/relay_gap_message.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:verifier_client/verifier_client.dart' show SigninRequirement;
 
+import '../../helpers/go_router.dart';
 import '../../helpers/test_provider_overrides.dart';
 
 class _MockIdentityClaimsRepository extends Mock
@@ -622,6 +625,17 @@ void main() {
     late _MockAnalyticsEventSink analytics;
     late VerifyConnectCubit cubit;
 
+    setUpAll(() {
+      registerFallbackValue(
+        const IdentityClaim(
+          pubkey: _pubkey,
+          platform: 'telegram',
+          identity: 'divinechannel',
+          proof: '456',
+        ),
+      );
+    });
+
     setUp(() {
       repository = _MockIdentityClaimsRepository();
       analytics = _MockAnalyticsEventSink();
@@ -728,6 +742,39 @@ void main() {
       expect(find.byType(TextField), findsOneWidget);
       expect(find.text(pastedLink), findsOneWidget);
     });
+
+    testWidgets('says at once what is wrong with the next link, in place of '
+        'the relay message', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      const gap = NoRelayAnswered();
+      when(() => repository.verifyClaim(any())).thenAnswer(
+        (_) async => const VerificationResult(
+          platform: 'telegram',
+          identity: 'divinechannel',
+          verified: true,
+          checkedAt: 1,
+          cached: false,
+        ),
+      );
+      when(() => repository.publishClaim(any())).thenThrow(
+        const IdentityClaimReadException('no relay answered', gap: gap),
+      );
+      Future<void> submit(String link) async {
+        await tester.enterText(find.byType(TextField), link);
+        await tester.pump();
+        await tester.tap(find.text(l10n.verifyConnectProofCta));
+        await tester.pumpAndSettle();
+      }
+
+      await pump(tester);
+      await submit('https://t.me/divinechannel/456');
+      expect(find.text(relayGapText(l10n, gap)), findsOneWidget);
+
+      await submit('https://t.me/c/2812345678/42');
+
+      expect(find.text(l10n.verifyErrorTelegramNotPublic), findsOneWidget);
+      expect(find.text(relayGapText(l10n, gap)), findsNothing);
+    });
   });
 
   group('$VerifyConnectView rejection copy', () {
@@ -829,6 +876,57 @@ void main() {
       // The old behaviour showed this for every rejection, which is what sent
       // people back to re-post an npub that was already there.
       expect(find.text(l10n.verifyErrorProofRejected), findsNothing);
+    });
+
+    testWidgets('names the relay that kept the links from being read, until '
+        'the next try', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      const gap = RelaysUnanswered(['wss://silent.example']);
+      final failing = _MockVerifyConnectCubit();
+      const editing = VerifyConnectState(platform: discord);
+      final states = StreamController<VerifyConnectState>();
+      addTearDown(states.close);
+      whenListen(failing, states.stream, initialState: editing);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: VineTheme.theme,
+          home: MockGoRouterProvider(
+            goRouter: MockGoRouter(),
+            child: BlocProvider<VerifyConnectCubit>.value(
+              value: failing,
+              child: const VerifyConnectView(npub: _npub),
+            ),
+          ),
+        ),
+      );
+      final refused = editing.copyWith(
+        error: VerifyConnectError.linksUnreadable,
+        relayGap: gap,
+        errorAttempt: 1,
+      );
+      states.add(refused);
+      await tester.pumpAndSettle();
+
+      expect(find.text(relayGapText(l10n, gap)), findsOneWidget);
+      expect(find.text(l10n.relaysManageAction), findsOneWidget);
+      expect(find.text(l10n.verifyErrorLinksUnreadable), findsNothing);
+
+      states.add(
+        refused.copyWith(
+          status: VerifyConnectStatus.verifying,
+          clearError: true,
+        ),
+      );
+      // The busy button never settles, so step through the message's exit: it
+      // starts on the first frame after the state arrives.
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.text(relayGapText(l10n, gap)), findsNothing);
     });
 
     testWidgets('keeps the generic copy when the verifier sends no code', (

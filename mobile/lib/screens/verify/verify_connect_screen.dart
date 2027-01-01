@@ -24,6 +24,7 @@ import 'package:openvine/utils/clipboard_utils.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/semantics_announcement.dart';
+import 'package:openvine/widgets/relay_gap_message.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Route host for linking a single platform.
@@ -257,6 +258,8 @@ class _VerifyConnectViewState extends State<VerifyConnectView> {
       );
       return;
     }
+    // What was said about the last try no longer holds.
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
     if (error == null) return;
     // With the flag on there is somewhere to go next, so the refusal asks
     // rather than tells. With it off there is nowhere to buy, and the
@@ -271,7 +274,11 @@ class _VerifyConnectViewState extends State<VerifyConnectView> {
       );
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
+    if (state.relayGap case final gap?) {
+      showRelayGapSnackBar(context, gap);
+      return;
+    }
+    messenger.showSnackBar(
       DivineSnackbarContainer.snackBar(switch (error) {
         VerifyConnectError.proofRejected => l10n.verifyErrorProofRejected,
         VerifyConnectError.proofMissingNpub => l10n.verifyErrorProofMissingNpub,

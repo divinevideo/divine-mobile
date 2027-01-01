@@ -16203,6 +16203,31 @@ class AppLocalizationsPl extends AppLocalizations {
   String get relaysManageAction => 'Zarządzaj przekaźnikami';
 
   @override
+  String relaysUnansweredNothingChanged(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Brak odpowiedzi od $relays, więc nic nie zmieniono. Spróbuj ponownie albo usuń te przekaźniki.',
+      many:
+          'Brak odpowiedzi od $relays, więc nic nie zmieniono. Spróbuj ponownie albo usuń te przekaźniki.',
+      few:
+          'Brak odpowiedzi od $relays, więc nic nie zmieniono. Spróbuj ponownie albo usuń te przekaźniki.',
+      one:
+          'Brak odpowiedzi od $relays, więc nic nie zmieniono. Spróbuj ponownie albo usuń ten przekaźnik.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get divineRelayUnansweredNothingChanged =>
+      'Przekaźnik Divine nie odpowiedział, więc nic nie zmieniono. Spróbuj za chwilę.';
+
+  @override
+  String get relaysUnreachableNothingChanged =>
+      'Nie udało się połączyć z żadnym z twoich przekaźników, więc nic nie zmieniono. Sprawdź połączenie i spróbuj ponownie.';
+
+  @override
   String get badgeEditorLoadError => 'Nie udało się wczytać tej odznaki';
 
   @override

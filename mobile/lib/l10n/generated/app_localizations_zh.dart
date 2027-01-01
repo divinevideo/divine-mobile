@@ -15004,6 +15004,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get relaysManageAction => '管理中继';
 
   @override
+  String relaysUnansweredNothingChanged(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$relays 没有响应，所以什么都没改。请重试，或移除没有响应的中继。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get divineRelayUnansweredNothingChanged =>
+      'Divine 的中继没有响应，所以什么都没改。过一会儿再试。';
+
+  @override
+  String get relaysUnreachableNothingChanged =>
+      '你的中继一个都连不上，所以什么都没改。请检查网络连接后重试。';
+
+  @override
   String get badgeEditorLoadError => '无法加载这个徽章';
 
   @override

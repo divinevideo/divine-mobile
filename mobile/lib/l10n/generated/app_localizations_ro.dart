@@ -16209,6 +16209,29 @@ class AppLocalizationsRo extends AppLocalizations {
   String get relaysManageAction => 'Gestionează relay-urile';
 
   @override
+  String relaysUnansweredNothingChanged(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays nu au răspuns, așa că nu s-a schimbat nimic. Încearcă din nou sau elimină acele relay-uri.',
+      few:
+          '$relays nu au răspuns, așa că nu s-a schimbat nimic. Încearcă din nou sau elimină acele relay-uri.',
+      one:
+          '$relays nu a răspuns, așa că nu s-a schimbat nimic. Încearcă din nou sau elimină acel relay.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get divineRelayUnansweredNothingChanged =>
+      'Relay-ul Divine nu a răspuns, așa că nu s-a schimbat nimic. Încearcă din nou în scurt timp.';
+
+  @override
+  String get relaysUnreachableNothingChanged =>
+      'Nu am putut contacta niciunul dintre relay-urile tale, așa că nu s-a schimbat nimic. Verifică-ți conexiunea și încearcă din nou.';
+
+  @override
   String get badgeEditorLoadError => 'Această insignă nu a putut fi încărcată';
 
   @override

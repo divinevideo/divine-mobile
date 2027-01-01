@@ -15952,6 +15952,35 @@ class AppLocalizationsAr extends AppLocalizations {
   String get relaysManageAction => 'إدارة المحولات';
 
   @override
+  String relaysUnansweredNothingChanged(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'لم يستجب $relays، لذلك لم يتغيّر شيء. يمكن إعادة المحاولة أو إزالة تلك المحولات.',
+      many:
+          'لم يستجب $relays، لذلك لم يتغيّر شيء. يمكن إعادة المحاولة أو إزالة تلك المحولات.',
+      few:
+          'لم يستجب $relays، لذلك لم يتغيّر شيء. يمكن إعادة المحاولة أو إزالة تلك المحولات.',
+      two:
+          'لم يستجب $relays، لذلك لم يتغيّر شيء. يمكن إعادة المحاولة أو إزالة هذين المحولين.',
+      one:
+          'لم يستجب $relays، لذلك لم يتغيّر شيء. يمكن إعادة المحاولة أو إزالة ذلك المحول.',
+      zero:
+          'لم يستجب $relays، لذلك لم يتغيّر شيء. يمكن إعادة المحاولة أو إزالة تلك المحولات.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get divineRelayUnansweredNothingChanged =>
+      'لم يستجب محول Divine، لذلك لم يتغيّر شيء. يمكن إعادة المحاولة بعد قليل.';
+
+  @override
+  String get relaysUnreachableNothingChanged =>
+      'تعذّر الوصول إلى أي من محولاتك، لذلك لم يتغيّر شيء. يُرجى التحقق من الاتصال وإعادة المحاولة.';
+
+  @override
   String get badgeEditorLoadError => 'تعذّر تحميل هذه الشارة';
 
   @override

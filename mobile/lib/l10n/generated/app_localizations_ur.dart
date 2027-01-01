@@ -15921,6 +15921,27 @@ class AppLocalizationsUr extends AppLocalizations {
   String get relaysManageAction => 'ریلے کا نظم کریں';
 
   @override
+  String relaysUnansweredNothingChanged(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays نے جواب نہیں دیا، اس لیے کچھ تبدیل نہیں ہوا۔ دوبارہ کوشش کریں یا ان ریلے کو ہٹا دیں۔',
+      one:
+          '$relays نے جواب نہیں دیا، اس لیے کچھ تبدیل نہیں ہوا۔ دوبارہ کوشش کریں یا اس ریلے کو ہٹا دیں۔',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get divineRelayUnansweredNothingChanged =>
+      'Divine کے ریلے نے جواب نہیں دیا، اس لیے کچھ تبدیل نہیں ہوا۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔';
+
+  @override
+  String get relaysUnreachableNothingChanged =>
+      'آپ کے کسی بھی ریلے تک رسائی نہیں ہو سکی، اس لیے کچھ تبدیل نہیں ہوا۔ اپنا کنکشن چیک کر کے دوبارہ کوشش کریں۔';
+
+  @override
   String get badgeEditorLoadError => 'یہ بیج لوڈ نہیں ہو سکا';
 
   @override

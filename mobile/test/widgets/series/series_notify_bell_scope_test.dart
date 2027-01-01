@@ -19,6 +19,7 @@ import 'package:openvine/widgets/series/series_notify_bell_scope.dart';
 import 'package:openvine/widgets/series/series_start_nudge.dart';
 import 'package:people_lists_repository/people_lists_repository.dart';
 
+import '../../helpers/go_router.dart';
 import '../../helpers/test_provider_overrides.dart';
 import '../../helpers/test_pubkeys.dart';
 
@@ -30,6 +31,7 @@ class _MockNostrClient extends Mock implements NostrClient {}
 final String _viewer = testPubkeyFromSeed(1);
 final String _creator = testPubkeyFromSeed(2);
 final String _coordinate = '30005:$_creator:road-trip';
+const _gap = RelaysUnanswered(['wss://silent.example']);
 
 CuratedList _series({String? pubkey, bool isPublic = true}) => CuratedList(
   id: 'road-trip',
@@ -56,6 +58,9 @@ void main() {
       client = _MockNostrClient();
       when(() => client.hasKeys).thenReturn(true);
       when(() => client.publicKey).thenReturn(_viewer);
+      when(
+        () => repository.readSubscriptions(ownerPubkey: _viewer),
+      ).thenAnswer((_) async => const {});
     });
 
     /// Lets a stream event reach the cubit, and its state the builder.
@@ -94,13 +99,16 @@ void main() {
                   client: client,
                 )
               : const NostrSessionReadiness.signedOut(),
-          home: Scaffold(
-            body: SeriesNotifyBellScope(
-              series: series,
-              builder: (follow) {
-                latest = follow;
-                return const SizedBox.shrink();
-              },
+          home: MockGoRouterProvider(
+            goRouter: MockGoRouter(),
+            child: Scaffold(
+              body: SeriesNotifyBellScope(
+                series: series,
+                builder: (follow) {
+                  latest = follow;
+                  return const SizedBox.shrink();
+                },
+              ),
             ),
           ),
         ),
@@ -279,6 +287,107 @@ void main() {
         expect(find.text(l10n.profileNotifyUpdateFailed), findsOneWidget);
         expect(find.text(l10n.seriesNotifyBellSubscribed), findsNothing);
         expect(find.byType(SnackBar), findsOneWidget);
+      });
+
+      testWidgets('names the relay that kept a change from being saved, above '
+          'the episode strip', (tester) async {
+        when(
+          () => repository.subscribeToSeries(
+            ownerPubkey: _viewer,
+            seriesCoordinate: _coordinate,
+          ),
+        ).thenAnswer(
+          (_) async => PeopleListPublishResult.failed(
+            error: NotifySubscriptionsUnavailableException(_viewer, gap: _gap),
+          ),
+        );
+        final control = await pumpScope(tester, series: _series());
+        seriesSubscriptions.add(const {});
+        await settle(tester);
+
+        control()!.onToggle!();
+        await tester.pumpAndSettle();
+
+        expect(control()!.isFollowing, isFalse);
+        expect(
+          find.text(l10n.relaysUnansweredNothingChanged(1, 'silent.example')),
+          findsOneWidget,
+        );
+        expect(
+          tester.getRect(find.byType(DivineSnackbarContainer)).bottom,
+          lessThanOrEqualTo(
+            tester.getSize(find.byType(Scaffold)).height -
+                SeriesEpisodeStrip.contentHeight,
+          ),
+        );
+      });
+
+      testWidgets('asks the relays again when the list could not be read, and '
+          'names the silent one', (tester) async {
+        final unreadable = NotifySubscriptionsUnavailableException(
+          _viewer,
+          gap: _gap,
+        );
+        when(
+          () => repository.readSubscriptions(ownerPubkey: _viewer),
+        ).thenAnswer((_) async => throw unreadable);
+        final control = await pumpScope(tester, series: _series());
+        await settle(tester);
+        expect(control()!.isChecking, isFalse);
+        expect(find.byType(SnackBar), findsNothing);
+        final read = Completer<Set<String>>();
+        when(
+          () => repository.readSubscriptions(ownerPubkey: _viewer),
+        ).thenAnswer((_) => read.future);
+
+        control()!.onToggle!();
+        await settle(tester);
+
+        expect(control()!.isChecking, isTrue);
+        expect(control()!.onToggle, isNull);
+
+        read.completeError(unreadable);
+        await tester.pumpAndSettle();
+
+        expect(control()!.isChecking, isFalse);
+        expect(control()!.onToggle, isNotNull);
+        expect(
+          find.text(l10n.relaysUnansweredNothingChanged(1, 'silent.example')),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('takes the message back when the next try loads the list', (
+        tester,
+      ) async {
+        final namesTheRelay = find.text(
+          l10n.relaysUnansweredNothingChanged(1, 'silent.example'),
+        );
+        when(
+          () => repository.readSubscriptions(ownerPubkey: _viewer),
+        ).thenAnswer(
+          (_) async => throw NotifySubscriptionsUnavailableException(
+            _viewer,
+            gap: _gap,
+          ),
+        );
+        final control = await pumpScope(tester, series: _series());
+        await settle(tester);
+        control()!.onToggle!();
+        await tester.pumpAndSettle();
+        expect(namesTheRelay, findsOneWidget);
+        when(
+          () => repository.readSubscriptions(ownerPubkey: _viewer),
+        ).thenAnswer((_) async {
+          seriesSubscriptions.add(const {});
+          return const {};
+        });
+
+        control()!.onToggle!();
+        await tester.pumpAndSettle();
+
+        expect(control()!.isChecking, isFalse);
+        expect(namesTheRelay, findsNothing);
       });
     });
   });

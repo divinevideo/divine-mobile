@@ -60,7 +60,13 @@ class _MockBrokenVideoTracker extends Mock implements BrokenVideoTracker {}
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockNotifySubscriptionsRepository extends Mock
-    implements NotifySubscriptionsRepository {}
+    implements NotifySubscriptionsRepository {
+  _MockNotifySubscriptionsRepository() {
+    when(
+      () => readSubscriptions(ownerPubkey: any(named: 'ownerPubkey')),
+    ).thenAnswer((_) async => const {});
+  }
+}
 
 class _MockVideoVolumeCubit extends MockCubit<VideoVolumeState>
     implements VideoVolumeCubit {}
@@ -133,7 +139,10 @@ void main() {
         () => mockService.unsubscribeFromList('external-list'),
       ).thenAnswer((_) async => true);
       when(
-        () => mockService.deleteOwnedList('owned-list'),
+        () => mockService.deleteOwnedList(
+          'owned-list',
+          onRelayGap: any(named: 'onRelayGap'),
+        ),
       ).thenAnswer((_) async => true);
     });
 
@@ -1692,7 +1701,12 @@ void main() {
         await tester.tap(find.text(l10n.commonDelete));
         await tester.pumpAndSettle();
 
-        verify(() => mockService.deleteOwnedList('owned-list')).called(1);
+        verify(
+          () => mockService.deleteOwnedList(
+            'owned-list',
+            onRelayGap: any(named: 'onRelayGap'),
+          ),
+        ).called(1);
         verify(() => goRouter.pop<Object?>()).called(1);
         expect(find.text(l10n.curatedListDeletedSnack), findsOneWidget);
       });
@@ -1714,8 +1728,153 @@ void main() {
         await tester.tap(find.text(l10n.commonCancel));
         await tester.pumpAndSettle();
 
-        verifyNever(() => mockService.deleteOwnedList('owned-list'));
+        verifyNever(
+          () => mockService.deleteOwnedList(
+            any(),
+            onRelayGap: any(named: 'onRelayGap'),
+          ),
+        );
         expect(find.text(l10n.curatedListDeleteConfirmTitle), findsNothing);
+      });
+
+      group('while and after deleting', () {
+        late Completer<bool> deletion;
+        void Function(RelayGap gap)? reportGap;
+
+        Future<void> deleteFromSheet(WidgetTester tester) async {
+          await openOwnerSheet(tester);
+          await tester.tap(find.text(l10n.listDeleteAction));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(l10n.commonDelete));
+          // The indicator never settles, so let the dialog finish closing.
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+        }
+
+        Future<void> confirmDeletion(WidgetTester tester) async {
+          // Made inside the test body, so it completes on the test's clock.
+          deletion = Completer<bool>();
+          reportGap = null;
+          when(
+            () => mockService.deleteOwnedList(
+              'owned-list',
+              onRelayGap: any(named: 'onRelayGap'),
+            ),
+          ).thenAnswer((invocation) {
+            reportGap =
+                invocation.namedArguments[#onRelayGap]
+                    as void Function(RelayGap gap)?;
+            return deletion.future;
+          });
+          stubOwnedList();
+          final goRouter = MockGoRouter();
+          when(goRouter.canPop).thenReturn(false);
+          await tester.pumpWidget(
+            buildSubject(
+              listId: 'owned-list',
+              listName: 'Owned List',
+              videoEvents: [_videoEvent()],
+              goRouter: goRouter,
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+          await deleteFromSheet(tester);
+        }
+
+        testWidgets('shows that the list is being deleted, and offers no '
+            'second deletion', (tester) async {
+          await confirmDeletion(tester);
+
+          expect(find.bySemanticsLabel(l10n.commonLoading), findsOneWidget);
+          expect(findByTooltip(l10n.curatedListActionsTooltip), findsNothing);
+
+          deletion.complete(false);
+          await tester.pumpAndSettle();
+
+          expect(find.bySemanticsLabel(l10n.commonLoading), findsNothing);
+          expect(findByTooltip(l10n.curatedListActionsTooltip), findsOneWidget);
+        });
+
+        testWidgets('cannot open the manage view while the list is being '
+            'deleted', (tester) async {
+          await confirmDeletion(tester);
+
+          DivineButton manage() =>
+              tester.widget<DivineButton>(manageVideosButton());
+          expect(manage().onPressed, isNull);
+
+          deletion.complete(false);
+          await tester.pumpAndSettle();
+
+          expect(manage().onPressed, isNotNull);
+        });
+
+        testWidgets('names the relay that kept the list from being deleted', (
+          tester,
+        ) async {
+          await confirmDeletion(tester);
+
+          reportGap?.call(const RelaysUnanswered(['wss://silent.example']));
+          deletion.complete(false);
+          await tester.pumpAndSettle();
+
+          expect(
+            find.text(l10n.relaysUnansweredNothingChanged(1, 'silent.example')),
+            findsOneWidget,
+          );
+          expect(find.text(l10n.relaysManageAction), findsOneWidget);
+          expect(find.text(l10n.curatedListDeleteFailed), findsNothing);
+        });
+
+        testWidgets('takes the message back when the list is deleted again', (
+          tester,
+        ) async {
+          final namesTheRelay = find.text(
+            l10n.relaysUnansweredNothingChanged(1, 'silent.example'),
+          );
+          await confirmDeletion(tester);
+          reportGap?.call(const RelaysUnanswered(['wss://silent.example']));
+          deletion.complete(false);
+          await tester.pumpAndSettle();
+          expect(namesTheRelay, findsOneWidget);
+          deletion = Completer<bool>();
+
+          await deleteFromSheet(tester);
+          // The frame that takes the message down, once its exit is over.
+          await tester.pump(const Duration(seconds: 1));
+
+          expect(find.bySemanticsLabel(l10n.commonLoading), findsOneWidget);
+          expect(namesTheRelay, findsNothing);
+
+          deletion.complete(true);
+          await tester.pumpAndSettle();
+          expect(find.text(l10n.curatedListDeletedSnack), findsOneWidget);
+        });
+
+        testWidgets('keeps its own message when no relay is to blame', (
+          tester,
+        ) async {
+          await confirmDeletion(tester);
+
+          deletion.complete(false);
+          await tester.pumpAndSettle();
+
+          expect(find.text(l10n.curatedListDeleteFailed), findsOneWidget);
+          expect(find.text(l10n.relaysManageAction), findsNothing);
+        });
+
+        testWidgets('ends without an error when the page was left meanwhile', (
+          tester,
+        ) async {
+          await confirmDeletion(tester);
+          await tester.pumpWidget(const SizedBox.shrink());
+
+          deletion.complete(false);
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+        });
       });
 
       testWidgets(

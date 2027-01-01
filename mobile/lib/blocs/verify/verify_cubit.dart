@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
+import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/blocs/verify/confirmation_requirement.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -255,14 +256,15 @@ class VerifyCubit extends Cubit<VerifyState> {
         ),
       );
     } on Object catch (error, stackTrace) {
-      if (isClosed) return;
       addError(error, stackTrace);
+      if (isClosed) return;
       emit(
         state.copyWith(
           clearRemoving: true,
           error: error is IdentityClaimReadException
               ? VerifyError.linksUnreadable
               : VerifyError.remove,
+          relayGap: error is IdentityClaimReadException ? error.gap : null,
           errorAttempt: state.errorAttempt + 1,
         ),
       );

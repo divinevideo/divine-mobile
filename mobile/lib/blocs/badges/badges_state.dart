@@ -42,6 +42,7 @@ class BadgesState extends Equatable {
   const BadgesState({
     this.status = BadgesStatus.initial,
     this.actionStatus = BadgeActionStatus.idle,
+    this.relayGap,
     this.awarded = const [],
     this.issued = const [],
     this.created = const [],
@@ -53,6 +54,10 @@ class BadgesState extends Equatable {
 
   /// Current accept, remove, or hide action status.
   final BadgeActionStatus actionStatus;
+
+  /// Which relays kept the last action from changing anything, or null when
+  /// they were not the reason.
+  final RelayGap? relayGap;
 
   /// Badge awards addressed to the current user.
   final List<BadgeAwardViewData> awarded;
@@ -86,6 +91,7 @@ class BadgesState extends Equatable {
   BadgesState copyWith({
     BadgesStatus? status,
     BadgeActionStatus? actionStatus,
+    RelayGap? Function()? relayGap,
     List<BadgeAwardViewData>? awarded,
     List<IssuedBadgeViewData>? issued,
     List<CreatedBadgeViewData>? created,
@@ -94,6 +100,7 @@ class BadgesState extends Equatable {
     return BadgesState(
       status: status ?? this.status,
       actionStatus: actionStatus ?? this.actionStatus,
+      relayGap: relayGap == null ? this.relayGap : relayGap(),
       awarded: awarded ?? this.awarded,
       issued: issued ?? this.issued,
       created: created ?? this.created,
@@ -105,6 +112,7 @@ class BadgesState extends Equatable {
   List<Object?> get props => [
     status,
     actionStatus,
+    relayGap,
     awarded,
     issued,
     created,

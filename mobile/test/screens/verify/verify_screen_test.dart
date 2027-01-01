@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/blocs/verify/confirmation_requirement.dart';
 import 'package:openvine/blocs/verify/verify_connect_cubit.dart';
 import 'package:openvine/blocs/verify/verify_cubit.dart';
@@ -33,6 +34,7 @@ import 'package:openvine/screens/verify/widgets/verify_claim_row.dart';
 import 'package:openvine/screens/verify/widgets/verify_platform_row.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/relay_gap_message.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:verifier_client/verifier_client.dart';
@@ -564,6 +566,81 @@ void main() {
       await pumpFailing(tester, VerifyError.linksUnreadable);
 
       expect(find.text(l10n.verifyErrorLinksUnreadable), findsOneWidget);
+    });
+
+    testWidgets('names the relay that kept the links from being read', (
+      tester,
+    ) async {
+      const gap = RelaysUnanswered(['wss://silent.example']);
+      whenListen(
+        cubit,
+        Stream<VerifyState>.fromIterable([
+          ready().copyWith(
+            error: VerifyError.linksUnreadable,
+            relayGap: gap,
+            errorAttempt: 1,
+          ),
+        ]),
+        initialState: ready(),
+      );
+      await pump(tester, ready());
+
+      expect(find.text(relayGapText(l10n, gap)), findsOneWidget);
+      expect(find.text(l10n.relaysManageAction), findsOneWidget);
+      expect(find.text(l10n.verifyErrorLinksUnreadable), findsNothing);
+    });
+
+    group('after a relay kept the links from being read', () {
+      const gap = RelaysUnanswered(['wss://silent.example']);
+      final refused = ready().copyWith(
+        error: VerifyError.linksUnreadable,
+        relayGap: gap,
+        errorAttempt: 1,
+      );
+      late StreamController<VerifyState> states;
+
+      Future<void> pumpRefused(WidgetTester tester) async {
+        // Made inside the test body, so its events run on the test's clock.
+        states = StreamController<VerifyState>();
+        addTearDown(states.close);
+        whenListen(cubit, states.stream, initialState: ready());
+        await pump(tester, ready());
+        states.add(refused);
+        await tester.pumpAndSettle();
+        expect(find.text(relayGapText(l10n, gap)), findsOneWidget);
+      }
+
+      testWidgets('takes the message back when an unlink starts again', (
+        tester,
+      ) async {
+        await pumpRefused(tester);
+
+        states.add(
+          refused.copyWith(removingKey: 'twitter:jack', clearError: true),
+        );
+        // The row's spinner never settles, so step through the message's exit:
+        // it starts on the first frame after the state arrives.
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(find.text(relayGapText(l10n, gap)), findsNothing);
+      });
+
+      testWidgets('shows a new link at once instead', (tester) async {
+        await pumpRefused(tester);
+
+        await tester.tap(find.text('Mastodon'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('finish link'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(l10n.verifyLinkedConfirmation('Mastodon')),
+          findsOneWidget,
+        );
+        expect(find.text(relayGapText(l10n, gap)), findsNothing);
+      });
     });
 
     testWidgets('blocks a second unlink while one is in flight', (

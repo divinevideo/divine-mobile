@@ -15934,6 +15934,27 @@ class AppLocalizationsSv extends AppLocalizations {
   String get relaysManageAction => 'Hantera reler';
 
   @override
+  String relaysUnansweredNothingChanged(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays svarade inte, så inget ändrades. Försök igen eller ta bort de relerna.',
+      one:
+          '$relays svarade inte, så inget ändrades. Försök igen eller ta bort den relen.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get divineRelayUnansweredNothingChanged =>
+      'Divines rel svarade inte, så inget ändrades. Försök igen om en stund.';
+
+  @override
+  String get relaysUnreachableNothingChanged =>
+      'Vi kunde inte nå någon av dina reler, så inget ändrades. Kolla anslutningen och försök igen.';
+
+  @override
   String get badgeEditorLoadError => 'Den här badgen kunde inte laddas';
 
   @override

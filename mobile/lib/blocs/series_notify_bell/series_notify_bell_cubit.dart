@@ -16,8 +16,8 @@ import 'package:people_lists_repository/people_lists_repository.dart';
 /// viewer's `d=notify` list as an `a` tag with its coordinate,
 /// `30005:<creator>:<d>`, beside the creators they get new-post
 /// notifications for. Like the profile bell it flips optimistically and
-/// reverts when the publish fails, and it is not tappable until the list
-/// has been read.
+/// reverts when the publish fails, and it cannot be tapped while the list is
+/// being read. When that read fails, a tap reads the list again.
 class SeriesNotifyBellCubit extends Cubit<NotifyBellState>
     with CloseGuardedEmit<NotifyBellState> {
   /// Creates a [SeriesNotifyBellCubit].
@@ -37,82 +37,78 @@ class SeriesNotifyBellCubit extends Cubit<NotifyBellState>
   StreamSubscription<Set<String>>? _subscription;
 
   /// Tracks whether the viewer is subscribed, from the first read on.
-  void load() {
+  Future<void> load() async {
     _subscription ??= _repository
         .watchSeriesSubscriptions(ownerPubkey: _viewerPubkey)
         .listen(_onSubscriptionsChanged);
+    await _readList();
   }
 
-  void _onSubscriptionsChanged(Set<String> series) {
-    // A save re-reads the list first, and that read still shows the bell as it
-    // was before the tap.
-    if (state.status == NotifyBellStatus.saving) return;
-    emitIfOpen(
-      state.copyWith(
-        status: NotifyBellStatus.ready,
-        isSubscribed: series.contains(_seriesCoordinate),
-      ),
-    );
-  }
-
-  /// Flips the bell, publishing the updated list.
-  ///
-  /// A tap while an earlier one is being saved is published after it. Emits
-  /// [NotifyBellStatus.subscribed] once the bell is on and its list published.
-  /// Reverts and emits [NotifyBellStatus.failure] when the publish fails, so
-  /// the bell never claims a subscription the relays never received.
-  Future<void> toggle() async {
-    if (!state.isInteractive) return;
-
-    final wasSaving = state.status == NotifyBellStatus.saving;
-    var saved = state.isSubscribed;
-    emit(state.copyWith(status: NotifyBellStatus.saving, isSubscribed: !saved));
-    if (wasSaving) return;
-
+  /// Waits for the list to be read. The stream delivers it; a failed read has
+  /// to be learned here.
+  Future<void> _readList() async {
     try {
-      while (state.isSubscribed != saved) {
-        final wanted = state.isSubscribed;
-        final result = await _publish(subscribe: wanted);
-        if (isClosed) return;
-        if (result.status == PeopleListPublishStatus.failed) {
-          emit(
-            state.copyWith(
-              status: NotifyBellStatus.failure,
-              isSubscribed: saved,
-            ),
-          );
-          return;
-        }
-        // submitted and noop both leave the list as the viewer wants it.
-        saved = wanted;
-      }
+      await _repository.readSubscriptions(ownerPubkey: _viewerPubkey);
+    } on NotifySubscriptionsUnavailableException catch (error) {
+      // Another change may have loaded the list in the meantime.
+      if (state.isInteractive) return;
       emitIfOpen(
         state.copyWith(
-          status: saved ? NotifyBellStatus.subscribed : NotifyBellStatus.ready,
+          status: NotifyBellStatus.unavailable,
+          relayGap: error.gap,
         ),
-      );
-    } on Object catch (error, stackTrace) {
-      if (isClosed) return;
-      addError(
-        Reportable(error, context: SeriesNotifyBellReportableSites.toggle),
-        stackTrace,
-      );
-      emit(
-        state.copyWith(status: NotifyBellStatus.failure, isSubscribed: saved),
       );
     }
   }
 
-  Future<PeopleListPublishResult> _publish({required bool subscribe}) =>
-      subscribe
-      ? _repository.subscribeToSeries(
-          ownerPubkey: _viewerPubkey,
-          seriesCoordinate: _seriesCoordinate,
-        )
-      : _repository.unsubscribeFromSeries(
-          ownerPubkey: _viewerPubkey,
-          seriesCoordinate: _seriesCoordinate,
-        );
+  void _onSubscriptionsChanged(Set<String> series) => emitIfOpen(
+    state.afterListUpdate(listed: series.contains(_seriesCoordinate)),
+  );
+
+  /// Flips the bell, publishing the updated list, or reads the list again
+  /// when it could not be read.
+  ///
+  /// The repository saves changes one after another, so every tap goes to it
+  /// at once and is saved even when the strip is left. Emits
+  /// [NotifyBellStatus.subscribed] once the bell is on and its list published.
+  /// Reverts and emits [NotifyBellStatus.failure] when a publish fails, so the
+  /// bell never claims a subscription the relays never received.
+  Future<void> toggle() async {
+    if (state.status == NotifyBellStatus.unavailable) {
+      emit(state.copyWith(status: NotifyBellStatus.checking));
+      return _readList();
+    }
+    if (!state.isInteractive) return;
+
+    final subscribe = !state.isSubscribed;
+    emit(state.afterTap());
+    final result = await _publish(subscribe: subscribe);
+    final next = state.afterSave(result, subscribe: subscribe);
+    final turnedOn = next.status == NotifyBellStatus.ready && next.isSubscribed;
+    emitIfOpen(
+      turnedOn ? next.copyWith(status: NotifyBellStatus.subscribed) : next,
+    );
+  }
+
+  Future<PeopleListPublishResult> _publish({required bool subscribe}) async {
+    try {
+      return subscribe
+          ? await _repository.subscribeToSeries(
+              ownerPubkey: _viewerPubkey,
+              seriesCoordinate: _seriesCoordinate,
+            )
+          : await _repository.unsubscribeFromSeries(
+              ownerPubkey: _viewerPubkey,
+              seriesCoordinate: _seriesCoordinate,
+            );
+    } on Object catch (error, stackTrace) {
+      addError(
+        Reportable(error, context: SeriesNotifyBellReportableSites.toggle),
+        stackTrace,
+      );
+      return const PeopleListPublishResult.failed();
+    }
+  }
 
   @override
   Future<void> close() async {

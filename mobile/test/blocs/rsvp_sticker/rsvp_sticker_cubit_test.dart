@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/blocs/rsvp_sticker/rsvp_sticker_cubit.dart';
 import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/services/notification_service.dart';
@@ -21,6 +22,7 @@ final String _host = testPubkeyFromSeed(1);
 final String _viewer = testPubkeyFromSeed(2);
 final String _friend = testPubkeyFromSeed(3);
 final String _address = '31923:$_host:skate-1';
+const _gap = RelaysUnanswered(['wss://silent.example']);
 final _future = DateTime.utc(2099, 6, 1, 14);
 final _past = DateTime.utc(2020, 6, 1, 14);
 
@@ -73,12 +75,14 @@ void main() {
       RsvpAttendance attendance, {
       RsvpResponseStatus response = RsvpResponseStatus.none,
       RsvpReminderStatus? reminder,
+      RelayGap? relayGap,
     }) => RsvpStickerState(
       status: RsvpStickerStatus.ready,
       everyone: attendance,
       attendance: attendance,
       response: response,
       reminder: reminder,
+      relayGap: relayGap,
     );
 
     void attendanceIs(RsvpAttendance attendance) => when(
@@ -297,6 +301,44 @@ void main() {
         ],
         errors: () => [isA<RsvpException>()],
         verify: (_) => verifyZeroInteractions(notifications),
+      );
+
+      blocTest<RsvpStickerCubit, RsvpStickerState>(
+        'knows which relay kept the answer from being sent, until the next '
+        'answer',
+        setUp: () {
+          attendanceIs(RsvpAttendance(going: [_friend]));
+          when(
+            () => repository.respond(any(), status: any(named: 'status')),
+          ).thenThrow(const RsvpException('silent relay', gap: _gap));
+        },
+        build: build,
+        act: (cubit) async {
+          await cubit.load();
+          await toggle(cubit);
+          await toggle(cubit);
+        },
+        skip: 2,
+        expect: () => [
+          ready(
+            RsvpAttendance(going: [_friend]),
+            response: RsvpResponseStatus.failed,
+            relayGap: _gap,
+          ),
+          isA<RsvpStickerState>()
+              .having(
+                (state) => state.response,
+                'response',
+                RsvpResponseStatus.sending,
+              )
+              .having((state) => state.relayGap, 'relayGap', isNull),
+          ready(
+            RsvpAttendance(going: [_friend]),
+            response: RsvpResponseStatus.failed,
+            relayGap: _gap,
+          ),
+        ],
+        errors: () => [isA<RsvpException>(), isA<RsvpException>()],
       );
 
       blocTest<RsvpStickerCubit, RsvpStickerState>(

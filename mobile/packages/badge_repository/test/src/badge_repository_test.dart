@@ -24,6 +24,9 @@ const _SubscriptionRead _emptySubscriptionRead = (
 );
 
 class _MockNostrClient extends Mock implements NostrClient {
+  @override
+  String get defaultRelayUrl => 'wss://relay.divine.video';
+
   /// What this device has saved. Nothing, unless a test puts it there.
   List<Event> saved = const [];
   Exception? savedError;
@@ -138,6 +141,11 @@ void main() {
           timedOut: false,
           noRelays: false,
         ),
+      );
+
+      _stubHeldVersions(
+        nostrClient,
+        (filter) => nostrClient.queryEvents([filter]),
       );
 
       repository = BadgeRepository(
@@ -4170,21 +4178,17 @@ void main() {
         )!,
       );
 
-      void stubRead({
-        List<Event> events = const [],
-        bool timedOut = false,
-        bool noRelays = false,
-      }) {
-        when(
-          () => nostrClient.queryEventsDetailed(
-            any(),
-            useCache: false,
-            requireAllRelaysSettled: true,
-          ),
-        ).thenAnswer(
-          (_) async => (events: events, timedOut: timedOut, noRelays: noRelays),
-        );
-      }
+      void stubRead({List<Event> events = const []}) =>
+          _stubHeldVersions(nostrClient, (_) async => events);
+
+      void stubUnansweredRead() => when(
+        () => nostrClient.readCurrentVersion(
+          kind: any(named: 'kind'),
+          pubkey: any(named: 'pubkey'),
+          dTag: any(named: 'dTag'),
+          extraRelays: any(named: 'extraRelays'),
+        ),
+      ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: true));
 
       for (final remove in [false, true]) {
         test('${remove ? 'removing' : 'accepting'} keeps the fresh relay list '
@@ -4228,11 +4232,29 @@ void main() {
             ],
           ]);
         });
+      }
 
-        for (final noRelays in [false, true]) {
-          test('${remove ? 'remove' : 'accept'} refuses '
-              '${noRelays ? 'a relayless' : 'a timed out'} read', () async {
-            stubRead(timedOut: !noRelays, noRelays: noRelays);
+      for (final (format, unreadKind) in [
+        ('current', EventKind.profileBadges),
+        ('legacy', EventKind.badgeSet),
+      ]) {
+        for (final remove in [false, true]) {
+          test('${remove ? 'remove' : 'accept'} refuses while a relay may hold '
+              'a newer $format list', () async {
+            when(
+              () => nostrClient.readCurrentVersion(
+                kind: unreadKind,
+                pubkey: _pubkey(1),
+                dTag: any(named: 'dTag'),
+                extraRelays: any(named: 'extraRelays'),
+              ),
+            ).thenAnswer(
+              (_) async => const CurrentVersionFailed(
+                noRelay: false,
+                answeredRelays: ['wss://relay.divine.video'],
+                unansweredRelays: ['wss://refused.example'],
+              ),
+            );
             final target = award(coordinate, 122);
 
             await expectLater(
@@ -4241,10 +4263,9 @@ void main() {
                   : repository.acceptAward(target),
               throwsA(
                 isA<BadgeWriteRefusedException>().having(
-                  (error) => error.toString(),
-                  'toString',
-                  'BadgeWriteRefusedException: Could not confirm the '
-                      'latest profile badges from relays',
+                  (error) => error.gap,
+                  'gap',
+                  const RelaysUnanswered(['wss://refused.example']),
                 ),
               ),
             );
@@ -4254,6 +4275,112 @@ void main() {
           });
         }
       }
+
+      test('names the relay only the second read ran out on', () async {
+        const answered = ['wss://relay.divine.video'];
+        when(
+          () => nostrClient.readCurrentVersion(
+            kind: any(named: 'kind'),
+            pubkey: any(named: 'pubkey'),
+            dTag: any(named: 'dTag'),
+            extraRelays: any(named: 'extraRelays'),
+          ),
+        ).thenAnswer(
+          (call) async => call.namedArguments[#kind] == EventKind.profileBadges
+              ? const CurrentVersionFailed(
+                  noRelay: false,
+                  answeredRelays: answered,
+                )
+              : const CurrentVersionFailed(
+                  noRelay: false,
+                  answeredRelays: answered,
+                  unansweredRelays: ['wss://refused.example'],
+                ),
+        );
+
+        await expectLater(
+          repository.acceptAward(award(coordinate, 122)),
+          throwsA(
+            isA<BadgeWriteRefusedException>().having(
+              (error) => error.gap,
+              'gap',
+              const RelaysUnanswered(['wss://refused.example']),
+            ),
+          ),
+        );
+      });
+
+      test("says so when it was Divine's own relay", () async {
+        when(
+          () => nostrClient.readCurrentVersion(
+            kind: any(named: 'kind'),
+            pubkey: any(named: 'pubkey'),
+            dTag: any(named: 'dTag'),
+            extraRelays: any(named: 'extraRelays'),
+          ),
+        ).thenAnswer(
+          (_) async => const CurrentVersionFailed(
+            noRelay: false,
+            answeredRelays: ['wss://other.example'],
+            unansweredRelays: ['wss://relay.divine.video'],
+          ),
+        );
+
+        await expectLater(
+          repository.acceptAward(award(coordinate, 122)),
+          throwsA(
+            isA<BadgeWriteRefusedException>().having(
+              (error) => error.gap,
+              'gap',
+              const DefaultRelayUnanswered(),
+            ),
+          ),
+        );
+      });
+
+      test("asks Divine's relay for both formats, in the user's list or "
+          'not', () async {
+        repository = BadgeRepository(
+          createAccountState: AccountStateRepository.new,
+          nostrClient: nostrClient,
+          sharedPreferences: preferences,
+          currentPubkey: () => _pubkey(1),
+          signer: () => dismissalSigner,
+          definitionRelayUrl: 'wss://relay.divine.video',
+          signEvent:
+              ({
+                required kind,
+                required content,
+                required tags,
+                createdAt,
+              }) async => _event(
+                id: _eventId(127),
+                pubkey: _pubkey(1),
+                kind: kind,
+                content: content,
+                createdAt: createdAt ?? 1000,
+                tags: tags,
+              ),
+        );
+
+        await repository.acceptAward(award(coordinate, 122));
+
+        verify(
+          () => nostrClient.readCurrentVersion(
+            kind: EventKind.profileBadges,
+            pubkey: _pubkey(1),
+            extraRelays: ['wss://relay.divine.video'],
+          ),
+        ).called(1);
+        verify(
+          () => nostrClient.readCurrentVersion(
+            kind: EventKind.badgeSet,
+            pubkey: _pubkey(1),
+            dTag: 'profile_badges',
+            extraRelays: ['wss://relay.divine.video'],
+          ),
+        ).called(1);
+      });
 
       test(
         'removing a badge cannot fuse unpaired tags into a new pin',
@@ -4315,55 +4442,6 @@ void main() {
         ]);
       });
 
-      test('replaces only a list the owner actually signed', () async {
-        final genuine = _signed(
-          _event(
-            id: _eventId(150),
-            pubkey: _pubkey(1),
-            kind: EventKind.profileBadges,
-            tags: [
-              ['a', retainedCoordinate],
-              ['e', _eventId(121)],
-            ],
-          ),
-        );
-        // A relay exempted from signature checks can serve the owner's pubkey
-        // with a correct id but someone else's signature...
-        final wronglySigned = Event(
-          _pubkey(1),
-          EventKind.profileBadges,
-          [
-            ['expiration', '1'],
-          ],
-          'chosen by the relay',
-          createdAt: 2000,
-        )..sign(_eventId(103));
-        // ...or a real signature over an id that no longer matches the body.
-        final tampered = Event.fromJson({
-          ..._signed(
-            _event(
-              id: _eventId(152),
-              pubkey: _pubkey(1),
-              kind: EventKind.profileBadges,
-              createdAt: 3000,
-            ),
-          ).toJson(),
-          'content': 'rewritten by the relay',
-        });
-        stubRead(events: [wronglySigned, tampered, genuine]);
-
-        await repository.acceptAward(award(coordinate, 122));
-
-        final published = lastSignedEvent()!;
-        expect(published.content, isEmpty);
-        expect(published.tags, [
-          ['a', retainedCoordinate],
-          ['e', _eventId(121)],
-          ['a', coordinate],
-          ['e', _eventId(122)],
-        ]);
-      });
-
       test(
         'migrates the newest legacy list while preserving its data',
         () async {
@@ -4382,33 +4460,18 @@ void main() {
               ],
             ),
           );
-          when(
-            () => nostrClient.queryEventsDetailed(
-              any(),
-              useCache: false,
-              requireAllRelaysSettled: true,
-            ),
-          ).thenAnswer((call) async {
-            final filters = call.positionalArguments.single as List<Filter>;
-            return (
-              events: [
-                for (final filter in filters)
-                  if (filter.kinds!.contains(EventKind.profileBadges))
-                    _signed(
-                      _profileBadgesEvent(
-                        id: _eventId(126),
-                        pubkey: _pubkey(1),
-                        tags: [],
-                      ),
-                    )
-                  else if (filter.kinds!.contains(EventKind.badgeSet) &&
-                      filter.d!.contains('profile_badges'))
-                    legacy,
-              ],
-              timedOut: false,
-              noRelays: false,
-            );
-          });
+          stubRead(
+            events: [
+              _signed(
+                _profileBadgesEvent(
+                  id: _eventId(126),
+                  pubkey: _pubkey(1),
+                  tags: [],
+                ),
+              ),
+              legacy,
+            ],
+          );
 
           await repository.acceptAward(award(coordinate, 122));
 
@@ -4460,15 +4523,9 @@ void main() {
         final firstPublishStarted = Completer<void>();
         final firstPublishFinished = Completer<void>();
         var readCount = 0;
-        when(
-          () => nostrClient.queryEventsDetailed(
-            any(),
-            useCache: false,
-            requireAllRelaysSettled: true,
-          ),
-        ).thenAnswer((_) async {
-          readCount++;
-          return (events: <Event>[], timedOut: false, noRelays: false);
+        _stubHeldVersions(nostrClient, (filter) async {
+          if (filter.kinds!.contains(EventKind.profileBadges)) readCount++;
+          return [];
         });
         when(
           () =>
@@ -4512,7 +4569,7 @@ void main() {
       });
 
       test('a failed read does not strand the next change', () async {
-        stubRead(timedOut: true);
+        stubUnansweredRead();
         await expectLater(
           repository.acceptAward(award(coordinate, 122)),
           throwsA(isA<BadgeWriteRefusedException>()),
@@ -4531,15 +4588,19 @@ void main() {
         final firstRead = Completer<void>();
         var reads = 0;
         when(
-          () => nostrClient.queryEventsDetailed(
-            any(),
-            useCache: false,
-            requireAllRelaysSettled: true,
+          () => nostrClient.readCurrentVersion(
+            kind: any(named: 'kind'),
+            pubkey: any(named: 'pubkey'),
+            dTag: any(named: 'dTag'),
+            extraRelays: any(named: 'extraRelays'),
           ),
-        ).thenAnswer((_) async {
-          final read = ++reads;
-          if (read == 1) await firstRead.future;
-          return (events: <Event>[], timedOut: read == 1, noRelays: false);
+        ).thenAnswer((call) async {
+          if (call.namedArguments[#kind] != EventKind.profileBadges) {
+            return const CurrentVersionAbsent();
+          }
+          if (++reads > 1) return const CurrentVersionAbsent();
+          await firstRead.future;
+          return const CurrentVersionFailed(noRelay: true);
         });
 
         final first = expectLater(
@@ -4589,35 +4650,6 @@ void main() {
           ['e', _eventId(123)],
           ['a', thirdCoordinate],
           ['e', _eventId(124)],
-        ]);
-      });
-
-      test('ignores a list published by another account', () async {
-        stubRead(
-          events: [
-            _signed(
-              _event(
-                id: _eventId(155),
-                pubkey: _pubkey(3),
-                kind: EventKind.profileBadges,
-                createdAt: 2000,
-                content: 'someone else',
-                tags: [
-                  ['a', retainedCoordinate],
-                  ['e', _eventId(121)],
-                ],
-              ),
-            ),
-          ],
-        );
-
-        await repository.acceptAward(award(coordinate, 122));
-
-        final published = lastSignedEvent()!;
-        expect(published.content, isEmpty);
-        expect(published.tags, [
-          ['a', coordinate],
-          ['e', _eventId(122)],
         ]);
       });
 
@@ -4717,19 +4749,9 @@ void main() {
           );
           final readStarted = Completer<void>();
           final readFinished = Completer<List<Event>>();
-          when(
-            () => nostrClient.queryEventsDetailed(
-              any(),
-              useCache: false,
-              requireAllRelaysSettled: true,
-            ),
-          ).thenAnswer((_) async {
-            readStarted.complete();
-            return (
-              events: await readFinished.future,
-              timedOut: false,
-              noRelays: false,
-            );
+          _stubHeldVersions(nostrClient, (_) {
+            if (!readStarted.isCompleted) readStarted.complete();
+            return readFinished.future;
           });
           // Hold the cached display read too, so a write built on it is caught.
           when(
@@ -4805,15 +4827,7 @@ void main() {
                 return event;
               },
         );
-        when(
-          () => nostrClient.queryEventsDetailed(
-            any(),
-            useCache: false,
-            requireAllRelaysSettled: true,
-          ),
-        ).thenAnswer(
-          (_) async => (events: remote, timedOut: false, noRelays: false),
-        );
+        _stubHeldVersions(nostrClient, (_) async => remote);
       });
 
       test(
@@ -10714,6 +10728,49 @@ void _stubCurrentVersion(NostrClient nostrClient, [Event? event]) {
         ? const CurrentVersionAbsent()
         : CurrentVersionFound(event),
   );
+}
+
+/// Has every relay answer a strict read in full, with the newest version among
+/// what [held] returns, picked as [NostrClient.readCurrentVersion] picks it.
+void _stubHeldVersions(
+  NostrClient nostrClient,
+  Future<List<Event>> Function(Filter filter) held,
+) {
+  when(
+    () => nostrClient.readCurrentVersion(
+      kind: any(named: 'kind'),
+      pubkey: any(named: 'pubkey'),
+      dTag: any(named: 'dTag'),
+      extraRelays: any(named: 'extraRelays'),
+    ),
+  ).thenAnswer((call) async {
+    final kind = call.namedArguments[#kind] as int;
+    final pubkey = call.namedArguments[#pubkey] as String;
+    final dTag = call.namedArguments[#dTag] as String?;
+    final events = await held(
+      Filter(
+        kinds: [kind],
+        authors: [pubkey],
+        d: dTag == null ? null : [dTag],
+      ),
+    );
+    final versions =
+        [
+          for (final event in events)
+            if (event.kind == kind &&
+                event.pubkey == pubkey &&
+                (dTag == null || event.dTagValue == dTag) &&
+                event.isValid &&
+                event.isSigned)
+              event,
+        ]..sort((left, right) {
+          final byCreatedAt = right.createdAt.compareTo(left.createdAt);
+          return byCreatedAt != 0 ? byCreatedAt : left.id.compareTo(right.id);
+        });
+    return versions.isEmpty
+        ? const CurrentVersionAbsent()
+        : CurrentVersionFound(versions.first);
+  });
 }
 
 String _queryKey(Filter filter) {

@@ -3,6 +3,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nostr_client/nostr_client.dart' show RelaysUnanswered;
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/blocs/badges/badge_detail_cubit.dart';
 import 'package:openvine/config/official_accounts.dart';
@@ -782,6 +783,131 @@ void main() {
       expect: () => <BadgeDetailState>[],
       verify: (_) => verifyNever(() => repository.removeAward(any())),
     );
+
+    group('while a relay keeps the badge list from being read', () {
+      const gap = RelaysUnanswered(['wss://relay.example.com']);
+      const refusal = BadgeWriteRefusedException('unanswered', gap: gap);
+
+      blocTest<BadgeDetailCubit, BadgeDetailState>(
+        'acceptAward knows which one, until a refresh',
+        setUp: () {
+          when(() => repository.acceptAward(any())).thenThrow(refusal);
+          when(
+            () => repository.loadViewerDetail(any()),
+          ).thenAnswer((_) async => _detail(definition: _definition()));
+        },
+        build: buildCubit,
+        seed: () => BadgeDetailState(
+          coordinate: _coordinate,
+          status: BadgeDetailStatus.loaded,
+          detail: _detail(viewerAward: BadgeAwardViewData(award: _award())),
+        ),
+        act: (cubit) async {
+          await cubit.acceptAward();
+          await cubit.refresh();
+        },
+        skip: 1,
+        expect: () => [
+          isA<BadgeDetailState>()
+              .having(
+                (state) => state.actionStatus,
+                'actionStatus',
+                BadgeDetailActionStatus.failure,
+              )
+              .having((state) => state.relayGap, 'relayGap', gap),
+          isA<BadgeDetailState>()
+              .having(
+                (state) => state.actionStatus,
+                'actionStatus',
+                BadgeDetailActionStatus.idle,
+              )
+              .having((state) => state.relayGap, 'relayGap', isNull),
+        ],
+        errors: () => [refusal],
+      );
+
+      blocTest<BadgeDetailCubit, BadgeDetailState>(
+        'the next action forgets it',
+        setUp: () {
+          when(
+            () => repository.deleteBadge(any()),
+          ).thenThrow(Exception('publish failed'));
+        },
+        build: buildCubit,
+        seed: () => const BadgeDetailState(
+          coordinate: _coordinate,
+          actionStatus: BadgeDetailActionStatus.failure,
+          relayGap: gap,
+        ),
+        act: (cubit) => cubit.deleteBadge(),
+        verify: (cubit) {
+          expect(cubit.state.actionStatus, BadgeDetailActionStatus.failure);
+          expect(cubit.state.relayGap, isNull);
+        },
+        errors: () => [isA<Exception>()],
+      );
+
+      blocTest<BadgeDetailCubit, BadgeDetailState>(
+        'acceptAward forgets it when the next try fails for another reason',
+        setUp: () {
+          when(
+            () => repository.acceptAward(any()),
+          ).thenThrow(Exception('publish failed'));
+        },
+        build: buildCubit,
+        seed: () => BadgeDetailState(
+          coordinate: _coordinate,
+          actionStatus: BadgeDetailActionStatus.failure,
+          detail: _detail(viewerAward: BadgeAwardViewData(award: _award())),
+          relayGap: gap,
+        ),
+        act: (cubit) => cubit.acceptAward(),
+        verify: (cubit) {
+          expect(cubit.state.actionStatus, BadgeDetailActionStatus.failure);
+          expect(cubit.state.relayGap, isNull);
+        },
+        errors: () => [isA<Exception>()],
+      );
+
+      blocTest<BadgeDetailCubit, BadgeDetailState>(
+        'removeAward knows which one',
+        setUp: () {
+          when(() => repository.removeAward(any())).thenThrow(refusal);
+        },
+        build: buildCubit,
+        seed: () => BadgeDetailState(
+          coordinate: _coordinate,
+          detail: _detail(viewerAward: BadgeAwardViewData(award: _award())),
+        ),
+        act: (cubit) => cubit.removeAward(),
+        verify: (cubit) {
+          expect(cubit.state.actionStatus, BadgeDetailActionStatus.failure);
+          expect(cubit.state.relayGap, gap);
+        },
+        errors: () => [refusal],
+      );
+
+      // The award is already taken back when the pin is refused, so "nothing
+      // was changed" would be wrong.
+      blocTest<BadgeDetailCubit, BadgeDetailState>(
+        'revokeAward reports a plain failure',
+        setUp: () {
+          when(
+            () => repository.revokeAward(
+              coordinate: any(named: 'coordinate'),
+              recipientPubkey: any(named: 'recipientPubkey'),
+            ),
+          ).thenThrow(refusal);
+        },
+        build: buildCubit,
+        act: (cubit) => cubit.revokeAward(_pubkey(2)),
+        verify: (cubit) {
+          expect(cubit.state.actionStatus, BadgeDetailActionStatus.failure);
+          expect(cubit.state.relayGap, isNull);
+        },
+        errors: () => [refusal],
+      );
+    });
 
     blocTest<BadgeDetailCubit, BadgeDetailState>(
       'refresh clears a previous action failure',

@@ -236,13 +236,37 @@ void main() {
         expect(snapshot.events, isEmpty);
       });
 
-      test('is incomplete when a relay did not answer', () async {
-        answer(() async => const CurrentVersionFailed(noRelay: false));
+      test('is incomplete and names the relay that did not answer', () async {
+        answer(
+          () async => const CurrentVersionFailed(
+            noRelay: false,
+            answeredRelays: ['wss://relay.divine.video'],
+            unansweredRelays: ['wss://silent.example'],
+          ),
+        );
 
         final snapshot = await readList();
 
         expect(snapshot.completedNormally, isFalse);
         expect(snapshot.events, isEmpty);
+        expect(
+          snapshot.relayGap,
+          const RelaysUnanswered(['wss://silent.example']),
+        );
+      });
+
+      test("says so when it was Divine's own relay", () async {
+        answer(
+          () async => const CurrentVersionFailed(
+            noRelay: false,
+            answeredRelays: ['wss://other.example'],
+            unansweredRelays: ['wss://relay.divine.video'],
+          ),
+        );
+
+        final snapshot = await readList();
+
+        expect(snapshot.relayGap, const DefaultRelayUnanswered());
       });
 
       test('ends as incomplete as soon as it is cancelled', () async {

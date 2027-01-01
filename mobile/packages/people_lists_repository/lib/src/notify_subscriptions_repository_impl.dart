@@ -46,7 +46,7 @@ const String _notifyListTitle = 'Notify';
 /// a read that did not hear from every relay produces no snapshot at all.
 /// Every mutation makes that read itself and, when it yields none, fails
 /// without publishing even if an earlier read left one for display, and
-/// [watchSubscriptions] stays silent so the UI keeps its control disabled.
+/// [watchSubscriptions] stays silent so the UI never shows an unread list.
 class NotifySubscriptionsRepositoryImpl
     implements NotifySubscriptionsRepository {
   /// Creates a repository bound to [nostrClient].
@@ -65,9 +65,9 @@ class NotifySubscriptionsRepositoryImpl
 
   /// In-flight relay reads, so concurrent mounts share one query instead of
   /// stampeding the pool with identical filters.
-  final Map<String, Future<_NotifyListSnapshot?>> _inFlightReads = {};
+  final Map<String, Future<_NotifyListSnapshot>> _inFlightReads = {};
 
-  /// Removals whose publish failed, per owner.
+  /// Failed removals whose caller asked for a later retry, per owner.
   ///
   /// The bell is follow-gated, so a failed unfollow teardown would otherwise
   /// leave the creator in the public list with no UI left to remove them.
@@ -80,9 +80,6 @@ class NotifySubscriptionsRepositoryImpl
   @override
   Future<Set<String>> readSubscriptions({required String ownerPubkey}) async {
     final snapshot = await _ensureSnapshot(ownerPubkey);
-    if (snapshot == null) {
-      throw NotifySubscriptionsUnavailableException(ownerPubkey);
-    }
     return snapshot.creators;
   }
 
@@ -111,7 +108,11 @@ class NotifySubscriptionsRepositoryImpl
 
   @override
   Future<void> refresh({required String ownerPubkey}) async {
-    await _serializeOwner(ownerPubkey, () => _loadFreshSnapshot(ownerPubkey));
+    try {
+      await _serializeOwner(ownerPubkey, () => _loadFreshSnapshot(ownerPubkey));
+    } on NotifySubscriptionsUnavailableException {
+      // Already logged; the previous snapshot stays.
+    }
   }
 
   @override
@@ -130,11 +131,13 @@ class NotifySubscriptionsRepositoryImpl
   Future<PeopleListPublishResult> unsubscribe({
     required String ownerPubkey,
     required String creatorPubkey,
+    bool retryLater = false,
   }) {
     return _mutate(
       ownerPubkey: ownerPubkey,
       creatorPubkey: creatorPubkey,
       add: false,
+      retryLater: retryLater,
     );
   }
 
@@ -195,6 +198,7 @@ class NotifySubscriptionsRepositoryImpl
     required bool add,
     String? creatorPubkey,
     String? seriesCoordinate,
+    bool retryLater = false,
   }) {
     return _serializeOwner(
       ownerPubkey,
@@ -203,6 +207,7 @@ class NotifySubscriptionsRepositoryImpl
         creatorPubkey: creatorPubkey,
         seriesCoordinate: seriesCoordinate,
         add: add,
+        retryLater: retryLater,
       ),
     );
   }
@@ -223,6 +228,7 @@ class NotifySubscriptionsRepositoryImpl
     required String? creatorPubkey,
     required String? seriesCoordinate,
     required bool add,
+    required bool retryLater,
   }) async {
     if (_disposed) return const PeopleListPublishResult.failed();
     if (creatorPubkey != null &&
@@ -238,17 +244,16 @@ class NotifySubscriptionsRepositoryImpl
       return const PeopleListPublishResult.noop();
     }
 
-    final snapshot = await _loadFreshSnapshot(ownerPubkey);
-    if (snapshot == null) {
+    final _NotifyListSnapshot snapshot;
+    try {
+      snapshot = await _loadFreshSnapshot(ownerPubkey);
+    } on NotifySubscriptionsUnavailableException catch (error) {
       // Publishing against a base set we could not read would delete every
-      // subscription the read failed to load. Retain the removal so the next
-      // successful read reapplies it.
-      if (creatorPubkey != null && !add) {
+      // subscription the read failed to load.
+      if (creatorPubkey != null && retryLater) {
         _recordPendingRemoval(ownerPubkey, creatorPubkey);
       }
-      return PeopleListPublishResult.failed(
-        error: NotifySubscriptionsUnavailableException(ownerPubkey),
-      );
+      return PeopleListPublishResult.failed(error: error);
     }
 
     final desired = <String>{...snapshot.creators}
@@ -290,7 +295,7 @@ class NotifySubscriptionsRepositoryImpl
       // `desired` excluded every pending removal, so a submitted publish
       // clears all of them at once.
       _pendingRemovals.remove(ownerPubkey);
-    } else if (creatorPubkey != null && !add) {
+    } else if (creatorPubkey != null && retryLater) {
       _recordPendingRemoval(ownerPubkey, creatorPubkey);
     }
     return result;
@@ -370,9 +375,10 @@ class NotifySubscriptionsRepositoryImpl
 
   /// Returns the cached snapshot, reading from relays once when absent.
   ///
-  /// Returns `null` when the list has never been read successfully. The
-  /// failure is deliberately not cached, so the next call retries.
-  Future<_NotifyListSnapshot?> _ensureSnapshot(String ownerPubkey) async {
+  /// Throws [NotifySubscriptionsUnavailableException] when the list has never
+  /// been read successfully. The failure is deliberately not cached, so the
+  /// next call retries.
+  Future<_NotifyListSnapshot> _ensureSnapshot(String ownerPubkey) async {
     _expireCachedSnapshot(ownerPubkey);
     final cached = _snapshots[ownerPubkey];
     if (cached != null) return cached;
@@ -391,10 +397,12 @@ class NotifySubscriptionsRepositoryImpl
 
   /// Fetches the complete relay source even when a display snapshot exists.
   /// A failed read never lends that cached snapshot to a replacing write.
-  Future<_NotifyListSnapshot?> _loadFreshSnapshot(String ownerPubkey) async {
-    if (_disposed) return null;
+  ///
+  /// Throws [NotifySubscriptionsUnavailableException] when the read fails.
+  Future<_NotifyListSnapshot> _loadFreshSnapshot(String ownerPubkey) async {
+    if (_disposed) throw NotifySubscriptionsUnavailableException(ownerPubkey);
     final loaded = await _readFromRelays(ownerPubkey);
-    if (loaded == null || _disposed) return null;
+    if (_disposed) throw NotifySubscriptionsUnavailableException(ownerPubkey);
 
     // This device's own last publish can outlive its NIP-40 expiration. The
     // relays stopped serving it, so it is no base to build on, but the next
@@ -425,16 +433,17 @@ class NotifySubscriptionsRepositoryImpl
     }
   }
 
-  /// Reads the current `d=notify` event for [ownerPubkey], or `null` when the
-  /// list could not be read.
+  /// Reads the current `d=notify` event for [ownerPubkey].
   ///
   /// The read goes through [NostrClient.readCurrentVersion], which needs an
   /// answer from every configured relay. A read that heard only some of them
   /// cannot tell "this user has no subscriptions" from "the newest list sits
   /// on a relay that did not answer", and the difference is destructive: the
   /// caller would publish a replacement that deletes what only that relay
-  /// held. A failed read therefore returns `null`, as does a thrown one.
-  Future<_NotifyListSnapshot?> _readFromRelays(String ownerPubkey) async {
+  /// held. A failed read therefore throws
+  /// [NotifySubscriptionsUnavailableException], with the relays that were
+  /// missing when that is why.
+  Future<_NotifyListSnapshot> _readFromRelays(String ownerPubkey) async {
     try {
       final read = await _nostrClient.readCurrentVersion(
         kind: Nip51PeopleListCodec.kind,
@@ -449,7 +458,13 @@ class NotifySubscriptionsRepositoryImpl
             name: _logName,
             category: LogCategory.relay,
           );
-          return null;
+          throw NotifySubscriptionsUnavailableException(
+            ownerPubkey,
+            gap: RelayGap.of(
+              read,
+              defaultRelayUrl: _nostrClient.defaultRelayUrl,
+            ),
+          );
         case CurrentVersionAbsent():
           return _NotifyListSnapshot(
             creators: const {},
@@ -473,7 +488,7 @@ class NotifySubscriptionsRepositoryImpl
               name: _logName,
               category: LogCategory.relay,
             );
-            return null;
+            throw NotifySubscriptionsUnavailableException(ownerPubkey);
           }
           final snapshot = _NotifyListSnapshot(
             creators: members.toSet(),
@@ -489,6 +504,8 @@ class NotifySubscriptionsRepositoryImpl
               ? snapshot.emptied()
               : snapshot;
       }
+    } on NotifySubscriptionsUnavailableException {
+      rethrow;
     } on Object catch (error) {
       Log.warning(
         'Failed to read notify list for owner ${pubkeyForLogs(ownerPubkey)}: '
@@ -496,7 +513,7 @@ class NotifySubscriptionsRepositoryImpl
         name: _logName,
         category: LogCategory.relay,
       );
-      return null;
+      throw NotifySubscriptionsUnavailableException(ownerPubkey);
     }
   }
 
@@ -538,8 +555,8 @@ class NotifySubscriptionsRepositoryImpl
     return _subjects.putIfAbsent(ownerPubkey, () {
       final seed = _snapshots[ownerPubkey]?.creators;
       // Unseeded until something has actually been read or published: an
-      // unverified empty set would let a listener enable a control whose
-      // first tap replaces the real list with just that one member.
+      // unverified empty set would show a bell as off although the viewer may
+      // already be subscribed.
       return seed == null
           ? BehaviorSubject<Set<String>>()
           : BehaviorSubject<Set<String>>.seeded(seed);

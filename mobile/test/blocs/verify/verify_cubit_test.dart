@@ -4,14 +4,26 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/blocs/verify/verify_cubit.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:verifier_client/verifier_client.dart';
 
 class _MockIdentityClaimsRepository extends Mock
     implements IdentityClaimsRepository {}
+
+class _RecordingObserver extends BlocObserver {
+  final errors = <Object>[];
+
+  @override
+  void onError(BlocBase<dynamic> bloc, Object error, StackTrace stackTrace) {
+    errors.add(error);
+    super.onError(bloc, error, stackTrace);
+  }
+}
 
 const _pubkey =
     '1111111111111111111111111111111111111111111111111111111111111111';
@@ -926,6 +938,64 @@ void main() {
       );
 
       blocTest<VerifyCubit, VerifyState>(
+        'keeps which relay left the links unread, until the next failure',
+        build: build,
+        act: (cubit) async {
+          await cubit.load();
+          when(() => repository.removeClaim(any())).thenThrow(
+            const IdentityClaimReadException(
+              'a relay went quiet',
+              gap: RelaysUnanswered(['wss://silent.example']),
+            ),
+          );
+          await cubit.removeClaim(_twitter);
+          expect(
+            cubit.state.relayGap,
+            equals(const RelaysUnanswered(['wss://silent.example'])),
+          );
+
+          when(
+            () => repository.removeClaim(any()),
+          ).thenThrow(const IdentityClaimPublishException('nope'));
+          await cubit.removeClaim(_twitter);
+        },
+        verify: (cubit) {
+          expect(cubit.state.error, equals(VerifyError.remove));
+          expect(cubit.state.relayGap, isNull);
+        },
+        errors: () => [
+          isA<IdentityClaimReadException>(),
+          isA<IdentityClaimPublishException>(),
+        ],
+      );
+
+      test('forgets the last failure once the next unlink starts', () async {
+        when(() => repository.removeClaim(any())).thenThrow(
+          const IdentityClaimReadException(
+            'a relay went quiet',
+            gap: RelaysUnanswered(['wss://silent.example']),
+          ),
+        );
+        final cubit = build();
+        addTearDown(cubit.close);
+        await cubit.load();
+        await cubit.removeClaim(_twitter);
+        expect(cubit.state.error, equals(VerifyError.linksUnreadable));
+        final removed = Completer<List<List<String>>>();
+        when(() => repository.removeClaim(any())).thenAnswer(
+          (_) => removed.future,
+        );
+
+        final remove = cubit.removeClaim(_twitter);
+
+        expect(cubit.state.error, isNull);
+        expect(cubit.state.relayGap, isNull);
+
+        removed.complete(const []);
+        await remove;
+      });
+
+      blocTest<VerifyCubit, VerifyState>(
         'ignores a second unlink while one is in flight',
         build: build,
         act: (cubit) async {
@@ -956,6 +1026,28 @@ void main() {
         removed.complete(const []);
 
         await remove;
+      });
+
+      test('logs why the unlink failed after the page was left', () async {
+        final observer = _RecordingObserver();
+        final previousObserver = Bloc.observer;
+        Bloc.observer = observer;
+        addTearDown(() => Bloc.observer = previousObserver);
+        final unlink = Completer<List<List<String>>>();
+        when(() => repository.removeClaim(any())).thenAnswer(
+          (_) => unlink.future,
+        );
+        final cubit = build();
+        await cubit.load();
+
+        final remove = cubit.removeClaim(_twitter);
+        await cubit.close();
+        unlink.completeError(
+          const IdentityClaimReadException('relays went quiet'),
+        );
+        await remove;
+
+        expect(observer.errors, [isA<IdentityClaimReadException>()]);
       });
     });
 

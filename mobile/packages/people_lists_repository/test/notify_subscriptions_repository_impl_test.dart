@@ -10,7 +10,11 @@ import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:people_lists_repository/people_lists_repository.dart';
 import 'package:test/test.dart';
 
-class _MockNostrClient extends Mock implements NostrClient {}
+class _MockNostrClient extends Mock implements NostrClient {
+  _MockNostrClient() {
+    when(() => defaultRelayUrl).thenReturn('wss://relay.divine.example');
+  }
+}
 
 const ownerPubkey =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -20,6 +24,8 @@ const creatorB =
     'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
 const creatorC =
     'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
+
+const silentRelay = 'wss://silent.example';
 
 const seriesA = '30005:$creatorA:cooking-at-home';
 const seriesB = '30005:$creatorB:road-trip';
@@ -102,6 +108,22 @@ void main() {
       );
     }
 
+    void stubSilentRelay() {
+      when(
+        () => client.readCurrentVersion(
+          kind: any(named: 'kind'),
+          pubkey: any(named: 'pubkey'),
+          dTag: any(named: 'dTag'),
+        ),
+      ).thenAnswer(
+        (_) async => const CurrentVersionFailed(
+          noRelay: false,
+          answeredRelays: ['wss://relay.divine.example'],
+          unansweredRelays: [silentRelay],
+        ),
+      );
+    }
+
     void stubRead(
       List<Event> events, {
       bool timedOut = false,
@@ -164,6 +186,37 @@ void main() {
         );
       });
 
+      test('names the relay that did not answer', () async {
+        stubSilentRelay();
+
+        await expectLater(
+          repository.readSubscriptions(ownerPubkey: ownerPubkey),
+          throwsA(
+            isA<NotifySubscriptionsUnavailableException>().having(
+              (exception) => exception.gap,
+              'gap',
+              equals(const RelaysUnanswered([silentRelay])),
+            ),
+          ),
+        );
+      });
+
+      test("says so when it was Divine's own relay", () async {
+        stubSilentRelay();
+        when(() => client.defaultRelayUrl).thenReturn(silentRelay);
+
+        await expectLater(
+          repository.readSubscriptions(ownerPubkey: ownerPubkey),
+          throwsA(
+            isA<NotifySubscriptionsUnavailableException>().having(
+              (exception) => exception.gap,
+              'gap',
+              equals(const DefaultRelayUnanswered()),
+            ),
+          ),
+        );
+      });
+
       test('throws when the query timed out', () async {
         stubRead(const [], timedOut: true);
 
@@ -190,6 +243,32 @@ void main() {
           verifyNever(() => client.publishEvent(any()));
         },
       );
+
+      test('a refused change names the relay that did not answer', () async {
+        stubSilentRelay();
+
+        final result = await repository.subscribe(
+          ownerPubkey: ownerPubkey,
+          creatorPubkey: creatorA,
+        );
+
+        expect(result.relayGap, equals(const RelaysUnanswered([silentRelay])));
+      });
+
+      test('a failed publish names no relay', () async {
+        stubRead(const []);
+        when(
+          () => client.publishEvent(any()),
+        ).thenAnswer((_) async => const PublishNoRelays());
+
+        final result = await repository.subscribe(
+          ownerPubkey: ownerPubkey,
+          creatorPubkey: creatorA,
+        );
+
+        expect(result.status, equals(PeopleListPublishStatus.failed));
+        expect(result.relayGap, isNull);
+      });
 
       test(
         'unsubscribe publishes nothing when the list could not be read',
@@ -750,6 +829,7 @@ void main() {
         final teardown = await repository.unsubscribe(
           ownerPubkey: ownerPubkey,
           creatorPubkey: creatorA,
+          retryLater: true,
         );
         expect(teardown.status, equals(PeopleListPublishStatus.failed));
 
@@ -780,6 +860,7 @@ void main() {
         await repository.unsubscribe(
           ownerPubkey: ownerPubkey,
           creatorPubkey: creatorA,
+          retryLater: true,
         );
 
         stubPublishSuccess();
@@ -830,6 +911,7 @@ void main() {
           final teardown = await repository.unsubscribe(
             ownerPubkey: ownerPubkey,
             creatorPubkey: creatorA,
+            retryLater: true,
           );
           expect(teardown.status, equals(PeopleListPublishStatus.failed));
           verifyNever(() => client.publishEvent(any()));
@@ -843,6 +925,67 @@ void main() {
           expect(_publishedMembers(published), equals([creatorB]));
         },
       );
+
+      test(
+        'a removal nobody asked to retry stays undone after an unreadable '
+        'list',
+        () async {
+          var attempts = 0;
+          when(
+            () => client.readCurrentVersion(
+              kind: any(named: 'kind'),
+              pubkey: any(named: 'pubkey'),
+              dTag: any(named: 'dTag'),
+            ),
+          ).thenAnswer((_) async {
+            attempts++;
+            if (attempts == 1) return _readResult(const [], noRelays: true);
+            return _readResult([
+              _notifyEvent([creatorA, creatorB]),
+            ]);
+          });
+          stubPublishSuccess();
+          final refused = await repository.unsubscribe(
+            ownerPubkey: ownerPubkey,
+            creatorPubkey: creatorA,
+          );
+          expect(refused.status, equals(PeopleListPublishStatus.failed));
+
+          final result = await repository.reconcile(ownerPubkey: ownerPubkey);
+
+          expect(result.status, equals(PeopleListPublishStatus.noop));
+          verifyNever(() => client.publishEvent(any()));
+        },
+      );
+
+      test('a removal nobody asked to retry stays undone after a failed '
+          'publish', () async {
+        stubRead([
+          _notifyEvent([creatorA, creatorB]),
+        ]);
+        when(
+          () => client.publishEvent(any()),
+        ).thenAnswer((_) async => const PublishFailed());
+        final refused = await repository.unsubscribe(
+          ownerPubkey: ownerPubkey,
+          creatorPubkey: creatorA,
+        );
+        expect(refused.status, equals(PeopleListPublishStatus.failed));
+
+        stubPublishSuccess();
+        await repository.subscribe(
+          ownerPubkey: ownerPubkey,
+          creatorPubkey: creatorC,
+        );
+
+        final published =
+            verify(() => client.publishEvent(captureAny())).captured.last
+                as Event;
+        expect(
+          _publishedMembers(published),
+          equals([creatorA, creatorB, creatorC]),
+        );
+      });
     });
 
     group('mutation serialization', () {

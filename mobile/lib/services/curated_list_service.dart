@@ -1055,16 +1055,25 @@ class CuratedListService extends ChangeNotifier {
       _cacheStore.wasScopedListDeleted(authorScopedId);
 
   /// Deletes the captured owned coordinate after confirming any relay deletion.
-  Future<bool> deleteOwnedList(String listId) {
+  ///
+  /// Returns false when nothing was deleted. When that is because relays left
+  /// the current version unknown, [onRelayGap] first learns which.
+  Future<bool> deleteOwnedList(
+    String listId, {
+    void Function(RelayGap gap)? onRelayGap,
+  }) {
     final owner = _relayGateway.currentAuthenticatedPubkey();
     return _afterDraftRestoration(
       owner,
-      () => _deleteOwnedListAfterRestoration(listId),
+      () => _deleteOwnedListAfterRestoration(listId, onRelayGap: onRelayGap),
       cancelled: false,
     );
   }
 
-  Future<bool> _deleteOwnedListAfterRestoration(String listId) {
+  Future<bool> _deleteOwnedListAfterRestoration(
+    String listId, {
+    required void Function(RelayGap gap)? onRelayGap,
+  }) {
     if (!isReadyForMutations) return Future.value(false);
     final list = getListById(listId);
     if (list == null) {
@@ -1095,6 +1104,7 @@ class CuratedListService extends ChangeNotifier {
       list.authorScopedId,
       () => _deleteOwnedList(list.authorScopedId),
       cancelled: false,
+      onRelayGap: onRelayGap,
     );
   }
 

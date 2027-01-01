@@ -3409,40 +3409,53 @@ class BadgeRepository {
     }
   }
 
+  /// The newest profile badge list of [owner] in either NIP-58 format, to
+  /// build its replacement from; null when no relay holds one.
+  ///
+  /// Throws [BadgeWriteRefusedException] when a relay did not answer in full:
+  /// it may hold a newer list, whose badges the replacement would drop.
   Future<Nip58ProfileBadges?> _readProfileBadgesForWrite(String owner) async {
-    final result = await _nostrClient.queryEventsDetailed(
-      [
-        Filter(authors: [owner], kinds: [EventKind.profileBadges]),
-        Filter(
-          authors: [owner],
-          kinds: [EventKind.badgeSet],
-          d: ['profile_badges'],
-        ),
-      ],
-      useCache: false,
-      requireAllRelaysSettled: true,
-    );
+    // Divine reads badges from its own relay, whatever the user's list has.
+    final extraRelays = _publicReadRelays ?? const <String>[];
+    final reads = await Future.wait([
+      _nostrClient.readCurrentVersion(
+        kind: EventKind.profileBadges,
+        pubkey: owner,
+        extraRelays: extraRelays,
+      ),
+      _nostrClient.readCurrentVersion(
+        kind: EventKind.badgeSet,
+        pubkey: owner,
+        dTag: 'profile_badges',
+        extraRelays: extraRelays,
+      ),
+    ]);
     _ensureCurrentPubkey(owner);
-    if (result.timedOut || result.noRelays) {
-      throw const BadgeWriteRefusedException(
+    final failed = reads.whereType<CurrentVersionFailed>();
+    if (failed.isNotEmpty) {
+      throw BadgeWriteRefusedException(
         'Could not confirm the latest profile badges from relays',
+        gap: _relayGapOf(failed),
       );
     }
-    // The replacement re-signs this list's content and unknown tags, so the
-    // source must carry the owner's own signature whatever verification
-    // policy the relay pool applied to the read.
     return _preferPublishedProfileBadges(
       owner,
-      _newestParsedProfileBadges(
-        result.events
-            .where(
-              (event) =>
-                  event.pubkey == owner && event.isValid && event.isSigned,
-            )
-            .toList(),
-      ),
+      _newestParsedProfileBadges([
+        for (final read in reads.whereType<CurrentVersionFound>()) read.event,
+      ]),
     );
   }
+
+  /// What kept all of [reads] from finishing, as one gap.
+  RelayGap? _relayGapOf(Iterable<CurrentVersionFailed> reads) => RelayGap.of(
+    CurrentVersionFailed(
+      noRelay: reads.every((read) => read.noRelay),
+      answeredRelays: [for (final read in reads) ...read.answeredRelays],
+      unansweredRelays: [for (final read in reads) ...read.unansweredRelays],
+      incompleteRelays: [for (final read in reads) ...read.incompleteRelays],
+    ),
+    defaultRelayUrl: _definitionRelayUrl ?? _nostrClient.defaultRelayUrl,
+  );
 
   Future<Nip58ProfileBadges?> _latestProfileBadges(
     String pubkey, {

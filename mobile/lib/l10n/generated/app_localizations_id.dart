@@ -15810,6 +15810,25 @@ class AppLocalizationsId extends AppLocalizations {
   String get relaysManageAction => 'Kelola relay';
 
   @override
+  String relaysUnansweredNothingChanged(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays tidak merespons, jadi tidak ada yang diubah. Coba lagi, atau hapus relay itu.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get divineRelayUnansweredNothingChanged =>
+      'Relay Divine tidak merespons, jadi tidak ada yang diubah. Coba lagi sebentar lagi.';
+
+  @override
+  String get relaysUnreachableNothingChanged =>
+      'Tidak satu pun relay kamu bisa dihubungi, jadi tidak ada yang diubah. Cek koneksimu dan coba lagi.';
+
+  @override
   String get badgeEditorLoadError => 'Lencana ini gagal dimuat';
 
   @override

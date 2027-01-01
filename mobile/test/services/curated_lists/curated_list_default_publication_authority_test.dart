@@ -88,6 +88,7 @@ class _Harness {
     when(() => auth.currentPublicKeyHex).thenReturn(owner);
     when(() => auth.committedAccountActivationReceipt).thenReturn(receipt);
     when(() => client.signer).thenReturn(signer);
+    when(() => client.defaultRelayUrl).thenReturn('wss://relay.divine.video');
     registerFallbackValue(Duration.zero);
     when(
       () => client.readCurrentVersion(

@@ -79,6 +79,7 @@ class NotifySubscriptionsUnfollowCleanup {
       final result = await _notifySubscriptionsRepository.unsubscribe(
         ownerPubkey: _ownerPubkey,
         creatorPubkey: creatorPubkey,
+        retryLater: true,
       );
       if (result.status == PeopleListPublishStatus.failed) {
         Log.warning(

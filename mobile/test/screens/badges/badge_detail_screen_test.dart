@@ -18,6 +18,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_client/nostr_client.dart' show RelaysUnanswered;
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/blocs/badges/badge_detail_cubit.dart';
 import 'package:openvine/blocs/badges/badge_videos_cubit.dart';
@@ -42,6 +43,7 @@ import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../../helpers/contrast.dart';
 import '../../helpers/scroll.dart';
 import '../../helpers/test_provider_overrides.dart';
 
@@ -97,6 +99,7 @@ void main() {
       List<Override> overrides = const [],
       ValueChanged<PooledFullscreenVideoFeedArgs>? onFullscreenOpened,
       Locale? locale,
+      ThemeData? theme,
     }) {
       final router = GoRouter(
         initialLocation: BadgeDetailScreen.pathFor(coordinate),
@@ -159,6 +162,7 @@ void main() {
         ],
         child: MaterialApp.router(
           locale: locale,
+          theme: theme,
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           routerConfig: router,
@@ -640,6 +644,95 @@ void main() {
       accepting.complete();
       await tester.pumpAndSettle();
       verify(() => repository.loadAcceptedHolders(any())).called(1);
+    });
+
+    testWidgets('names the relay that kept the award from being accepted', (
+      tester,
+    ) async {
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
+        (_) async => _detail(
+          definition: _definition(),
+          isOwner: false,
+          viewerAward: BadgeAwardViewData(award: _award()),
+        ),
+      );
+      when(() => repository.acceptAward(any())).thenThrow(
+        const BadgeWriteRefusedException(
+          'unanswered',
+          gap: RelaysUnanswered(['wss://relay.example.com']),
+        ),
+      );
+      await tester.pumpWidget(buildSubject());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(l10n.badgesActionAccept));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(l10n.relaysUnansweredNothingChanged(1, 'relay.example.com')),
+        findsOneWidget,
+      );
+      expect(find.text(l10n.badgeDetailActionError), findsNothing);
+      expect(find.text(l10n.relaysManageAction), findsOneWidget);
+    });
+
+    testWidgets('announces the general message to screen readers', (
+      tester,
+    ) async {
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
+        (_) async => _detail(
+          definition: _definition(),
+          isOwner: false,
+          viewerAward: BadgeAwardViewData(award: _award()),
+        ),
+      );
+      when(
+        () => repository.acceptAward(any()),
+      ).thenThrow(const BadgeWriteRefusedException('clock'));
+      await tester.pumpWidget(buildSubject());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(l10n.badgesActionAccept));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.getSemantics(find.text(l10n.badgeDetailActionError)),
+        isSemantics(label: l10n.badgeDetailActionError, isLiveRegion: true),
+      );
+    });
+
+    testWidgets('keeps the general message readable in dark and light', (
+      tester,
+    ) async {
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
+        (_) async => _detail(
+          definition: _definition(),
+          isOwner: false,
+          viewerAward: BadgeAwardViewData(award: _award()),
+        ),
+      );
+      when(
+        () => repository.acceptAward(any()),
+      ).thenThrow(const BadgeWriteRefusedException('clock'));
+
+      for (final theme in [VineTheme.theme, VineTheme.lightTheme]) {
+        // A live tree would fade over from the last theme's colors.
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpWidget(buildSubject(theme: theme));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.badgesActionAccept));
+        await tester.pumpAndSettle();
+
+        final page = tester.widget<Scaffold>(find.byType(Scaffold));
+        final message = tester.widget<Text>(
+          find.text(l10n.badgeDetailActionError),
+        );
+        expect(
+          contrastRatio(message.style!.color!, page.backgroundColor!),
+          greaterThanOrEqualTo(4.5),
+          reason: '${theme.brightness}',
+        );
+      }
     });
 
     testWidgets('offers removing to a recipient who already accepted', (

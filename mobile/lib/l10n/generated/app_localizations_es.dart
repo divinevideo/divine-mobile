@@ -16082,6 +16082,29 @@ class AppLocalizationsEs extends AppLocalizations {
   String get relaysManageAction => 'Gestionar relays';
 
   @override
+  String relaysUnansweredNothingChanged(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays no respondieron, así que no se cambió nada. Probá de nuevo o quitá esos relays.',
+      many:
+          '$relays no respondieron, así que no se cambió nada. Probá de nuevo o quitá esos relays.',
+      one:
+          '$relays no respondió, así que no se cambió nada. Probá de nuevo o quitá ese relay.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get divineRelayUnansweredNothingChanged =>
+      'El relay de Divine no respondió, así que no se cambió nada. Probá de nuevo en un momento.';
+
+  @override
+  String get relaysUnreachableNothingChanged =>
+      'No pudimos contactar a ninguno de tus relays, así que no se cambió nada. Revisá tu conexión y probá de nuevo.';
+
+  @override
   String get badgeEditorLoadError => 'No se pudo cargar esta insignia';
 
   @override

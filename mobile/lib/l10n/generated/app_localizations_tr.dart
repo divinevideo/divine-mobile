@@ -15823,6 +15823,27 @@ class AppLocalizationsTr extends AppLocalizations {
   String get relaysManageAction => 'Röleleri yönet';
 
   @override
+  String relaysUnansweredNothingChanged(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays yanıt vermedi, bu yüzden hiçbir şey değişmedi. Tekrar dene ya da o röleleri kaldır.',
+      one:
+          '$relays yanıt vermedi, bu yüzden hiçbir şey değişmedi. Tekrar dene ya da o röleyi kaldır.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get divineRelayUnansweredNothingChanged =>
+      'Divine\'ın rölesi yanıt vermedi, bu yüzden hiçbir şey değişmedi. Birazdan tekrar dene.';
+
+  @override
+  String get relaysUnreachableNothingChanged =>
+      'Rölelerinin hiçbirine ulaşılamadı, bu yüzden hiçbir şey değişmedi. Bağlantını kontrol edip tekrar dene.';
+
+  @override
   String get badgeEditorLoadError => 'Bu rozet yüklenemedi';
 
   @override

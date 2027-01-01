@@ -21,6 +21,7 @@ import 'package:openvine/widgets/user_avatar.dart';
 import 'package:openvine/widgets/video_feed_item/rsvp_sticker_overlay.dart';
 import 'package:rsvp_repository/rsvp_repository.dart';
 
+import '../../helpers/go_router.dart';
 import '../../helpers/test_pubkeys.dart';
 
 class _MockRsvpRepository extends Mock implements RsvpRepository {}
@@ -145,16 +146,19 @@ void main() {
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
-              body: Center(
-                child: SizedBox(
-                  width: 300,
-                  height: 240,
-                  child: RsvpStickerOverlay(
-                    region: _region,
-                    video: _video,
-                    data: SocialStickerData.ofRegion(_region)!,
-                    isActive: true,
-                    onInteraction: () => interactions++,
+              body: MockGoRouterProvider(
+                goRouter: MockGoRouter(),
+                child: Center(
+                  child: SizedBox(
+                    width: 300,
+                    height: 240,
+                    child: RsvpStickerOverlay(
+                      region: _region,
+                      video: _video,
+                      data: SocialStickerData.ofRegion(_region)!,
+                      isActive: true,
+                      onInteraction: () => interactions++,
+                    ),
                   ),
                 ),
               ),
@@ -335,6 +339,85 @@ void main() {
         expect(find.text(l10n.videoStickerRsvpFailed), findsOneWidget);
         expect(find.text(l10n.videoStickerRsvpButton), findsOneWidget);
         expect(find.text(l10n.videoStickerRsvpGoing(1)), findsOneWidget);
+      });
+
+      testWidgets('takes the answer back and names the relay that kept it '
+          'from being sent', (tester) async {
+        when(
+          () => repository.respond(any(), status: any(named: 'status')),
+        ).thenThrow(
+          const RsvpException(
+            'silent relay',
+            gap: RelaysUnanswered(['wss://silent.example']),
+          ),
+        );
+        await pump(tester);
+
+        await tester.tap(find.text(l10n.videoStickerRsvpButton));
+        await tester.pump();
+
+        expect(
+          find.text(l10n.relaysUnansweredNothingChanged(1, 'silent.example')),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.relaysManageAction), findsOneWidget);
+        expect(find.text(l10n.videoStickerRsvpFailed), findsNothing);
+        expect(find.text(l10n.videoStickerRsvpGoing(1)), findsOneWidget);
+      });
+
+      testWidgets('takes the message back when the viewer answers again', (
+        tester,
+      ) async {
+        final namesTheRelay = find.text(
+          l10n.relaysUnansweredNothingChanged(1, 'silent.example'),
+        );
+        when(
+          () => repository.respond(any(), status: any(named: 'status')),
+        ).thenThrow(
+          const RsvpException(
+            'silent relay',
+            gap: RelaysUnanswered(['wss://silent.example']),
+          ),
+        );
+        await pump(tester);
+        await tester.tap(find.text(l10n.videoStickerRsvpButton));
+        await tester.pumpAndSettle();
+        expect(namesTheRelay, findsOneWidget);
+        when(
+          () => repository.respond(any(), status: any(named: 'status')),
+        ).thenAnswer((_) async {});
+
+        await tester.tap(find.text(l10n.videoStickerRsvpButton));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoStickerRsvpGoing(2)), findsOneWidget);
+        expect(namesTheRelay, findsNothing);
+      });
+
+      testWidgets('says at once why the next answer is not possible, in place '
+          'of the relay message', (tester) async {
+        final namesTheRelay = find.text(
+          l10n.relaysUnansweredNothingChanged(1, 'silent.example'),
+        );
+        when(
+          () => repository.respond(any(), status: any(named: 'status')),
+        ).thenThrow(
+          const RsvpException(
+            'silent relay',
+            gap: RelaysUnanswered(['wss://silent.example']),
+          ),
+        );
+        await pump(tester);
+        await tester.tap(find.text(l10n.videoStickerRsvpButton));
+        await tester.pumpAndSettle();
+        expect(namesTheRelay, findsOneWidget);
+        restricted = true;
+
+        await tester.tap(find.text(l10n.videoStickerRsvpButton));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoStickerRsvpUnavailable), findsOneWidget);
+        expect(namesTheRelay, findsNothing);
       });
     });
   });

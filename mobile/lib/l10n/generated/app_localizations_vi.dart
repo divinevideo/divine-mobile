@@ -15851,6 +15851,25 @@ class AppLocalizationsVi extends AppLocalizations {
   String get relaysManageAction => 'Quản lý relay';
 
   @override
+  String relaysUnansweredNothingChanged(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays không phản hồi, nên chưa có gì thay đổi. Thử lại hoặc xoá relay không phản hồi.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get divineRelayUnansweredNothingChanged =>
+      'Relay của Divine không phản hồi, nên chưa có gì thay đổi. Thử lại sau giây lát.';
+
+  @override
+  String get relaysUnreachableNothingChanged =>
+      'Không kết nối được với relay nào của bạn, nên chưa có gì thay đổi. Kiểm tra kết nối của bạn rồi thử lại.';
+
+  @override
   String get badgeEditorLoadError => 'Không tải được huy hiệu này';
 
   @override

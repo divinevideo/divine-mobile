@@ -41,7 +41,13 @@ class _MockContentBlocklistRepository extends Mock
 }
 
 class _MockNotifySubscriptionsRepository extends Mock
-    implements NotifySubscriptionsRepository {}
+    implements NotifySubscriptionsRepository {
+  _MockNotifySubscriptionsRepository() {
+    when(
+      () => readSubscriptions(ownerPubkey: any(named: 'ownerPubkey')),
+    ).thenAnswer((_) async => const {});
+  }
+}
 
 void main() {
   const targetPubkey =

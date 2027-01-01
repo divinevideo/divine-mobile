@@ -17,6 +17,7 @@ final String _host = _hex(1);
 final String _viewer = _hex(2);
 final String _address = '31923:$_host:skate-1';
 const _relay = 'wss://relay.divine.video';
+const _silentRelay = 'wss://silent.example';
 
 final _event = CalendarEvent(
   id: 'skate-1',
@@ -121,6 +122,23 @@ void main() {
       dTag: any(named: 'dTag'),
     ),
   ).thenAnswer((_) async => read);
+
+  void stubSilentRelay() {
+    when(() => nostrClient.defaultRelayUrl).thenReturn(_relay);
+    stubCurrent(
+      const CurrentVersionFailed(
+        noRelay: false,
+        answeredRelays: [_relay],
+        unansweredRelays: [_silentRelay],
+      ),
+    );
+  }
+
+  final namesTheSilentRelay = isA<RsvpException>().having(
+    (error) => error.gap,
+    'gap',
+    equals(const RelaysUnanswered([_silentRelay])),
+  );
 
   void stubPublish({bool accepted = true}) => when(
     () => nostrClient.publishEventAwaitOk(any()),
@@ -664,14 +682,31 @@ void main() {
       verify(() => nostrClient.publishEventAwaitOk(any())).called(1);
     });
 
-    test('sends nothing when a relay did not answer the read', () async {
-      stubCurrent(const CurrentVersionFailed(noRelay: true));
+    test('sends nothing when a relay did not answer the read, and names '
+        'it', () async {
+      stubSilentRelay();
 
       await expectLater(
         repository().respond(_address, status: RsvpStatus.accepted),
-        throwsA(isA<RsvpException>()),
+        throwsA(namesTheSilentRelay),
       );
       expect(signed, isEmpty);
+    });
+
+    test("says so when it was Divine's own relay", () async {
+      stubSilentRelay();
+      when(() => nostrClient.defaultRelayUrl).thenReturn(_silentRelay);
+
+      await expectLater(
+        repository().respond(_address, status: RsvpStatus.accepted),
+        throwsA(
+          isA<RsvpException>().having(
+            (error) => error.gap,
+            'gap',
+            equals(const DefaultRelayUnanswered()),
+          ),
+        ),
+      );
     });
 
     test('throws when signed out', () async {

@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
+import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/blocs/curated_list_manage_posts/curated_list_manage_posts_cubit.dart';
 import 'package:openvine/blocs/feed_reactions/feed_reactions_cubit.dart';
 import 'package:openvine/extensions/modal_pop_extension.dart';
@@ -44,12 +45,14 @@ import 'package:openvine/utils/semantics_announcement.dart';
 import 'package:openvine/utils/share_list_link.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:openvine/widgets/follow_list_button.dart';
+import 'package:openvine/widgets/icon_button_spinner.dart';
 import 'package:openvine/widgets/list_action_buttons.dart';
 import 'package:openvine/widgets/list_author_byline.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_sheet.dart';
 import 'package:openvine/widgets/list_owner_action_tile.dart';
 import 'package:openvine/widgets/list_playback_layers.dart';
 import 'package:openvine/widgets/list_video_player_mode.dart';
+import 'package:openvine/widgets/relay_gap_message.dart';
 import 'package:openvine/widgets/report_content_dialog.dart';
 import 'package:openvine/widgets/rounded_grid_viewport.dart';
 import 'package:openvine/widgets/series/series_episode_strip.dart';
@@ -127,6 +130,10 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
   late int? _pendingListIndex = widget.initialListIndex;
 
   bool _isTogglingSubscription = false;
+
+  /// Deleting asks every relay first, which takes up to 20 seconds when one of
+  /// them stays silent.
+  bool _isDeletingList = false;
 
   /// The videos the open player plays. While the next source loads they stay
   /// up, so switching sources neither restarts the episode nor, once the
@@ -312,14 +319,15 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
         // safePop: on a cold-start deep link this screen can be the only
         // route, and a raw pop would throw GoError.
         onBackPressed: context.safePop,
+        customActions: [if (_isDeletingList) const IconButtonSpinner()],
         actions: [
-          if (isOwned)
+          if (isOwned && !_isDeletingList)
             DiVineAppBarAction(
               icon: SvgIconSource(DivineIconName.dotsThree.assetPath),
               onPressed: _showOwnerActions,
               tooltip: context.l10n.curatedListActionsTooltip,
             )
-          else if (reportTarget != null)
+          else if (reportTarget != null && !_isDeletingList)
             DiVineAppBarAction(
               icon: SvgIconSource(DivineIconName.dotsThree.assetPath),
               onPressed: () => _showViewerActions(
@@ -353,7 +361,7 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
           type: DivineButtonType.secondary,
           leadingIcon: DivineIconName.listChecks,
           expanded: true,
-          onPressed: canManagePosts
+          onPressed: canManagePosts && !_isDeletingList
               ? (useEpisodeEditor ? _openEpisodeEditor : _enterManageMode)
               : null,
         ),
@@ -909,13 +917,31 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
 
   Future<void> _deleteOwnedList({required bool isSeries}) async {
     final service = ref.read(curatedListsStateProvider.notifier).service;
-    final didDelete = await service?.deleteOwnedList(widget.listId) ?? false;
+    // The last try may still say that nothing was changed.
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    setState(() => _isDeletingList = true);
+    RelayGap? relayGap;
+    final bool didDelete;
+    try {
+      didDelete =
+          await service?.deleteOwnedList(
+            widget.listId,
+            onRelayGap: (gap) => relayGap = gap,
+          ) ??
+          false;
+    } finally {
+      if (mounted) setState(() => _isDeletingList = false);
+    }
 
     if (!mounted) {
       return;
     }
 
     if (!didDelete) {
+      if (relayGap case final gap?) {
+        showRelayGapSnackBar(context, gap);
+        return;
+      }
       final message = isSeries
           ? context.l10n.seriesDeleteFailed
           : context.l10n.curatedListDeleteFailed;

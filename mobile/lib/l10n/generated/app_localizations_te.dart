@@ -16244,6 +16244,27 @@ class AppLocalizationsTe extends AppLocalizations {
   String get relaysManageAction => 'రిలేలను నిర్వహించండి';
 
   @override
+  String relaysUnansweredNothingChanged(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays స్పందించలేదు, కాబట్టి ఏమీ మార్చబడలేదు. మళ్లీ ప్రయత్నించండి లేదా ఆ రిలేలను తీసివేయండి.',
+      one:
+          '$relays స్పందించలేదు, కాబట్టి ఏమీ మార్చబడలేదు. మళ్లీ ప్రయత్నించండి లేదా ఆ రిలేని తీసివేయండి.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get divineRelayUnansweredNothingChanged =>
+      'Divine రిలే స్పందించలేదు, కాబట్టి ఏమీ మార్చబడలేదు. కాసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get relaysUnreachableNothingChanged =>
+      'మీ రిలేలలో దేనినీ చేరుకోలేకపోయాం, కాబట్టి ఏమీ మార్చబడలేదు. మీ కనెక్షన్‌ని తనిఖీ చేసి, మళ్లీ ప్రయత్నించండి.';
+
+  @override
   String get badgeEditorLoadError => 'ఈ బ్యాడ్జ్‌ని లోడ్ చేయడం సాధ్యపడలేదు';
 
   @override

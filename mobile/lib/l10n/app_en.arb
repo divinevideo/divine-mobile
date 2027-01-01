@@ -14196,7 +14196,28 @@
   },
   "relaysManageAction": "Manage relays",
   "@relaysManageAction": {
-    "description": "Button beside a message naming relays that did not answer (badgeEditorRelaysUnanswered, profileRelaysUnanswered). Opens the Relays screen, where they can be removed."
+    "description": "Button beside a message naming relays that did not answer (badgeEditorRelaysUnanswered, profileRelaysUnanswered, relaysUnansweredNothingChanged). Opens the Relays screen, where they can be removed."
+  },
+  "relaysUnansweredNothingChanged": "{count, plural, =1{{relays} didn't answer, so nothing was changed. Try again, or remove that relay.} other{{relays} didn't answer, so nothing was changed. Try again, or remove those relays.}}",
+  "@relaysUnansweredNothingChanged": {
+    "description": "Shown when a change (linked account, notification bell, list or series deletion, event answer, badge) was not saved because relays did not answer: saving without them could overwrite a newer version. The Relays screen button beside it is relaysManageAction.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "relays": {
+        "type": "String",
+        "example": "relay.example.com"
+      }
+    }
+  },
+  "divineRelayUnansweredNothingChanged": "Divine's relay didn't answer, so nothing was changed. Try again in a moment.",
+  "@divineRelayUnansweredNothingChanged": {
+    "description": "Like relaysUnansweredNothingChanged, but Divine's own relay did not answer. Suggests trying again and never removing it."
+  },
+  "relaysUnreachableNothingChanged": "Couldn't reach any of your relays, so nothing was changed. Check your connection and try again.",
+  "@relaysUnreachableNothingChanged": {
+    "description": "Like relaysUnansweredNothingChanged, but no relay answered, so the connection is the likely cause."
   },
   "badgeEditorLoadError": "Could not load this badge",
   "badgeDetailTitle": "Badge",

@@ -15,6 +15,7 @@ export 'src/priority_query_pool.dart'
     show QueryPriority, currentNostrQueryPriority, runWithNostrQueryPriority;
 export 'src/publish_result.dart';
 export 'src/refusal_retrying_subscription.dart';
+export 'src/relay_gap.dart';
 export 'src/relay_manager.dart';
 export 'src/relay_rejection_classifier.dart' hide relayUrlsEquivalent;
 export 'src/social_publish_result.dart';

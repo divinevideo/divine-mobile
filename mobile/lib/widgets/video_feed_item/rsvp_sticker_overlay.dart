@@ -15,6 +15,7 @@ import 'package:openvine/providers/notifications_providers.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/relay_gap_message.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/interactive_sticker_card.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -89,6 +90,13 @@ class RsvpStickerOverlay extends ConsumerWidget {
           listenWhen: (previous, current) =>
               previous.response != current.response,
           listener: (context, state) {
+            // What was said about the last answer no longer holds.
+            final messenger = ScaffoldMessenger.maybeOf(context)
+              ?..hideCurrentSnackBar();
+            if (state.relayGap case final gap?) {
+              showRelayGapSnackBar(context, gap);
+              return;
+            }
             final l10n = context.l10n;
             final message = switch ((state.response, state.reminder)) {
               (RsvpResponseStatus.failed, _) => l10n.videoStickerRsvpFailed,
@@ -105,9 +113,7 @@ class RsvpStickerOverlay extends ConsumerWidget {
               _ => null,
             };
             if (message == null) return;
-            ScaffoldMessenger.maybeOf(
-              context,
-            )?.showSnackBar(DivineSnackbarContainer.snackBar(message));
+            messenger?.showSnackBar(DivineSnackbarContainer.snackBar(message));
           },
           child: _RsvpStickerView(
             video: video,
@@ -187,9 +193,9 @@ class _RsvpStickerView extends ConsumerWidget {
         ? l10n.videoStickerPollNotReady
         : null;
     if (reason != null) {
-      ScaffoldMessenger.maybeOf(
-        context,
-      )?.showSnackBar(DivineSnackbarContainer.snackBar(reason));
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(DivineSnackbarContainer.snackBar(reason));
       return;
     }
     onInteraction?.call();

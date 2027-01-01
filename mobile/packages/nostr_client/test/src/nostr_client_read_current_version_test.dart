@@ -402,6 +402,23 @@ void main() {
           expect(h.pooled[_aUrl]!.reqFilters.single.single['#d'], ['block']);
         });
       });
+
+      test('ignores a newer event by another author', () {
+        fakeAsync((async) {
+          final ours = _version(10000, createdAt: 1000);
+          final theirs = _version(10000, createdAt: 2000, key: _otherKey);
+          final h = _harness(
+            async,
+            held: {
+              _aUrl: [theirs, ours],
+            },
+          );
+
+          final read = _read(async, h.client, kind: 10000);
+
+          expect(_foundId(read), ours.id);
+        });
+      });
     });
 
     group('absent', () {

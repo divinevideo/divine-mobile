@@ -8,6 +8,7 @@ import 'package:analytics/analytics.dart';
 import 'package:bloc/bloc.dart';
 import 'package:clock/clock.dart';
 import 'package:equatable/equatable.dart';
+import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/blocs/verify/confirmation_requirement.dart';
 import 'package:openvine/blocs/verify/verify_proof_input.dart';
@@ -571,7 +572,10 @@ class VerifyConnectCubit extends Cubit<VerifyConnectState>
     } on IdentityClaimReadException catch (error, stackTrace) {
       if (_superseded(pending)) return;
       addError(error, stackTrace);
-      return _failKeepingSignIn(VerifyConnectError.linksUnreadable);
+      return _failKeepingSignIn(
+        VerifyConnectError.linksUnreadable,
+        relayGap: error.gap,
+      );
     } on Object catch (error, stackTrace) {
       if (_superseded(pending)) return;
       addError(error, stackTrace);
@@ -739,6 +743,7 @@ class VerifyConnectCubit extends Cubit<VerifyConnectState>
         error is IdentityClaimReadException
             ? VerifyConnectError.linksUnreadable
             : VerifyConnectError.publishFailed,
+        relayGap: error is IdentityClaimReadException ? error.gap : null,
       );
     }
   }
@@ -766,6 +771,7 @@ class VerifyConnectCubit extends Cubit<VerifyConnectState>
   // Back to editing, so any sign-in waiting for approval goes too.
   void _fail(
     VerifyConnectError error, {
+    RelayGap? relayGap,
     bool signInFailedToStart = false,
     bool confirmationRefused = false,
   }) {
@@ -780,6 +786,7 @@ class VerifyConnectCubit extends Cubit<VerifyConnectState>
             ? state.replacingIdentity
             : null,
         error: error,
+        relayGap: relayGap,
         errorAttempt: state.errorAttempt + 1,
         clearSignedInAccount: true,
         signInFailedToStart: signInFailedToStart ? true : null,
@@ -790,6 +797,7 @@ class VerifyConnectCubit extends Cubit<VerifyConnectState>
 
   void _failKeepingSignIn(
     VerifyConnectError error, {
+    RelayGap? relayGap,
     bool confirmationRefused = false,
     ConfirmationAccess? confirmationAccess,
   }) {
@@ -801,6 +809,7 @@ class VerifyConnectCubit extends Cubit<VerifyConnectState>
         // its handle goes back to the renewed one.
         identity: confirmationRefused ? state.replacingIdentity : null,
         error: error,
+        relayGap: relayGap,
         errorAttempt: state.errorAttempt + 1,
         confirmationRefused: confirmationRefused ? true : null,
         confirmationAccess: confirmationAccess,

@@ -69,6 +69,7 @@ class VerifyState extends Equatable {
     this.confirmationAccess = ConfirmationAccess.unknown,
     this.removingKey,
     this.error,
+    this.relayGap,
     this.errorAttempt = 0,
   }) : claims = List.unmodifiable(claims),
        verifiedKeys = Set.unmodifiable(verifiedKeys),
@@ -107,6 +108,10 @@ class VerifyState extends Equatable {
 
   /// Paired with [errorAttempt] so repeated identical errors stay observable.
   final VerifyError? error;
+
+  /// Which relays did not answer, when they are why [error] is
+  /// [VerifyError.linksUnreadable].
+  final RelayGap? relayGap;
 
   /// Bumped on every error emission.
   final int errorAttempt;
@@ -208,7 +213,8 @@ class VerifyState extends Equatable {
     return [for (final index in indices) offered[index]];
   }
 
-  /// Copy of this state with the given fields replaced.
+  /// Copy of this state with the given fields replaced. A new [error] replaces
+  /// [relayGap] too, with null when none is given.
   VerifyState copyWith({
     VerifyStatus? status,
     List<IdentityClaim>? claims,
@@ -219,6 +225,7 @@ class VerifyState extends Equatable {
     ConfirmationAccess? confirmationAccess,
     String? removingKey,
     VerifyError? error,
+    RelayGap? relayGap,
     int? errorAttempt,
     bool clearRemoving = false,
     bool clearError = false,
@@ -233,6 +240,7 @@ class VerifyState extends Equatable {
       confirmationAccess: confirmationAccess ?? this.confirmationAccess,
       removingKey: clearRemoving ? null : (removingKey ?? this.removingKey),
       error: clearError ? null : (error ?? this.error),
+      relayGap: clearError || error != null ? relayGap : this.relayGap,
       errorAttempt: errorAttempt ?? this.errorAttempt,
     );
   }
@@ -248,6 +256,7 @@ class VerifyState extends Equatable {
     confirmationAccess,
     removingKey,
     error,
+    relayGap,
     errorAttempt,
   ];
 }
