@@ -354,6 +354,32 @@ void main() {
         );
       });
 
+      testWidgets('openRecorderLibrary brings the camera back after the '
+          'library was closed during its entrance animation', (tester) async {
+        await tester.pumpWidget(buildHarness());
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('open-library')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        // Popped before it covers the recorder, as Android back can do.
+        GoRouter.of(tester.element(find.text('library'))).pop();
+        await tester.pumpAndSettle();
+
+        expect(find.text('library'), findsNothing);
+        // Only this start releases the recording lock set before the push, and
+        // the camera has to be released before it can start again.
+        verifyInOrder([
+          () => recorderBloc.add(
+            const VideoRecorderRecordingLockedForNavigation(),
+          ),
+          () => recorderBloc.add(
+            any(that: isA<VideoRecorderCameraPausedForNavigation>()),
+          ),
+          () => recorderBloc.add(const VideoRecorderInitializeRequested()),
+        ]);
+      });
+
       testWidgets('openVideoEditorFromRecorder mutes clips recorded against a '
           'sound', (tester) async {
         fakeEditor.initialSound = AudioEvent(
