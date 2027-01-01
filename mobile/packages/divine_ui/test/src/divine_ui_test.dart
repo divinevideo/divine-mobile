@@ -732,6 +732,41 @@ void main() {
         }
       });
 
+      testWidgets('Inter styles turn contextual alternates off', (
+        tester,
+      ) async {
+        final previous = VineTheme.useBundledFonts;
+        addTearDown(() => VineTheme.useBundledFonts = previous);
+
+        for (final bundled in [true, false]) {
+          VineTheme.useBundledFonts = bundled;
+          for (final (name, font) in _fontHelpers) {
+            if (!name.startsWith('body') && !name.startsWith('label')) continue;
+            expect(
+              font().fontFeatures,
+              equals(const [FontFeature.disable('calt')]),
+              reason: '$name, bundled: $bundled',
+            );
+          }
+        }
+      });
+
+      testWidgets('Inter styles add the font features a caller passes', (
+        tester,
+      ) async {
+        const features = [FontFeature.tabularFigures()];
+        const expected = [FontFeature.disable('calt'), ...features];
+
+        expect(
+          VineTheme.bodySmallFont(fontFeatures: features).fontFeatures,
+          equals(expected),
+        );
+        expect(
+          VineTheme.labelMediumFont(fontFeatures: features).fontFeatures,
+          equals(expected),
+        );
+      });
+
       testWidgets('captionPillFont accepts a color override', (tester) async {
         final style = VineTheme.captionPillFont(color: VineTheme.vineGreen);
         expect(style.color, VineTheme.vineGreen);
