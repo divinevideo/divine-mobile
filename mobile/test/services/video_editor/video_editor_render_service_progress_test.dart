@@ -872,11 +872,16 @@ void main() {
       },
     );
 
-    test('names the looks it was made with, without a withdrawn '
-        'one', () async {
+    test('names the effects it was made with that are not in the app, without '
+        'a withdrawn one', () async {
       const sunset = 'divine.remoteLook.sunset';
       const dune = 'divine.remoteLook.dune';
-      addTearDown(() => debugEffectCatalog = null);
+      final honeycomb = shaderEffect();
+      addTearDown(() {
+        debugEffectCatalog = null;
+        debugShaderCheck = null;
+      });
+      debugShaderCheck = FakeShaderCheck();
       debugEffectCatalog = FakeEffectCatalog(
         published: EffectCatalog(
           revision: 2,
@@ -886,6 +891,7 @@ void main() {
           ],
         ),
         tables: {'a' * 64: '/looks/a.png', 'b' * 64: '/looks/b.png'},
+        files: {honeycomb.type.remoteShader!.textHash: '/looks/honeycomb'},
       );
 
       final (rendered, _) = await VideoEditorRenderService.renderVideoToClip(
@@ -901,13 +907,14 @@ void main() {
                   intensity: 1,
                   remoteLook: RemoteLook(version: 1, tableHash: hash),
                 ).toMap(),
+              honeycomb.toMap(),
             ],
           },
         ),
         taskId: 'final-render-looks',
       );
 
-      expect(rendered.bakedLooks, {dune});
+      expect(rendered.bakedRemoteEffects, {dune, honeycombId});
     });
 
     test(

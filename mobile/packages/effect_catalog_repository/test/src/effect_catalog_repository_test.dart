@@ -26,12 +26,15 @@ void main() {
     late FakeCacheDao cache;
     late Directory tables;
 
-    EffectCatalogRepository createRepository({Set<String>? trustedKeys}) =>
-        EffectCatalogRepository(
-          client: client,
-          trustedKeys: trustedKeys ?? {trustedKey},
-          tablesDirectory: () async => Directory(p.join(tables.path, 'looks')),
-        );
+    EffectCatalogRepository createRepository({
+      Set<String>? trustedKeys,
+      String platform = 'android',
+    }) => EffectCatalogRepository(
+      client: client,
+      trustedKeys: trustedKeys ?? {trustedKey},
+      tablesDirectory: () async => Directory(p.join(tables.path, 'looks')),
+      platform: platform,
+    );
 
     setUp(() async {
       client = _MockEffectCatalogClient();
@@ -136,6 +139,19 @@ void main() {
         expect((await repository.storedCatalog())?.revision, 3);
       });
 
+      test('knows on which platform shader effects are switched off', () async {
+        publish(
+          signedCatalog(effects: [shaderJson()], shadersOffOn: ['ios']),
+        );
+
+        final ios = createRepository(platform: 'ios');
+        await ios.watchCatalog().toList();
+        final android = createRepository();
+
+        expect((await ios.storedCatalog())?.listedShaders, isEmpty);
+        expect((await android.storedCatalog())?.listedShaders, hasLength(1));
+      });
+
       test('asks for nothing while the build trusts no key', () async {
         final repository = createRepository(trustedKeys: const {});
 
@@ -230,13 +246,13 @@ void main() {
           signedCatalog(revision: 4, effects: [effectJson(state: 'blocked')]),
         );
         final repository = createRepository();
-        expect(repository.blockedLooks, isEmpty);
+        expect(repository.newestCatalog, isNull);
         await repository.watchCatalog().toList();
         await CacheSync.init(dao: FakeCacheDao());
 
         const sunset = {'divine.remoteLook.sunset'};
         expect((await repository.storedCatalog())?.blockedLooks, sunset);
-        expect(repository.blockedLooks, sunset);
+        expect(repository.newestCatalog?.blockedLooks, sunset);
       });
 
       test('reads the catalog from its file when the cache cannot be '
@@ -255,6 +271,7 @@ void main() {
           trustedKeys: {trustedKey},
           tablesDirectory: () async =>
               throw const FileSystemException('no access'),
+          platform: 'android',
         );
 
         expect(await repository.storedCatalog(), isNull);
@@ -495,6 +512,67 @@ void main() {
         );
         expect(await repository.storedTable('../../secret'), isNull);
         verifyNever(() => client.fetchTable(any()));
+      });
+    });
+
+    group('keepFile', () {
+      final shader = Uint8List.fromList('vec3 effect(vec2 p) {}'.codeUnits);
+      final hash = hashOf(shader);
+
+      void serve(CatalogFile file, String hash, List<int> bytes) => when(
+        () => client.fetchFile(file, hash),
+      ).thenAnswer((_) async => Uint8List.fromList(bytes));
+
+      test('downloads a file once and keeps it', () async {
+        for (final file in CatalogFile.values) {
+          serve(file, hash, shader);
+          final repository = createRepository();
+          expect(await repository.storedFile(file, hash), isNull);
+
+          final path = await repository.keepFile(file, hash);
+
+          expect(File(path).readAsBytesSync(), shader);
+          expect(p.basename(path), '$hash.${file.extension}');
+          expect(await createRepository().keepFile(file, hash), path);
+          verify(() => client.fetchFile(file, hash)).called(1);
+        }
+      });
+
+      test('keeps nothing that is not the file the hash names', () async {
+        final binary = [0xcf, 0xfa, 0, 0];
+        for (final (file, hash, bytes) in [
+          (CatalogFile.glsl, hash, [...shader, 0x20]),
+          (CatalogFile.metal, hashOf(binary), binary),
+          (CatalogFile.metal, hashOf(const []), const <int>[]),
+        ]) {
+          serve(file, hash, bytes);
+          final repository = createRepository();
+
+          await expectLater(
+            repository.keepFile(file, hash),
+            throwsA(
+              isA<CatalogFileRejectedException>().having(
+                (error) => error.toString(),
+                'text',
+                contains(hash),
+              ),
+            ),
+          );
+          expect(await repository.storedFile(file, hash), isNull);
+        }
+      });
+
+      test('never makes a path of anything but a hash', () async {
+        final repository = createRepository();
+
+        await expectLater(
+          repository.keepFile(CatalogFile.glsl, '../../secret'),
+          throwsA(isA<CatalogFileRejectedException>()),
+        );
+        expect(
+          await repository.storedFile(CatalogFile.glsl, '../../secret'),
+          isNull,
+        );
       });
     });
   });

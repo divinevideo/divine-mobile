@@ -107,6 +107,7 @@ class VideoMetadataInspiredByInput extends ConsumerWidget {
     }
 
     return VideoMetadataSelectionTile(
+      icon: .lightbulb,
       onTap: () => _selectInspiredByPeople(context, ref, profiles),
       semanticsLabel: context.l10n.videoMetadataSetInspiredBySemanticLabel,
       labelText: context.l10n.videoMetadataInspiredByLabel,

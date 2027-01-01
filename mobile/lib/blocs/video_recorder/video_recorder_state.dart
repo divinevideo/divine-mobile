@@ -610,6 +610,10 @@ class VideoRecorderBlocState extends Equatable {
   /// viewfinder alone and never reaches the recording.
   bool get isFocusPeakingVisible => isFocusPeaking && isCameraSettingsOpen;
 
+  /// Whether the user turned the grid off in a mode that has one. The grid is
+  /// on unless they did.
+  bool get isGridHidden => recorderMode.supportGridLines && !showGridLines;
+
   /// Whether the viewfinder draws the level.
   bool get isLevelVisible => showLevel && isLevelSupported;
 
@@ -621,6 +625,7 @@ class VideoRecorderBlocState extends Equatable {
   /// so there is something to reset.
   bool get isCameraSettingsCustomized =>
       pictureSettings.isCustomized ||
+      isGridHidden ||
       showLevel ||
       offersFilters ||
       isLowLightBoostEnabled ||

@@ -1,5 +1,5 @@
-// ABOUTME: Gets the color tables of the looks an export draws that are not in
-// ABOUTME: the app (#12572), and leaves out the ones the user decided to.
+// ABOUTME: Gets the files of the looks (#12572) and shader effects (#12856) an
+// ABOUTME: export draws that are not in the app, or leaves the effects out.
 
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
@@ -7,6 +7,7 @@ import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/looks_missing_choice.dart';
 import 'package:openvine/models/video_editor/remote_look.dart';
+import 'package:openvine/models/video_editor/remote_shader.dart';
 import 'package:openvine/services/video_editor/render_cancellation_registry.dart';
 import 'package:openvine/services/video_editor/video_render_failures.dart';
 import 'package:openvine/utils/disk_full_error.dart';
@@ -18,11 +19,11 @@ import 'package:unified_logger/unified_logger.dart';
 
 const _logName = 'LookTables';
 
-/// [parameters] without the withdrawn looks, once the color tables of the
-/// others are on the device, so a missing one costs no waiting for the render
-/// that follows. Honors [token].
+/// [parameters] without the withdrawn effects, once the files the other loaded
+/// looks and shader effects need are on the device, so a missing one costs no
+/// waiting for the render that follows. Honors [token].
 ///
-/// Asks for a new catalog first, briefly, so a look that was withdrawn since
+/// Asks for a new catalog first, briefly, so an effect that was withdrawn since
 /// the effects picker was last open is left out.
 ///
 /// Throws as [withLoadedLooks] does.
@@ -30,11 +31,10 @@ Future<CompleteParameters?> prepareLooksForRender(
   CompleteParameters? parameters,
   RenderCancellationToken token,
 ) async {
-  final looks = looksOf(parameters);
-  if (looks.isEmpty) return parameters;
+  if (loadedEffectsOf(parameters).isEmpty) return parameters;
   try {
     await token.waitFor(openVineEffectCatalog.currentCatalog());
-    final blocked = looks.intersection(openVineEffectCatalog.blockedLooks);
+    final blocked = withdrawnEffectsOf(parameters);
     final drawn = blocked.isEmpty
         ? parameters
         : _withoutEffects(
@@ -50,60 +50,108 @@ Future<CompleteParameters?> prepareLooksForRender(
   }
 }
 
-/// The ids of the looks of [parameters] that are not in the app.
-Set<String> looksOf(CompleteParameters? parameters) => {
-  for (final effect
-      in parameters?.customVideoEffectsFromCompleteMeta ??
-          const <CustomVideoEffect>[])
-    if (isRemoteLookId(effect.id)) effect.id,
-};
+/// The looks and shader effects of [parameters] that are not in the app.
+List<CustomVideoEffect> loadedEffectsOf(CompleteParameters? parameters) => [
+  ...?parameters?.customVideoEffectsFromCompleteMeta.where(_isLoaded),
+];
+
+/// The ids of the effects of [parameters] Divine has withdrawn, as the newest
+/// catalog read since the app started says; see [blockedEffectsAmong].
+Set<String> withdrawnEffectsOf(CompleteParameters? parameters) =>
+    blockedEffectsAmong(
+      loadedEffectsOf(parameters),
+      openVineEffectCatalog.newestCatalog,
+    );
+
+bool _isLoaded(CustomVideoEffect effect) =>
+    isRemoteLookId(effect.id) || isRemoteShaderId(effect.id);
 
 /// [effects] as the native renderer draws them, each look that is not in the
-/// app with the file of its color table; see [withLookTables]. Downloads the
-/// tables that are not on the device yet.
+/// app with the file of its color table and each loaded shader effect with the
+/// one of its shader; see [withLookTables] and [withShaderFiles]. Downloads the
+/// files that are not on the device yet.
 ///
-/// A look the catalog on the device blocks is left out.
+/// An effect the catalog on the device blocks is left out, and so is a shader
+/// effect this device cannot draw, which would cost the whole export.
 ///
-/// Throws a [LooksUnavailableException] naming the tables that did not
-/// download, or a [VideoRenderFailedException] for
+/// Throws a [LooksUnavailableException] naming the files that did not
+/// download and the shaders that could not be tried out, or a
+/// [VideoRenderFailedException] for
 /// [VideoRenderFailureReason.insufficientStorage] on a full disk.
 Future<List<CustomVideoEffect>> withLoadedLooks(
-  List<CustomVideoEffect> effects,
+  List<CustomVideoEffect> given,
 ) async {
-  if (!effects.any((effect) => isRemoteLookId(effect.id))) return effects;
+  final effects = withoutRendererShaders(given);
+  if (!effects.any(_isLoaded)) return effects;
 
-  final catalog = await openVineEffectCatalog.storedCatalog();
-  final blocked = catalog?.blockedLooks ?? const {};
-  final tablePaths = <String, String>{};
+  final blocked = blockedEffectsAmong(
+    effects,
+    await openVineEffectCatalog.storedCatalog(),
+  );
+  final drawn = [
+    for (final effect in effects)
+      if (!blocked.contains(effect.id)) effect,
+  ];
+  final paths = <String, String>{};
   final missing = <String, Object>{};
+  Future<void> load(String hash, Future<String> file) => file.then<void>(
+    (path) => paths[hash] = path,
+    onError: (Object error, StackTrace stackTrace) {
+      missing[hash] = error;
+      Log.error(
+        'Failed to load the effect file $hash for a render',
+        name: _logName,
+        category: LogCategory.video,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    },
+  );
+  final shaders = remoteShadersOf(drawn);
   await Future.wait([
-    for (final tableHash in lookTableHashesOf([
-      for (final effect in effects)
-        if (!blocked.contains(effect.id)) effect,
-    ]))
-      openVineEffectCatalog
-          .keepTable(tableHash)
-          .then<void>(
-            (path) => tablePaths[tableHash] = path,
-            onError: (Object error, StackTrace stackTrace) {
-              missing[tableHash] = error;
-              Log.error(
-                'Failed to load the color table $tableHash for a render',
-                name: _logName,
-                category: LogCategory.video,
-                error: error,
-                stackTrace: stackTrace,
-              );
-            },
-          ),
+    for (final hash in lookTableHashesOf(drawn))
+      load(hash, openVineEffectCatalog.keepTable(hash)),
+    for (final hash in {for (final shader in shaders) shader.textHash})
+      load(hash, openVineEffectCatalog.keepFile(platformShaderFile, hash)),
   ]);
   if (missing.isNotEmpty) throw _unavailable(missing);
-  return withLookTables(effects, tablePaths: tablePaths, blocked: blocked);
+
+  final shaderPaths = <RemoteShader, String>{};
+  for (final shader in shaders) {
+    final path = paths[shader.textHash]!;
+    try {
+      if (await openVineShaderCheck.passes(shader, path: path)) {
+        shaderPaths[shader] = path;
+      } else {
+        Log.warning(
+          'A render leaves out the shader effect ${shader.textHash}, which '
+          'this device cannot draw',
+          name: _logName,
+          category: LogCategory.video,
+        );
+      }
+    } on Exception catch (error, stackTrace) {
+      missing[shader.textHash] = error;
+      Log.error(
+        'Failed to try out the shader effect ${shader.textHash} for a render',
+        name: _logName,
+        category: LogCategory.video,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+  if (missing.isNotEmpty) throw _unavailable(missing);
+  return withShaderFiles(
+    withLookTables(effects, tablePaths: paths, blocked: blocked),
+    paths: shaderPaths,
+    blocked: blocked,
+  );
 }
 
-/// What the render fails with when the tables in [missing] failed to load,
-/// each with its error. Neither trying again nor leaving out a look makes room
-/// on a full disk.
+/// What the render fails with when the files in [missing] failed to load,
+/// each with its error. Neither trying again nor leaving out an effect makes
+/// room on a full disk.
 VideoRenderFailedException _unavailable(Map<String, Object> missing) {
   for (final error in missing.values) {
     if (isDiskFullFileSystemError(error)) {
@@ -116,8 +164,9 @@ VideoRenderFailedException _unavailable(Map<String, Object> missing) {
   );
 }
 
-/// [parameters] without the effects whose color table is among [tableHashes],
-/// because the user chose that over waiting for files that do not download.
+/// [parameters] without the effects whose color table or shader is among
+/// [tableHashes], because the user chose that over waiting for files that do
+/// not download.
 CompleteParameters? withoutLooks(
   CompleteParameters? parameters,
   Set<String> tableHashes,
@@ -125,7 +174,9 @@ CompleteParameters? withoutLooks(
     ? parameters
     : _withoutEffects(
         parameters,
-        (effect) => tableHashes.contains(effect.remoteLook?.tableHash),
+        (effect) => tableHashes.contains(
+          effect.remoteLook?.tableHash ?? effect.type.remoteShader?.textHash,
+        ),
       );
 
 /// [parameters] without the effects [isLeftOut] picks. Everything else stays
@@ -148,7 +199,7 @@ CompleteParameters? _withoutEffects(
   );
 }
 
-/// Runs [render] again, or without the looks that did not download, as
+/// Runs [render] again, or without the effects that did not download, as
 /// [choose] says. Dismissing the choice preserves the original failure.
 Future<T> renderWithLookFallback<T>({
   required CompleteParameters? parameters,

@@ -6378,6 +6378,16 @@ class AppLocalizationsAm extends AppLocalizations {
       'ተከታታይዎን እንደ አንድ ቪዲዮ ማስቀመጥ አልተቻለም። እንደገና ይሞክሩ።';
 
   @override
+  String get seriesEditVideoAction => 'ከማስቀመጥዎ በፊት ያርትዑ';
+
+  @override
+  String get seriesEditVideoPreparing => 'ክፍሎችዎን በማዘጋጀት ላይ';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'ተከታታይዎን በአርታዒው ውስጥ መክፈት አልተቻለም። እንደገና ይሞክሩ።';
+
+  @override
   String get seriesDeleteAction => 'ተከታታይ ሰርዝ';
 
   @override
@@ -7752,11 +7762,11 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoMetadataAnimatedStickersMissingUseStill => 'የማይንቀሳቀሰውን ተጠቀም';
 
   @override
-  String get videoMetadataLooksMissingTitle => 'ገጽታው አልወረደም';
+  String get videoMetadataLooksMissingTitle => 'ተፅዕኖው አልወረደም';
 
   @override
   String get videoMetadataLooksMissingBody =>
-      'በዚህ ቪዲዮ ውስጥ ያለ ገጽታ ማውረድ አልቻልንም። እንደገና ይሞክሩ፣ ወይም ያለ እሱ ይቀጥሉ።';
+      'በዚህ ቪዲዮ ውስጥ ያለ ተፅዕኖ ማውረድ አልቻልንም። እንደገና ይሞክሩ፣ ወይም ያለ እሱ ይቀጥሉ።';
 
   @override
   String get videoMetadataLooksMissingLeaveOut => 'ያለ እሱ ቀጥል';
@@ -10295,9 +10305,6 @@ class AppLocalizationsAm extends AppLocalizations {
       'የቪዲዮውን የመጀመሪያ ፍሬም ያሳያል፤ እዚያ ላይ በመጨረስ ሉፑ ያለ ክፍተት ይቀጥላል።';
 
   @override
-  String get videoRecorderRailGridLabel => 'ፍርግርግ';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'ሁለት ካሜራ';
 
   @override
@@ -10317,6 +10324,13 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'መመልከቻ';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'ፍርግርግ';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'ምስሉን በሦስት እኩል ክፍሎች የሚከፍሉ መስመሮችን ያሳያል';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'ውሃ ልክ';
@@ -14108,11 +14122,15 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorLookDownloadFailed =>
-      'በዚህ ቪዲዮ ውስጥ ያለ ገጽታ ማውረድ አልቻልንም። ቅድመ እይታው ያለ እሱ ይጫወታል።';
+      'በዚህ ቪዲዮ ውስጥ ያለ ተፅዕኖ ማውረድ አልቻልንም። ቅድመ እይታው ያለ እሱ ይጫወታል።';
 
   @override
   String get videoEditorLookBlocked =>
-      'በዚህ ቪዲዮ ውስጥ ያለ አንድ ገጽታ ከእንግዲህ አይገኝም፣ ስለዚህ አይታይም።';
+      'በዚህ ቪዲዮ ውስጥ ያለ አንድ ተፅዕኖ ከእንግዲህ አይገኝም፣ ስለዚህ አይታይም።';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'በዚህ ቪዲዮ ውስጥ ያለ አንድ ተፅዕኖ በዚህ መሣሪያ ላይ አይሰራም፣ ስለዚህ አይታይም።';
 
   @override
   String get videoEditorStickersStill => 'የማይንቀሳቀሱ';
@@ -17278,6 +17296,9 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'ወደ ልጥፍ ዝርዝሮች ቀጥል';
+
+  @override
+  String get videoEditorWatermarkLabel => 'የውሃ ምልክት';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

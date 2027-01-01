@@ -6561,6 +6561,16 @@ class AppLocalizationsNl extends AppLocalizations {
       'Je serie als één video opslaan is mislukt. Probeer het opnieuw.';
 
   @override
+  String get seriesEditVideoAction => 'Bewerken voor het opslaan';
+
+  @override
+  String get seriesEditVideoPreparing => 'Je afleveringen worden voorbereid';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'Je serie openen in de editor is mislukt. Probeer het opnieuw.';
+
+  @override
   String get seriesDeleteAction => 'Serie verwijderen';
 
   @override
@@ -7967,14 +7977,14 @@ class AppLocalizationsNl extends AppLocalizations {
       'Statische versie gebruiken';
 
   @override
-  String get videoMetadataLooksMissingTitle => 'Look niet gedownload';
+  String get videoMetadataLooksMissingTitle => 'Effect niet gedownload';
 
   @override
   String get videoMetadataLooksMissingBody =>
-      'We konden een look in deze video niet downloaden. Probeer het opnieuw of ga verder zonder.';
+      'We konden een effect in deze video niet downloaden. Probeer het opnieuw of ga verder zonder.';
 
   @override
-  String get videoMetadataLooksMissingLeaveOut => 'Verdergaan zonder look';
+  String get videoMetadataLooksMissingLeaveOut => 'Verdergaan zonder effect';
 
   @override
   String get videoMetadataGenerationFailed => 'Genereren mislukt';
@@ -10579,9 +10589,6 @@ class AppLocalizationsNl extends AppLocalizations {
       'Zie het eerste beeld van je video en eindig erop voor een naadloze loop.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Raster';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Twee camera\'s';
 
   @override
@@ -10602,6 +10609,13 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Zoeker';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Raster';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Toont lijnen die het beeld in drieën verdelen';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Waterpas';
@@ -14471,11 +14485,15 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorLookDownloadFailed =>
-      'We konden een look in deze video niet downloaden. Het voorbeeld speelt zonder.';
+      'We konden een effect in deze video niet downloaden. Het voorbeeld speelt zonder.';
 
   @override
   String get videoEditorLookBlocked =>
-      'Een look in deze video is niet meer beschikbaar en wordt niet meer getoond.';
+      'Een effect in deze video is niet meer beschikbaar en wordt niet meer getoond.';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'Een effect in deze video werkt niet op dit apparaat en wordt niet getoond.';
 
   @override
   String get videoEditorStickersStill => 'Statisch';
@@ -17759,6 +17777,9 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'Doorgaan naar berichtdetails';
+
+  @override
+  String get videoEditorWatermarkLabel => 'Watermerk';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

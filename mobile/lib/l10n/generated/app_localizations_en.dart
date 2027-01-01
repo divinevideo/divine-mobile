@@ -6601,6 +6601,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t save your series as one video. Try again.';
 
   @override
+  String get seriesEditVideoAction => 'Edit before saving';
+
+  @override
+  String get seriesEditVideoPreparing => 'Getting your episodes ready';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'Couldn\'t open your series in the editor. Try again.';
+
+  @override
   String get seriesDeleteAction => 'Delete series';
 
   @override
@@ -8008,11 +8018,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Use still version';
 
   @override
-  String get videoMetadataLooksMissingTitle => 'Look didn\'t download';
+  String get videoMetadataLooksMissingTitle => 'Effect didn\'t download';
 
   @override
   String get videoMetadataLooksMissingBody =>
-      'We couldn\'t download a look on this video. Try again, or continue without it.';
+      'We couldn\'t download an effect on this video. Try again, or continue without it.';
 
   @override
   String get videoMetadataLooksMissingLeaveOut => 'Continue without it';
@@ -10617,9 +10627,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'See your video\'s first frame, and end on it for a seamless loop.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Grid';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Dual camera';
 
   @override
@@ -10639,6 +10646,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Viewfinder';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Grid';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Shows lines that split the picture into thirds';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Level';
@@ -14499,11 +14513,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoEditorLookDownloadFailed =>
-      'We couldn\'t download a look on this video, so the preview plays without it.';
+      'We couldn\'t download an effect on this video, so the preview plays without it.';
 
   @override
   String get videoEditorLookBlocked =>
-      'A look on this video is no longer available, so it won\'t show.';
+      'An effect on this video is no longer available, so it won\'t show.';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'An effect on this video doesn\'t work on this device, so it won\'t show.';
 
   @override
   String get videoEditorStickersStill => 'Still';
@@ -17755,6 +17773,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'Continue to post details';
+
+  @override
+  String get videoEditorWatermarkLabel => 'Watermark';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

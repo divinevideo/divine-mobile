@@ -230,6 +230,7 @@ class VideoEditorRenderService {
       render: render,
       taskId: effectiveTaskId,
       cancelTask: cancelTask,
+      timeout: VideoEditorConstants.renderWatchdogTimeoutFor(maxOutputDuration),
     );
   }
 
@@ -412,7 +413,9 @@ class VideoEditorRenderService {
               renderClips,
               maxOutputDuration: maxOutputDuration,
             ),
-        bakedLooks: looksOf(drawn),
+        bakedRemoteEffects: {
+          for (final effect in loadedEffectsOf(drawn)) effect.id,
+        },
         stickerRegions: stickerRegionsFor(
           capturedLayers: drawn?.capturedLayers ?? const [],
           bodySize: drawn?.bodySize,

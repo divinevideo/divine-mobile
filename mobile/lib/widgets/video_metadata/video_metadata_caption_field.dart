@@ -11,6 +11,7 @@ import 'package:openvine/models/caption_mention.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/widgets/mentions/mention_overlay.dart';
+import 'package:openvine/widgets/video_metadata/video_metadata_text_field_row.dart';
 
 /// Caption input with `@` mention autocomplete.
 ///
@@ -160,17 +161,22 @@ class _CaptionFieldView extends ConsumerWidget {
       mainAxisSize: .min,
       crossAxisAlignment: .stretch,
       children: [
-        DivineTextField(
-          controller: controller,
-          labelText: context.l10n.videoMetadataDescriptionLabel,
+        VideoMetadataTextFieldRow(
+          icon: .textAlignLeft,
           focusNode: focusNode,
-          keyboardType: .multiline,
-          textInputAction: .newline,
-          primaryWhenFilled: true,
-          minLines: 3,
-          maxLines: 10,
-          onChanged:
-              onSeriesPartChanged ?? (value) => _onChanged(context, ref, value),
+          child: DivineTextField(
+            controller: controller,
+            labelText: context.l10n.videoMetadataDescriptionLabel,
+            focusNode: focusNode,
+            keyboardType: .multiline,
+            textInputAction: .newline,
+            primaryWhenFilled: true,
+            minLines: 3,
+            maxLines: 10,
+            onChanged:
+                onSeriesPartChanged ??
+                (value) => _onChanged(context, ref, value),
+          ),
         ),
         if (onSeriesPartChanged == null)
           _CaptionMentionSuggestions(

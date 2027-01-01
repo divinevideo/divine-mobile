@@ -5,11 +5,13 @@
 import 'dart:async';
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/owner_video_actions/owner_video_actions_cubit.dart';
+import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/creator_delete_enforcement_providers.dart';
@@ -21,6 +23,7 @@ import 'package:openvine/utils/owner_video_cleanup_feedback.dart';
 import 'package:openvine/widgets/owner_video_delete_confirmation_dialog.dart';
 import 'package:openvine/widgets/series/add_published_video_to_series.dart';
 import 'package:openvine/widgets/video_feed_item/feed_playback_toggles_pill.dart';
+import 'package:openvine/widgets/video_feed_item/feed_settings_menu_motion.dart';
 
 /// More icon button + playback-controls popover for feed surfaces.
 ///
@@ -28,8 +31,9 @@ import 'package:openvine/widgets/video_feed_item/feed_playback_toggles_pill.dart
 /// the home feed's top bar (as the trailing sibling of the feed-mode
 /// selector) and on the fullscreen video screen (as a `customActions`
 /// entry on its [DiVineAppBar]). Tapping opens a popover anchored 16 px
-/// below the button's bottom-right corner with three scrim-toggled
+/// below the button's bottom end corner with three scrim-toggled
 /// controls: playback mode (auto-advance), audio mute, and closed captions.
+/// It rolls out of the button and back into it (see [FeedSettingsMenuMotion]).
 ///
 /// The popover content is the shared [FeedPlaybackTogglesPill] widget.
 /// Pass [video] only on surfaces that should expose owner actions.
@@ -53,15 +57,15 @@ class FeedSettingsMenu extends ConsumerStatefulWidget {
   ConsumerState<FeedSettingsMenu> createState() => _FeedSettingsMenuState();
 }
 
-class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
+class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu>
+    with SingleTickerProviderStateMixin {
   final OverlayPortalController _controller = OverlayPortalController();
   final LayerLink _link = LayerLink();
   late final OwnerVideoActionsCubit _ownerVideoActionsCubit;
+  late final AnimationController _reveal;
 
-  /// Mirrors [_controller.isShowing] so the trigger button can rebuild via a
-  /// [ValueListenableBuilder] without setState on the whole subtree.
-  /// [OverlayPortalController] is not a [Listenable], so we drive this
-  /// notifier from the toggle / close callbacks alongside the controller.
+  /// Whether the menu is open. Turns false as soon as it starts to close,
+  /// while [_controller] keeps showing it until [_reveal] has run back.
   final ValueNotifier<bool> _isShowing = ValueNotifier(false);
   VideoEvent? _menuVideo;
 
@@ -71,6 +75,11 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
   @override
   void initState() {
     super.initState();
+    _reveal = AnimationController(
+      vsync: this,
+      duration: FeedSettingsMenuMotion.openDuration,
+      reverseDuration: FeedSettingsMenuMotion.closeDuration,
+    )..addStatusListener(_onRevealStatusChanged);
     _ownerVideoActionsCubit = OwnerVideoActionsCubit(
       contentDeletionService: () =>
           ref.read(contentDeletionServiceProvider.future),
@@ -98,27 +107,42 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
       WidgetsBinding.instance.addPostFrameCallback((_) => onOpenChanged(false));
     }
     unawaited(_ownerVideoActionsCubit.close());
+    _reveal.dispose();
     _isShowing.dispose();
     super.dispose();
   }
 
   void _toggle() {
-    if (_controller.isShowing) {
+    if (_isShowing.value) {
       _close();
       return;
     }
     _menuVideo = widget.video;
     _controller.show();
     _isShowing.value = true;
+    if (context.reduceMotion) {
+      _reveal.value = 1;
+    } else {
+      _reveal.forward();
+    }
     widget.onOpenChanged?.call(true);
   }
 
   void _close() {
-    if (!_controller.isShowing) return;
+    if (!_isShowing.value) return;
+    _isShowing.value = false;
+    if (context.reduceMotion) {
+      _reveal.value = 0;
+    } else {
+      _reveal.reverse();
+    }
+    widget.onOpenChanged?.call(false);
+  }
+
+  void _onRevealStatusChanged(AnimationStatus status) {
+    if (!status.isDismissed) return;
     _controller.hide();
     _menuVideo = null;
-    _isShowing.value = false;
-    widget.onOpenChanged?.call(false);
   }
 
   bool get _isOwnVideo {
@@ -238,6 +262,8 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
                   ref.watch(canPostIntoSeriesProvider);
               return _FeedSettingsOverlay(
                 link: _link,
+                isOpen: _isShowing,
+                reveal: _reveal,
                 onClose: _close,
                 allowAutoAdvanceWithReducedMotion:
                     widget.allowAutoAdvanceWithReducedMotion,
@@ -262,6 +288,7 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
                 : DivineIconName.slidersHorizontal,
             size: DivineIconButtonSize.small,
             type: DivineIconButtonType.ghostOverMedia,
+            iconSwapTransition: DivineIconSwap.popTransition,
             semanticLabel: isShowing
                 ? context.l10n.videoSettingsMenuClose
                 : context.l10n.videoSettingsMenuOpen,
@@ -275,10 +302,13 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
 
 /// Overlay rendered while the popover is open: a full-screen tap catcher
 /// that dismisses the popover, plus the popover itself anchored 16 px below
-/// the trigger button's bottom-right corner.
+/// the trigger button's bottom end corner, so it opens into the screen in
+/// either reading direction.
 class _FeedSettingsOverlay extends StatelessWidget {
   const _FeedSettingsOverlay({
     required this.link,
+    required this.isOpen,
+    required this.reveal,
     required this.onClose,
     required this.allowAutoAdvanceWithReducedMotion,
     required this.isOwnVideo,
@@ -290,6 +320,13 @@ class _FeedSettingsOverlay extends StatelessWidget {
   });
 
   final LayerLink link;
+
+  /// False while the popover closes: it is still drawn, but taps go through it
+  /// and screen readers no longer find it.
+  final ValueListenable<bool> isOpen;
+
+  /// See [FeedSettingsMenuMotion].
+  final Animation<double> reveal;
   final VoidCallback onClose;
   final bool allowAutoAdvanceWithReducedMotion;
   final bool isOwnVideo;
@@ -301,6 +338,7 @@ class _FeedSettingsOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textDirection = Directionality.of(context);
     // Wrap the *entire* overlay in a [TextFieldTapRegion]. While the
     // popover is open, every tap inside it — the pill (toggling
     // mute / captions / ...), the empty backdrop (which fires
@@ -312,46 +350,99 @@ class _FeedSettingsOverlay extends StatelessWidget {
     // lets them close the popover (via X or backdrop tap) without
     // also losing the keyboard.
     return TextFieldTapRegion(
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onClose,
-            ),
-          ),
-          CompositedTransformFollower(
-            link: link,
-            targetAnchor: Alignment.bottomRight,
-            followerAnchor: Alignment.topRight,
-            offset: const Offset(0, 16),
-            child: Material(
-              color: VineTheme.transparent,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (isOwnVideo) ...[
-                    _OwnerVideoActionsPill(
-                      isAddingToSeries: isAddingToSeries,
-                      onAddToSeries: onAddToSeries,
-                      onEditVideo: onEditVideo,
-                      onDeleteVideo: onDeleteVideo,
-                      isDeleting: isDeleting,
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  FeedPlaybackTogglesPill(
-                    onAutoAdvanceToggled: onClose,
-                    allowAutoAdvanceWithReducedMotion:
-                        allowAutoAdvanceWithReducedMotion,
-                  ),
-                ],
+      child: ValueListenableBuilder<bool>(
+        valueListenable: isOpen,
+        builder: (context, isOpen, child) => IgnorePointer(
+          ignoring: !isOpen,
+          child: ExcludeSemantics(excluding: !isOpen, child: child),
+        ),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onClose,
               ),
             ),
-          ),
-        ],
+            CompositedTransformFollower(
+              link: link,
+              targetAnchor: AlignmentDirectional.bottomEnd.resolve(
+                textDirection,
+              ),
+              followerAnchor: AlignmentDirectional.topEnd.resolve(
+                textDirection,
+              ),
+              offset: const Offset(0, 16),
+              child: _RevealFromButton(
+                reveal: reveal,
+                child: Material(
+                  color: VineTheme.transparent,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (isOwnVideo) ...[
+                        AnimatedBuilder(
+                          animation: reveal,
+                          builder: (context, child) => Opacity(
+                            opacity: FeedSettingsMenuMotion.opacity(
+                              reveal.value,
+                            ),
+                            child: child,
+                          ),
+                          child: _OwnerVideoActionsPill(
+                            isAddingToSeries: isAddingToSeries,
+                            onAddToSeries: onAddToSeries,
+                            onEditVideo: onEditVideo,
+                            onDeleteVideo: onDeleteVideo,
+                            isDeleting: isDeleting,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      FeedPlaybackTogglesPill(
+                        reveal: reveal,
+                        onAutoAdvanceToggled: onClose,
+                        allowAutoAdvanceWithReducedMotion:
+                            allowAutoAdvanceWithReducedMotion,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+/// Drops [child] out of the trigger button above its top end corner, and
+/// draws it back in as [reveal] runs back to 0.
+class _RevealFromButton extends StatelessWidget {
+  const _RevealFromButton({required this.reveal, required this.child});
+
+  final Animation<double> reveal;
+  final Widget child;
+
+  static const double _buttonCenter = kMinInteractiveDimension / 2;
+
+  @override
+  Widget build(BuildContext context) {
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    return AnimatedBuilder(
+      animation: reveal,
+      builder: (context, child) => Transform.translate(
+        offset: Offset(0, -FeedSettingsMenuMotion.lift(reveal.value)),
+        child: Transform.scale(
+          scale: FeedSettingsMenuMotion.scale(reveal.value),
+          alignment: AlignmentDirectional.topEnd,
+          origin: Offset(isRtl ? _buttonCenter : -_buttonCenter, 0),
+          child: child,
+        ),
+      ),
+      child: child,
     );
   }
 }

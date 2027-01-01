@@ -6172,6 +6172,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get seriesSaveVideoFailed => 'シリーズを1本の動画として保存できませんでした。もう一度お試しください。';
 
   @override
+  String get seriesEditVideoAction => '保存する前に編集';
+
+  @override
+  String get seriesEditVideoPreparing => 'エピソードを準備しています';
+
+  @override
+  String get seriesEditVideoFailed => 'シリーズをエディタで開けませんでした。もう一度お試しください。';
+
+  @override
   String get seriesDeleteAction => 'シリーズを削除';
 
   @override
@@ -7533,14 +7542,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoMetadataAnimatedStickersMissingUseStill => '静止版を使う';
 
   @override
-  String get videoMetadataLooksMissingTitle => 'ルックをダウンロードできなかったよ';
+  String get videoMetadataLooksMissingTitle => 'エフェクトをダウンロードできなかったよ';
 
   @override
   String get videoMetadataLooksMissingBody =>
-      'この動画のルックをダウンロードできなかったよ。もう一回試すか、ルックなしで続けてね。';
+      'この動画のエフェクトをダウンロードできなかったよ。もう一回試すか、エフェクトなしで続けてね。';
 
   @override
-  String get videoMetadataLooksMissingLeaveOut => 'ルックなしで続ける';
+  String get videoMetadataLooksMissingLeaveOut => 'エフェクトなしで続ける';
 
   @override
   String get videoMetadataGenerationFailed => '生成に失敗しました';
@@ -10026,9 +10035,6 @@ class AppLocalizationsJa extends AppLocalizations {
       '動画の最初のフレームを表示します。そこで終えると、ループが途切れずにつながります。';
 
   @override
-  String get videoRecorderRailGridLabel => 'グリッド';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'デュアルカメラ';
 
   @override
@@ -10048,6 +10054,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'ファインダー';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'グリッド';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint => '画面を3分割する線を表示します';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => '水準器';
@@ -13780,10 +13792,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorLookDownloadFailed =>
-      'この動画のルックをダウンロードできなかったよ。プレビューはルックなしで再生するね。';
+      'この動画のエフェクトをダウンロードできなかったよ。プレビューはエフェクトなしで再生するね。';
 
   @override
-  String get videoEditorLookBlocked => 'この動画のルックはもう使えないから、表示されないよ。';
+  String get videoEditorLookBlocked => 'この動画のエフェクトはもう使えないから、表示されないよ。';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'この動画のエフェクトはこのデバイスでは使えないから、表示されないよ。';
 
   @override
   String get videoEditorStickersStill => '静止';
@@ -16859,6 +16875,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel => '投稿の詳細に進む';
+
+  @override
+  String get videoEditorWatermarkLabel => 'ウォーターマーク';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

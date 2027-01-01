@@ -152,6 +152,10 @@ abstract final class RoutePaths {
   /// which share links carry; this module stays import-free, so a test pins
   /// the two together.
   static const videoAuthorQueryParameter = 'author';
+
+  /// Where the editor saves a published series as one video. Below
+  /// [videoMetadata], so it counts as the same step of the creation flow.
+  static const seriesVideoSave = '$videoMetadata/series-video';
   static const videoEditor = '/video-editor';
   static const videoMetadata = '/video-metadata';
   static const videoMetadataEdit = '/video-edit';

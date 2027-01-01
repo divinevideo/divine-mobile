@@ -6611,6 +6611,16 @@ class AppLocalizationsIt extends AppLocalizations {
       'Impossibile salvare la tua serie come un unico video. Riprova.';
 
   @override
+  String get seriesEditVideoAction => 'Modifica prima di salvare';
+
+  @override
+  String get seriesEditVideoPreparing => 'Preparazione dei tuoi episodi';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'Impossibile aprire la tua serie nell’editor. Riprova.';
+
+  @override
   String get seriesDeleteAction => 'Elimina serie';
 
   @override
@@ -8025,14 +8035,14 @@ class AppLocalizationsIt extends AppLocalizations {
       'Usa la versione statica';
 
   @override
-  String get videoMetadataLooksMissingTitle => 'Look non scaricato';
+  String get videoMetadataLooksMissingTitle => 'Effetto non scaricato';
 
   @override
   String get videoMetadataLooksMissingBody =>
-      'Non siamo riusciti a scaricare un look di questo video. Riprova o continua senza.';
+      'Non siamo riusciti a scaricare un effetto di questo video. Riprova o continua senza.';
 
   @override
-  String get videoMetadataLooksMissingLeaveOut => 'Continua senza look';
+  String get videoMetadataLooksMissingLeaveOut => 'Continua senza effetto';
 
   @override
   String get videoMetadataGenerationFailed => 'Generazione non riuscita';
@@ -10664,9 +10674,6 @@ class AppLocalizationsIt extends AppLocalizations {
       'Guarda il primo fotogramma del tuo video e chiudi lì per un loop senza stacchi.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Griglia';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Doppia fotocamera';
 
   @override
@@ -10687,6 +10694,13 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Mirino';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Griglia';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Mostra linee che dividono l\'immagine in terzi';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Livella';
@@ -14581,11 +14595,15 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get videoEditorLookDownloadFailed =>
-      'Non siamo riusciti a scaricare un look di questo video. L’anteprima va avanti senza.';
+      'Non siamo riusciti a scaricare un effetto di questo video. L’anteprima va avanti senza.';
 
   @override
   String get videoEditorLookBlocked =>
-      'Un look di questo video non è più disponibile e non viene più mostrato.';
+      'Un effetto di questo video non è più disponibile e non viene più mostrato.';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'Un effetto di questo video non funziona su questo dispositivo e non viene mostrato.';
 
   @override
   String get videoEditorStickersStill => 'Statici';
@@ -17909,6 +17927,9 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'Continua ai dettagli del post';
+
+  @override
+  String get videoEditorWatermarkLabel => 'Filigrana';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

@@ -203,7 +203,26 @@ extension VideoEditorHistoryExtensions on StateManager {
   void adoptSecondaryCameraLayers(
     List<Layer> layers,
     Iterable<String> takeIds,
-  ) {
+  ) => _adoptLayers(
+    layers,
+    metaOf: (meta) => {
+      ...meta,
+      VideoEditorConstants.placedSecondaryCameraTakesStateHistoryKey: {
+        ...placedSecondaryCameraTakeIdsOf(meta),
+        ...takeIds,
+      }.toList(),
+    },
+  );
+
+  /// Adds [layers] to every history entry, so they are what the session
+  /// starts with rather than an edit: undo never removes them, and a session
+  /// the creator has not touched is not treated as edited.
+  void adoptStartingLayers(List<Layer> layers) => _adoptLayers(layers);
+
+  void _adoptLayers(
+    List<Layer> layers, {
+    Map<String, dynamic> Function(Map<String, dynamic> meta)? metaOf,
+  }) {
     final copier = LayerCopyManager();
     for (var index = 0; index < stateHistory.length; index++) {
       final entry = stateHistory[index];
@@ -215,13 +234,7 @@ extension VideoEditorHistoryExtensions on StateManager {
             ...entry.layers,
             for (final layer in layers) copier.copyLayer(layer),
           ],
-          meta: {
-            ...entry.meta,
-            VideoEditorConstants.placedSecondaryCameraTakesStateHistoryKey: {
-              ...placedSecondaryCameraTakeIdsOf(entry.meta),
-              ...takeIds,
-            }.toList(),
-          },
+          meta: metaOf?.call(entry.meta),
         ),
         index: index,
         skipUpdateActiveItems: true,

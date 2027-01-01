@@ -1,5 +1,5 @@
 // ABOUTME: Tests which layers count as sticker cards: the info, social and
-// ABOUTME: interactive stickers, and nothing else.
+// ABOUTME: interactive stickers and the watermark, and nothing else.
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +8,7 @@ import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/layer_style.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/sticker_card_layer.dart';
+import 'package:openvine/models/video_editor/watermark_layer.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 
 WidgetLayer _layer(Map<String, dynamic> meta) => WidgetLayer(
@@ -31,11 +32,15 @@ void main() {
         name: 'alice',
       ).toMeta(),
     );
+    final watermark = _layer(
+      const WatermarkLayerData(text: 'creator').toMeta(),
+    );
     final plain = _layer(const {'kind': 'emoji'});
 
-    test('is true for info and social stickers only', () {
+    test('is true for info and social stickers and the watermark only', () {
       expect(isStickerCardLayer(info), isTrue);
       expect(isStickerCardLayer(social), isTrue);
+      expect(isStickerCardLayer(watermark), isTrue);
       expect(isStickerCardLayer(plain), isFalse);
       expect(isStickerCardLayer(null), isFalse);
     });

@@ -11,6 +11,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/services/c2pa_signing_service.dart';
 import 'package:openvine/services/gallery_save_service.dart';
+import 'package:openvine/services/series_episode_files.dart';
 import 'package:openvine/services/series_video_save_service.dart';
 import 'package:openvine/services/video_file_fetcher.dart';
 import 'package:path/path.dart' as p;

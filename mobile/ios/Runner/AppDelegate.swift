@@ -89,6 +89,7 @@ extension FlutterError: @retroactive Error {}
     BricksVideoEffect.register()
     IntroOutroVideoEffect.register()
     LookVideoEffect.register()
+    ShaderFileVideoEffect.register()
     ColorSplashVideoEffect.register()
     StylizedLookVideoEffect.register()
     RainbowCycleVideoEffect.register()
@@ -223,6 +224,9 @@ extension FlutterError: @retroactive Error {}
 
     // Disk capacity and free space, which size the media caches.
     setupDeviceStorageChannel(with: engineBridge)
+
+    // Tries a shader effect out before the editor offers it (#12856).
+    ShaderEffectCheckChannel.register(with: engineBridge.applicationRegistrar.messenger())
 
     // Library backups: where they are saved and which one is restored (#11841).
     LibraryBackupFilesChannel.setup(

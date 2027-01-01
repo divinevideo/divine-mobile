@@ -30,6 +30,7 @@ import 'package:openvine/screens/original_sound_detail_screen.dart';
 import 'package:openvine/screens/sound_detail_screen.dart';
 import 'package:openvine/screens/subtitle_editor/subtitle_editor_screen.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
+import 'package:openvine/screens/video_editor/series_video_save_screen.dart';
 import 'package:openvine/screens/video_editor/video_editor_screen.dart';
 import 'package:openvine/screens/video_engagement/video_engagement_list_screen.dart';
 import 'package:openvine/screens/video_lists/video_lists_screen.dart';
@@ -410,6 +411,21 @@ class VideoMetadataRouteData extends GoRouteData with $VideoMetadataRouteData {
       VideoMetadataScreen(
         draftMode: VideoMetadataScreen.draftModeFromName(mode),
       );
+}
+
+/// Where the editor's "Done" leads for a published series edited as one video.
+@TypedGoRoute<SeriesVideoSaveRouteData>(
+  path: SeriesVideoSaveScreen.path,
+  name: SeriesVideoSaveScreen.routeName,
+)
+class SeriesVideoSaveRouteData extends GoRouteData
+    with $SeriesVideoSaveRouteData {
+  const SeriesVideoSaveRouteData();
+
+  /// On the web as [VideoEditorRouteData.build].
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      kIsWeb ? const LibraryScreen() : const SeriesVideoSaveScreen();
 }
 
 /// The metadata editor for one of the viewer's published videos.

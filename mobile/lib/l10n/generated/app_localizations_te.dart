@@ -6715,6 +6715,16 @@ class AppLocalizationsTe extends AppLocalizations {
       'మీ సిరీస్‌ను ఒకే వీడియోగా సేవ్ చేయలేకపోయాము. మళ్లీ ప్రయత్నించండి.';
 
   @override
+  String get seriesEditVideoAction => 'సేవ్ చేసే ముందు ఎడిట్ చేయండి';
+
+  @override
+  String get seriesEditVideoPreparing => 'మీ ఎపిసోడ్‌లను సిద్ధం చేస్తున్నాం';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'మీ సిరీస్‌ను ఎడిటర్‌లో తెరవలేకపోయాము. మళ్లీ ప్రయత్నించండి.';
+
+  @override
   String get seriesDeleteAction => 'సిరీస్‌ను తొలగించండి';
 
   @override
@@ -8137,14 +8147,15 @@ class AppLocalizationsTe extends AppLocalizations {
       'స్థిర వెర్షన్ వాడండి';
 
   @override
-  String get videoMetadataLooksMissingTitle => 'లుక్ డౌన్‌లోడ్ కాలేదు';
+  String get videoMetadataLooksMissingTitle => 'ఎఫెక్ట్ డౌన్‌లోడ్ కాలేదు';
 
   @override
   String get videoMetadataLooksMissingBody =>
-      'ఈ వీడియోలోని ఒక లుక్‌ను డౌన్‌లోడ్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి లేదా అది లేకుండా కొనసాగించండి.';
+      'ఈ వీడియోలోని ఒక ఎఫెక్ట్‌ను డౌన్‌లోడ్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి లేదా అది లేకుండా కొనసాగించండి.';
 
   @override
-  String get videoMetadataLooksMissingLeaveOut => 'లుక్ లేకుండా కొనసాగించండి';
+  String get videoMetadataLooksMissingLeaveOut =>
+      'ఎఫెక్ట్ లేకుండా కొనసాగించండి';
 
   @override
   String get videoMetadataGenerationFailed => 'జనరేషన్ విఫలమైంది';
@@ -10796,9 +10807,6 @@ class AppLocalizationsTe extends AppLocalizations {
       'మీ వీడియో మొదటి ఫ్రేమ్‌ను చూసి, అక్కడే ముగించండి, లూప్ సాఫీగా కలుస్తుంది.';
 
   @override
-  String get videoRecorderRailGridLabel => 'గ్రిడ్';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'డ్యూయల్ కెమెరా';
 
   @override
@@ -10819,6 +10827,13 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'వ్యూఫైండర్';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'గ్రిడ్';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'చిత్రాన్ని మూడు భాగాలుగా విభజించే గీతలను చూపిస్తుంది';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'లెవెల్';
@@ -14724,11 +14739,15 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorLookDownloadFailed =>
-      'ఈ వీడియోలోని ఒక లుక్‌ను డౌన్‌లోడ్ చేయలేకపోయాం. ప్రివ్యూ అది లేకుండా ప్లే అవుతుంది.';
+      'ఈ వీడియోలోని ఒక ఎఫెక్ట్‌ను డౌన్‌లోడ్ చేయలేకపోయాం. ప్రివ్యూ అది లేకుండా ప్లే అవుతుంది.';
 
   @override
   String get videoEditorLookBlocked =>
-      'ఈ వీడియోలోని ఒక లుక్ ఇప్పుడు అందుబాటులో లేదు, కాబట్టి అది కనిపించదు.';
+      'ఈ వీడియోలోని ఒక ఎఫెక్ట్ ఇప్పుడు అందుబాటులో లేదు, కాబట్టి అది కనిపించదు.';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'ఈ వీడియోలోని ఒక ఎఫెక్ట్ ఈ పరికరంలో పని చేయదు, కాబట్టి అది కనిపించదు.';
 
   @override
   String get videoEditorStickersStill => 'స్థిరం';
@@ -18050,6 +18069,9 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'వివరాలను పోస్ట్ చేయడం కొనసాగించండి';
+
+  @override
+  String get videoEditorWatermarkLabel => 'వాటర్‌మార్క్';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

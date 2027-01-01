@@ -34,6 +34,7 @@ import 'package:openvine/widgets/video_metadata/video_metadata_clip_credits.dart
 import 'package:openvine/widgets/video_metadata/video_metadata_collaborators_input.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_content_warning_selector.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_expiration_selector.dart';
+import 'package:openvine/widgets/video_metadata/video_metadata_field_icon.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_form_fields.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_inspired_by_input.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_series_selector.dart';
@@ -129,6 +130,102 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(VideoMetadataFormFields), findsOneWidget);
+    });
+
+    testWidgets('starts every field with an icon of its own', (tester) async {
+      tester.view.physicalSize = const Size(400, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      List<DivineIconName> fieldIcons() => tester
+          .widgetList<VideoMetadataFieldIcon>(
+            find.byType(VideoMetadataFieldIcon),
+          )
+          .map((fieldIcon) => fieldIcon.icon)
+          .toList();
+      Set<double> iconColumns() => {
+        for (final element in find.byType(VideoMetadataFieldIcon).evaluate())
+          tester.getCenter(find.byWidget(element.widget)).dx,
+      };
+
+      // A reply has no series or post time, so it takes two forms to see
+      // every field.
+      await tester.pumpWidget(buildWidget(videoSeriesEnabled: true));
+      await tester.pumpAndSettle();
+      expect(fieldIcons(), [
+        DivineIconName.textT,
+        DivineIconName.textAlignLeft,
+        DivineIconName.queue,
+        DivineIconName.hash,
+        DivineIconName.hourglass,
+        DivineIconName.calendar,
+        DivineIconName.userPlus,
+        DivineIconName.lightbulb,
+        DivineIconName.warning,
+        DivineIconName.musicNote,
+        DivineIconName.filmSlate,
+      ]);
+      expect(iconColumns(), hasLength(1));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        buildWidget(
+          replyContext: const VideoReplyContext(
+            rootEventId: 'root-id',
+            rootEventKind: 34236,
+            rootAuthorPubkey: 'root-author',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(fieldIcons().last, DivineIconName.houseSimple);
+      expect(iconColumns(), hasLength(1));
+    });
+
+    testWidgets('lines a clip credit up with the text of the fields', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildWidget(
+          clipCredits: const [ClipSourceCredit(authorPubkey: _author)],
+        ),
+      );
+      await tester.pumpAndSettle();
+      final l10n = lookupAppLocalizations(const Locale('en'));
+
+      expect(
+        tester.getTopLeft(find.textContaining('Uses a clip from')).dx,
+        tester.getTopLeft(find.text(l10n.videoMetadataVideoReuseTitle)).dx,
+      );
+    });
+
+    testWidgets('a tap on the icon of a text field starts typing', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildWidget());
+      await tester.pumpAndSettle();
+      final l10n = lookupAppLocalizations(const Locale('en'));
+
+      for (final (icon, label) in [
+        (DivineIconName.textT, l10n.videoMetadataTitleLabel),
+        (DivineIconName.textAlignLeft, l10n.videoMetadataDescriptionLabel),
+      ]) {
+        final field = find.byWidgetPredicate(
+          (w) => w is DivineTextField && w.labelText == label,
+        );
+        FocusNode? focusNode() =>
+            tester.widget<DivineTextField>(field).focusNode;
+        expect(focusNode()?.hasFocus, isFalse);
+
+        await tester.tap(
+          find.byWidgetPredicate(
+            (w) => w is VideoMetadataFieldIcon && w.icon == icon,
+          ),
+        );
+        await tester.pump();
+
+        expect(focusNode()?.hasFocus, isTrue);
+      }
     });
 
     testWidgets('Only me hides posting options until Everyone is chosen', (

@@ -6612,6 +6612,16 @@ class AppLocalizationsDe extends AppLocalizations {
       'Deine Serie konnte nicht als ein Video gespeichert werden. Versuch es noch mal.';
 
   @override
+  String get seriesEditVideoAction => 'Vor dem Speichern bearbeiten';
+
+  @override
+  String get seriesEditVideoPreparing => 'Deine Folgen werden vorbereitet';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'Deine Serie konnte nicht im Editor geöffnet werden. Versuch es noch mal.';
+
+  @override
   String get seriesDeleteAction => 'Serie löschen';
 
   @override
@@ -8028,14 +8038,14 @@ class AppLocalizationsDe extends AppLocalizations {
       'Statische Version nehmen';
 
   @override
-  String get videoMetadataLooksMissingTitle => 'Look nicht heruntergeladen';
+  String get videoMetadataLooksMissingTitle => 'Effekt nicht heruntergeladen';
 
   @override
   String get videoMetadataLooksMissingBody =>
-      'Wir konnten einen Look in diesem Video nicht herunterladen. Versuch es noch einmal oder mach ohne ihn weiter.';
+      'Wir konnten einen Effekt in diesem Video nicht herunterladen. Versuch es noch einmal oder mach ohne ihn weiter.';
 
   @override
-  String get videoMetadataLooksMissingLeaveOut => 'Ohne Look weitermachen';
+  String get videoMetadataLooksMissingLeaveOut => 'Ohne Effekt weitermachen';
 
   @override
   String get videoMetadataGenerationFailed => 'Generierung fehlgeschlagen';
@@ -10663,9 +10673,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Zeigt das erste Bild deines Videos, damit du für einen nahtlosen Loop darauf endest.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Raster';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Beide Kameras';
 
   @override
@@ -10686,6 +10693,13 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Sucher';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Raster';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Zeigt Linien, die das Bild in Drittel teilen';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Wasserwaage';
@@ -14570,11 +14584,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoEditorLookDownloadFailed =>
-      'Wir konnten einen Look in diesem Video nicht herunterladen. Die Vorschau läuft ohne ihn.';
+      'Wir konnten einen Effekt in diesem Video nicht herunterladen. Die Vorschau läuft ohne ihn.';
 
   @override
   String get videoEditorLookBlocked =>
-      'Ein Look in diesem Video ist nicht mehr verfügbar und wird nicht mehr angezeigt.';
+      'Ein Effekt in diesem Video ist nicht mehr verfügbar und wird nicht mehr angezeigt.';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'Ein Effekt in diesem Video funktioniert auf diesem Gerät nicht und wird nicht angezeigt.';
 
   @override
   String get videoEditorStickersStill => 'Statisch';
@@ -17864,6 +17882,9 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'Weiter zu den Beitragsdetails';
+
+  @override
+  String get videoEditorWatermarkLabel => 'Wasserzeichen';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

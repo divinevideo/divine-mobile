@@ -76,7 +76,7 @@ class AppConfig {
           defaultValue: 'https://static.divine.video/stickers/v1',
         );
 
-  /// The folder the effect catalog and the color tables of its looks are
+  /// The folder the effect catalog and its files, color tables and shaders, are
   /// downloaded from, without a slash at the end. Empty on web, which has no
   /// video editor to draw them.
   static const String effectCatalogUrl = kIsWeb

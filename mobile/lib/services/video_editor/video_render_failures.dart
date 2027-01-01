@@ -57,13 +57,14 @@ class StickersUnavailableException extends VideoRenderFailedException {
   final List<StickerData> stickers;
 }
 
-/// Thrown when looks of the video that are not in the app could not be
-/// downloaded, so the user can be asked what to do about them.
+/// Thrown when looks or shader effects of the video that are not in the app
+/// could not be downloaded, or a shader effect not be tried out, so the user can
+/// be asked what to do about them.
 class LooksUnavailableException extends VideoRenderFailedException {
   const LooksUnavailableException(this.tableHashes, {super.cause})
     : super(VideoRenderFailureReason.lookUnavailable);
 
-  /// The hashes of the color tables that are missing.
+  /// The hashes of the color tables and shader texts that are missing.
   final Set<String> tableHashes;
 }
 

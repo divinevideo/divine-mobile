@@ -5169,6 +5169,18 @@
   "@seriesSaveVideoFailed": {
     "description": "Shown when the episodes of a series could not be joined into one video, or that video could not be saved. A Retry button follows."
   },
+  "seriesEditVideoAction": "Edit before saving",
+  "@seriesEditVideoAction": {
+    "description": "In the sheet that saves a series as one video, below the options that save it with or without the watermark: opens the whole series in the video editor first, for example to add music, before it is saved."
+  },
+  "seriesEditVideoPreparing": "Getting your episodes ready",
+  "@seriesEditVideoPreparing": {
+    "description": "Progress title after the episodes of a series are downloaded, while they are made ready for the video editor."
+  },
+  "seriesEditVideoFailed": "Couldn't open your series in the editor. Try again.",
+  "@seriesEditVideoFailed": {
+    "description": "Shown when a series could not be opened in the video editor as one video. A Retry button follows."
+  },
   "seriesDeleteAction": "Delete series",
   "@seriesDeleteAction": {
     "description": "Owner menu action that deletes a series."
@@ -6330,17 +6342,17 @@
   "@videoMetadataAnimatedStickersMissingUseStill": {
     "description": "Secondary button of the bottom sheet titled videoMetadataAnimatedStickersMissingTitle: generates the video with the still image of those stickers instead of the moving one."
   },
-  "videoMetadataLooksMissingTitle": "Look didn't download",
+  "videoMetadataLooksMissingTitle": "Effect didn't download",
   "@videoMetadataLooksMissingTitle": {
-    "description": "Title of the bottom sheet, and of the notice below the video preview, when a video could not be generated because one or more color looks the user put on it (see videoEditorEffectCategoryLooks) did not download."
+    "description": "Title of the bottom sheet, and of the notice below the video preview, when a video could not be generated because one or more effects the user put on it, which are not part of the app, did not download."
   },
-  "videoMetadataLooksMissingBody": "We couldn't download a look on this video. Try again, or continue without it.",
+  "videoMetadataLooksMissingBody": "We couldn't download an effect on this video. Try again, or continue without it.",
   "@videoMetadataLooksMissingBody": {
     "description": "Body of the bottom sheet titled videoMetadataLooksMissingTitle. Its buttons are commonRetry and videoMetadataLooksMissingLeaveOut."
   },
   "videoMetadataLooksMissingLeaveOut": "Continue without it",
   "@videoMetadataLooksMissingLeaveOut": {
-    "description": "Secondary button of the bottom sheet titled videoMetadataLooksMissingTitle: generates the video without the looks that did not download."
+    "description": "Secondary button of the bottom sheet titled videoMetadataLooksMissingTitle: generates the video without the effects that did not download."
   },
   "videoMetadataGenerationFailed": "Generation failed",
   "@videoMetadataGenerationFailed": {
@@ -8349,10 +8361,6 @@
   "@videoRecorderGhostFrameLoopStartDescription": {
     "description": "Line under the 'Loop start' option in the recorder's ghost-frame menu: the overlay shows the video's first frame, so the last shot can end on it and the video loops without a jump."
   },
-  "videoRecorderRailGridLabel": "Grid",
-  "@videoRecorderRailGridLabel": {
-    "description": "Short visible name of the rule-of-thirds grid control, shown next to its icon while the recorder's control rail is unfolded."
-  },
   "videoRecorderRailDualCameraLabel": "Dual camera",
   "@videoRecorderRailDualCameraLabel": {
     "description": "Short visible name of the control that records with the front and the back camera at once, shown next to its icon while the recorder's control rail is unfolded."
@@ -8379,7 +8387,15 @@
   },
   "videoRecorderCameraSettingsViewfinderSection": "Viewfinder",
   "@videoRecorderCameraSettingsViewfinderSection": {
-    "description": "Section header on the camera settings page above the level switch: what the camera picture on the screen shows while filming."
+    "description": "Section header on the camera settings page above the grid and level switches: what the camera picture on the screen shows while filming."
+  },
+  "videoRecorderCameraSettingsGridLabel": "Grid",
+  "@videoRecorderCameraSettingsGridLabel": {
+    "description": "Switch on the camera settings page that shows a rule-of-thirds grid over the camera picture. Use the word a camera app uses for its grid lines."
+  },
+  "videoRecorderCameraSettingsGridHint": "Shows lines that split the picture into thirds",
+  "@videoRecorderCameraSettingsGridHint": {
+    "description": "Supporting line under the grid switch: two lines across and two down cut the camera picture into thirds."
   },
   "videoRecorderCameraSettingsLevelLabel": "Level",
   "@videoRecorderCameraSettingsLevelLabel": {
@@ -12667,13 +12683,17 @@
       }
     }
   },
-  "videoEditorLookDownloadFailed": "We couldn't download a look on this video, so the preview plays without it.",
+  "videoEditorLookDownloadFailed": "We couldn't download an effect on this video, so the preview plays without it.",
   "@videoEditorLookDownloadFailed": {
-    "description": "Snackbar in the video editor, with a Retry action, when a color look on the video (see videoEditorEffectCategoryLooks) could not be downloaded."
+    "description": "Snackbar in the video editor, with a Retry action, when an effect on the video that is not part of the app could not be downloaded."
   },
-  "videoEditorLookBlocked": "A look on this video is no longer available, so it won't show.",
+  "videoEditorLookBlocked": "An effect on this video is no longer available, so it won't show.",
   "@videoEditorLookBlocked": {
-    "description": "Snackbar in the video editor, and when a draft is posted from the library, if a color look on the video (see videoEditorEffectCategoryLooks) has been withdrawn by Divine, so neither the preview nor the finished video shows it any more."
+    "description": "Snackbar in the video editor, and when a draft is posted from the library, if an effect on the video has been withdrawn by Divine, so neither the preview nor the finished video shows it any more."
+  },
+  "videoEditorEffectUnsupported": "An effect on this video doesn't work on this device, so it won't show.",
+  "@videoEditorEffectUnsupported": {
+    "description": "Snackbar in the video editor when an effect on the video cannot be drawn, or not fast enough, by this phone. The effect is left out of the preview and the export."
   },
   "videoEditorStickersStill": "Still",
   "@videoEditorStickersStill": {
@@ -15683,6 +15703,10 @@
   "videoMetadataContentWarningsPickerConfirmSemanticLabel": "Apply selected content warnings",
   "videoEditorCloseEditorSemanticLabel": "Close video editor",
   "videoEditorContinueToPostDetailsSemanticLabel": "Continue to post details",
+  "videoEditorWatermarkLabel": "Watermark",
+  "@videoEditorWatermarkLabel": {
+    "description": "Name of the Divine watermark on its strip in the video editor's timeline. The creator can move, resize or delete it there."
+  },
   "videoEditorDiscardToolChangesSemanticLabel": "Discard changes in {tool}",
   "@videoEditorDiscardToolChangesSemanticLabel": {
     "description": "Accessibility label for closing a named video-editor tool without applying its changes.",

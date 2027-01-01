@@ -62,7 +62,11 @@ final notificationActivitySyncProvider = Provider<void>((ref) {
       ready:
           auth.isAuthenticated &&
           readiness.pubkey == owner &&
-          readiness.isReadyForActiveClient,
+          readiness.isReadyForActiveClient &&
+          // Without silent signing every report would fail; an unknown (null)
+          // identity may still try. AuthService repeats its state when a late
+          // signer arrives, which checks this again.
+          auth.currentIdentity?.canSignWithoutUserInteraction != false,
     );
   }
 

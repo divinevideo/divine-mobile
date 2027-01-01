@@ -6,6 +6,7 @@ import 'package:openvine/models/video_editor/drops_effect_settings.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
 import 'package:openvine/models/video_editor/hit_timing_settings.dart';
+import 'package:openvine/models/video_editor/remote_shader.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
     show VideoEffectParams, VideoEffectType;
 
@@ -193,7 +194,11 @@ abstract final class EffectSettingKeys {
 /// is missing, so an effect saved before a setting existed looks the same.
 /// A built-in effect's settings are its `VideoEffect.params`, by the names in
 /// [VideoEffectParams].
+///
+/// A loaded shader effect brings its own (see [RemoteShader.settings]).
 List<EffectSetting> effectSettingsOf(EditorEffectType type) {
+  final loaded = type.remoteShader;
+  if (loaded != null) return loaded.settings;
   final builtIn = type.builtIn;
   return builtIn != null
       ? _builtInSettingsOf(builtIn)

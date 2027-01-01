@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:effect_catalog_repository/src/catalog_file.dart';
 import 'package:effect_catalog_repository/src/effect_catalog_exceptions.dart';
 import 'package:http/http.dart' as http;
 
@@ -43,6 +44,12 @@ class EffectCatalogClient {
   /// Throws an [EffectCatalogDownloadException] when it cannot be downloaded.
   Future<Uint8List> fetchTable(String tableHash) =>
       _download('files/$tableHash.png', maxBytes: maxTableBytes);
+
+  /// The [file] of a shader effect with the hash [hash].
+  ///
+  /// Throws an [EffectCatalogDownloadException] when it cannot be downloaded.
+  Future<Uint8List> fetchFile(CatalogFile file, String hash) =>
+      _download('files/${file.nameOf(hash)}', maxBytes: CatalogFile.maxBytes);
 
   Future<Uint8List> _download(String file, {required int maxBytes}) async {
     final ended = Completer<void>();

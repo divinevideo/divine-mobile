@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:models/models.dart' show VideoEvent;
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/services/gallery_save_service.dart';
+import 'package:openvine/services/series_episode_files.dart';
 import 'package:openvine/services/series_video_save_service.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';

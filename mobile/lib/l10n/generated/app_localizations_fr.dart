@@ -6631,6 +6631,16 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible d’enregistrer ta série en une seule vidéo. Réessaie.';
 
   @override
+  String get seriesEditVideoAction => 'Modifier avant d’enregistrer';
+
+  @override
+  String get seriesEditVideoPreparing => 'Préparation de tes épisodes';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'Impossible d’ouvrir ta série dans l’éditeur. Réessaie.';
+
+  @override
   String get seriesDeleteAction => 'Supprimer la série';
 
   @override
@@ -8041,14 +8051,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'Utiliser la version fixe';
 
   @override
-  String get videoMetadataLooksMissingTitle => 'Look non téléchargé';
+  String get videoMetadataLooksMissingTitle => 'Effet non téléchargé';
 
   @override
   String get videoMetadataLooksMissingBody =>
-      'Nous n’avons pas pu télécharger un look de cette vidéo. Réessaie ou continue sans lui.';
+      'Nous n’avons pas pu télécharger un effet de cette vidéo. Réessaie ou continue sans lui.';
 
   @override
-  String get videoMetadataLooksMissingLeaveOut => 'Continuer sans le look';
+  String get videoMetadataLooksMissingLeaveOut => 'Continuer sans l’effet';
 
   @override
   String get videoMetadataGenerationFailed => 'Échec de la génération';
@@ -10695,9 +10705,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Vois la première image de ta vidéo et termine dessus pour une boucle sans accroc.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Grille';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Double caméra';
 
   @override
@@ -10720,6 +10727,13 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Viseur';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Grille';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Affiche des lignes qui divisent l\'image en tiers';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Niveau';
@@ -14624,11 +14638,15 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoEditorLookDownloadFailed =>
-      'Nous n’avons pas pu télécharger un look de cette vidéo. L’aperçu se lit sans lui.';
+      'Nous n’avons pas pu télécharger un effet de cette vidéo. L’aperçu se lit sans lui.';
 
   @override
   String get videoEditorLookBlocked =>
-      'Un look de cette vidéo n’est plus disponible et ne s’affiche plus.';
+      'Un effet de cette vidéo n’est plus disponible et ne s’affiche plus.';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'Un effet de cette vidéo ne fonctionne pas sur cet appareil et ne s’affiche pas.';
 
   @override
   String get videoEditorStickersStill => 'Fixes';
@@ -17957,6 +17975,9 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'Continuer vers les détails de la publication';
+
+  @override
+  String get videoEditorWatermarkLabel => 'Filigrane';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

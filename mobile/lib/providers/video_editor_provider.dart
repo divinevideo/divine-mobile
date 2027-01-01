@@ -23,6 +23,7 @@ import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
 import 'package:openvine/extensions/edited_audio_tracks.dart';
+import 'package:openvine/features/creation_analytics/post_details_usage.dart';
 import 'package:openvine/l10n/current_app_l10n.dart';
 import 'package:openvine/mentions/mention_text_editing.dart';
 import 'package:openvine/models/audio_share_attribution.dart';
@@ -43,6 +44,7 @@ import 'package:openvine/models/video_metadata/video_metadata_expiration.dart';
 import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/observability/video_generation_trace.dart';
+import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/crash_reporting_provider.dart';
@@ -71,7 +73,6 @@ import 'package:openvine/services/video_editor/video_editor_render_service.dart'
 import 'package:openvine/services/video_publish/flash_check_service.dart';
 import 'package:openvine/services/video_thumbnail_service.dart';
 import 'package:openvine/utils/disk_full_error.dart';
-import 'package:openvine/utils/effect_catalog.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/core/models/video/progress_model.dart';
@@ -350,13 +351,13 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   }
 
   /// Discards the finished video when it was made with one of the [blocked]
-  /// looks. The editor leaves those out, so that video no longer matches it.
+  /// effects. The editor leaves those out, so that video no longer matches it.
   ///
   /// Saved right away: the draft would otherwise keep the video, and still
   /// post it after "Discard changes".
-  void discardVideoWithBlockedLooks(Set<String> blocked) {
-    final looks = state.finalRenderedClip?.bakedLooks ?? const {};
-    if (looks.intersection(blocked).isEmpty) return;
+  void discardVideoWithBlockedEffects(Set<String> blocked) {
+    final baked = state.finalRenderedClip?.bakedRemoteEffects ?? const {};
+    if (baked.intersection(blocked).isEmpty) return;
     invalidateFinalRenderedClip();
     triggerAutosave();
     runProviderDetached(
@@ -1028,9 +1029,14 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     // sounds as timeline tracks, so fall back to the first attributable track
     // for the publish draft. Skipped for autosave to keep draft round-trips
     // from re-seeding an editor track as the recorder's selected sound.
+    //
+    // Only a single post carries these credits: a series works them out per
+    // episode, and a video that is only saved is never published.
+    final isSinglePost =
+        !_clipManager.postsAsSeries && _clipManager.seriesVideoEdit == null;
     final creditedSound =
         state.playedSelectedSound ??
-        (isAutosave || _clipManager.postsAsSeries
+        (isAutosave || !isSinglePost
             ? null
             : _attributionSoundFromEditorTracks());
 
@@ -1038,7 +1044,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     // Sound wins because the existing audio attribution flow already exposes
     // that credit in metadata and publish tags.
     var inspiredByVideo = state.inspiredByVideo;
-    if (!_clipManager.postsAsSeries &&
+    if (isSinglePost &&
         inspiredByVideo == null &&
         creditedSound?.sourceVideoReference != null) {
       inspiredByVideo = InspiredByInfo(
@@ -1048,7 +1054,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     }
     // A series derives clip inspiration per episode after cutting. Saving
     // it here would make it indistinguishable from an explicit choice.
-    if (!_clipManager.postsAsSeries) {
+    if (isSinglePost) {
       inspiredByVideo ??= _attributionSourceFromClips();
     }
     final keepRender = forPublish || !state.hasRenderFallback;
@@ -1107,9 +1113,11 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       shareReplyToFeed: state.shareReplyToFeed,
       seriesSelection: state.seriesSelection,
       pendingSeries: state.pendingSeries,
-      maxOutputDuration: _clipManager.postsAsSeries
+      maxOutputDuration:
+          _clipManager.postsAsSeries || _clipManager.seriesVideoEdit != null
           ? _clipManager.maxOutputDuration
           : null,
+      seriesVideoEdit: _clipManager.seriesVideoEdit,
       seriesParts: _clipManager.postsAsSeries ? state.seriesParts : const {},
       seriesCuts: _clipManager.postsAsSeries
           ? _clipManager.seriesCuts
@@ -1278,6 +1286,13 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     timer.cancel();
     _autosaveTimer = null;
     return autosaveChanges();
+  }
+
+  /// Writes the autosave that is still due and waits for those under way, so
+  /// the draft on disk holds every edit of the session.
+  Future<void> settleAutosaves() async {
+    await flushPendingAutosave();
+    await Future.wait(_activeAutosaves.toList());
   }
 
   /// Automatically save the current video project state.
@@ -1517,7 +1532,13 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         state = state.copyWith(isSavingDraft: false);
       }
     }
-    return saveAsDraft(enforceCreateNewDraft: true);
+    final outcome = await saveAsDraft(enforceCreateNewDraft: true);
+    if (outcome == DraftSaveOutcome.saved &&
+        ref.mounted &&
+        _autosaveSession == session) {
+      _reportPostDetails(.saveDraft);
+    }
+    return outcome;
   }
 
   /// Save into the camera slot first. Even a write that outlives its timeout
@@ -1952,8 +1973,10 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     // freshly saved) and invalidate/delete the finalRenderedClip we just
     // restored above — mutating a draft the user only opened to view (#5956).
     // A 60s draft reopens with its minute, so the editor renders all of it
-    // and the post goes out as a series again.
+    // and the post goes out as a series again. A published series reopens as
+    // the one video it is made into.
     _clipManager
+      ..setSeriesVideoEdit(draft.seriesVideoEdit)
       ..setMaxOutputDuration(
         draft.maxOutputDuration ?? VideoEditorConstants.maxDuration,
       )
@@ -2419,15 +2442,15 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       final (finalRenderedClip, proofManifestJson) = result;
 
       // The edit changed while this render ran, for example a take's proof
-      // landed or a look it draws was withdrawn, so its video is out of date.
+      // landed or an effect it draws was withdrawn, so its video is out of date.
       // It is left to finish rather than cancelled because cancelling does not
       // stop its signing step, and two renders would then sign the same
       // recordings at once. Tagged stale, not success: the user waits for this
       // render and the next one.
-      final lookWithdrawn = finalRenderedClip.bakedLooks
-          .intersection(openVineEffectCatalog.blockedLooks)
+      final drawsWithdrawnEffect = finalRenderedClip.bakedRemoteEffects
+          .intersection(withdrawnEffectsOf(parameters))
           .isNotEmpty;
-      if (editRevision != _editRevision || lookWithdrawn) {
+      if (editRevision != _editRevision || drawsWithdrawnEffect) {
         trace.tagOutcome(.stale);
         Log.info(
           '🔄 Edit changed during the render, rendering again',
@@ -2664,6 +2687,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     final render = state.finalRenderedClip;
     final video = render?.video;
     if (render == null || video == null) return;
+    // The check is for viewers of a post, which this never becomes.
+    if (_clipManager.seriesVideoEdit != null) return;
     if (render.flashCheck?.isCurrent ?? false) return;
     if (identical(_flashCheckVideo, video)) return;
 
@@ -2845,6 +2870,13 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       category: .video,
     );
 
+    final isMembershipRetryOnly =
+        timeline.postsAsSeries &&
+        state.seriesEpisodeNotAdded != null &&
+        state.seriesPlanFor(timeline).windows.isEmpty;
+    if (!isMembershipRetryOnly) {
+      _reportPostDetails(.post);
+    }
     final publish = ref.read(videoPublishProvider.notifier);
     if (!timeline.postsAsSeries) {
       await publish.publishVideo(context, getActiveDraft(forPublish: true));
@@ -2991,6 +3023,34 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   }
 
   // === PRIVATE HELPERS ===
+
+  /// Reports which fields of the post details screen the creator set.
+  ///
+  /// Detached, so a failure here never holds back the post or the save.
+  void _reportPostDetails(PostDetailsAction action) => runProviderDetached(
+    Future.sync(
+      () => ref
+          .read(creationAnalyticsTrackerProvider)
+          .postDetailsSubmitted(
+            action: action,
+            usage: postDetailsUsage(
+              state,
+              isReply: ref.read(videoReplyContextProvider) != null,
+              isCollabRoomPost: ref.read(collabRoomPostProvider) != null,
+              postsAsSeries: _clipManager.postsAsSeries,
+              canPostIntoSeries: ref.read(canPostIntoSeriesProvider),
+              audioReuseByDefault: ref
+                  .read(audioSharingPreferenceServiceProvider)
+                  .isAudioSharingEnabled,
+              accountContentWarnings: ref
+                  .read(accountLabelServiceProvider)
+                  .defaultVideoLabels,
+            ),
+          ),
+    ),
+    'report the post details the creator set',
+    logName: 'VideoEditorNotifier',
+  );
 
   /// Why the series of a 60s recording is not ready: its draft could not be
   /// saved, or, without a failed save, the series was not created.

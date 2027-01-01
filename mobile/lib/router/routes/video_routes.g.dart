@@ -16,6 +16,7 @@ List<RouteBase> get $appRoutes => [
   $videoEditorRouteData,
   $videoEditorDraftRouteData,
   $videoMetadataRouteData,
+  $seriesVideoSaveRouteData,
   $videoMetadataEditRouteData,
   $subtitleEditorRouteData,
   $pooledFullscreenVideoFeedRouteData,
@@ -395,6 +396,34 @@ mixin $VideoMetadataRouteData on GoRouteData {
   @override
   void replace(BuildContext context) =>
       context.replace(location, extra: _self.$extra);
+}
+
+RouteBase get $seriesVideoSaveRouteData => GoRouteData.$route(
+  path: '/video-metadata/series-video',
+  name: 'series-video-save',
+  hasOverriddenOnExit: false,
+  factory: $SeriesVideoSaveRouteData._fromState,
+);
+
+mixin $SeriesVideoSaveRouteData on GoRouteData {
+  static SeriesVideoSaveRouteData _fromState(GoRouterState state) =>
+      const SeriesVideoSaveRouteData();
+
+  @override
+  String get location => GoRouteData.$location('/video-metadata/series-video');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
 }
 
 RouteBase get $videoMetadataEditRouteData => GoRouteData.$route(

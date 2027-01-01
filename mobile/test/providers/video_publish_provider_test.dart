@@ -2577,40 +2577,54 @@ void main() {
         });
       });
 
-      DivineVideoDraft draftWithLook(String tableHash) => draft().copyWith(
+      EditorVideoEffect sunset(String tableHash) => EditorVideoEffect.of(
+        id: 'sunset',
+        type: const EditorEffectType.custom('divine.remoteLook.sunset'),
+        intensity: 1,
+        remoteLook: RemoteLook(version: 1, tableHash: tableHash),
+      );
+
+      DivineVideoDraft draftWith(EditorVideoEffect effect) => draft().copyWith(
         editorEditingParameters: {
           'meta': {
-            VideoEditorConstants.effectsStateHistoryKey: [
-              EditorVideoEffect.of(
-                id: 'sunset',
-                type: const EditorEffectType.custom(
-                  'divine.remoteLook.sunset',
-                ),
-                intensity: 1,
-                remoteLook: RemoteLook(version: 1, tableHash: tableHash),
-              ).toMap(),
-            ],
+            VideoEditorConstants.effectsStateHistoryKey: [effect.toMap()],
           },
         },
       );
 
-      for (final (state, bakedLooks, isSaid) in [
-        (CatalogEntryState.blocked, <String>{}, true),
-        // Blocked only after the render had drawn it.
-        (CatalogEntryState.blocked, {'divine.remoteLook.sunset'}, false),
-        (CatalogEntryState.listed, {'divine.remoteLook.sunset'}, false),
+      const sunsetId = 'divine.remoteLook.sunset';
+      final withSunset = EffectCatalog(revision: 1, looks: [catalogLook()]);
+      final withoutSunset = EffectCatalog(
+        revision: 1,
+        looks: [catalogLook(state: CatalogEntryState.blocked)],
+      );
+      const withoutShaders = EffectCatalog(
+        revision: 1,
+        looks: [],
+        areShadersOff: true,
+      );
+      for (final (name, effect, catalog, baked, isSaid) in [
+        ('a withdrawn look', sunset('a' * 64), withoutSunset, <String>{}, true),
+        (
+          'a switched off shader effect',
+          shaderEffect(),
+          withoutShaders,
+          <String>{},
+          true,
+        ),
+        (
+          'a look withdrawn only after the render had drawn it',
+          sunset('a' * 64),
+          withoutSunset,
+          {sunsetId},
+          false,
+        ),
+        ('a listed look', sunset('a' * 64), withSunset, {sunsetId}, false),
       ]) {
-        testWidgets('${isSaid ? 'says' : 'does not say'} that a look is gone '
-            'when it is ${state.name} and the video has $bakedLooks', (
-          tester,
-        ) async {
+        testWidgets('${isSaid ? 'says' : 'does not say'} that an effect is '
+            'gone with $name', (tester) async {
           addTearDown(() => debugEffectCatalog = null);
-          debugEffectCatalog = FakeEffectCatalog(
-            stored: EffectCatalog(
-              revision: 1,
-              looks: [catalogLook(state: state)],
-            ),
-          );
+          debugEffectCatalog = FakeEffectCatalog(stored: catalog);
           DivineVideoDraft? posted;
           final container = await pumpHarness(
             tester,
@@ -2622,15 +2636,15 @@ void main() {
             parameters,
             taskId,
             maxOutputDuration,
-          }) async => (clip().copyWith(bakedLooks: bakedLooks), null);
+          }) async => (clip().copyWith(bakedRemoteEffects: baked), null);
 
           final context = tester.element(find.byType(SizedBox).first);
           await container
               .read(videoPublishProvider.notifier)
-              .publishVideo(context, draftWithLook('a' * 64));
+              .publishVideo(context, draftWith(effect));
           await tester.pump();
 
-          expect(posted?.finalRenderedClip?.bakedLooks, bakedLooks);
+          expect(posted?.finalRenderedClip?.bakedRemoteEffects, baked);
           expect(
             find.text(
               lookupAppLocalizations(const Locale('en')).videoEditorLookBlocked,
@@ -2665,7 +2679,7 @@ void main() {
                       VideoRenderFailureReason.nativeRender,
                     );
             };
-        final draft = draftWithLook(tableHash);
+        final draft = draftWith(sunset(tableHash));
         final context = tester.element(find.byType(SizedBox).first);
         unawaited(
           container

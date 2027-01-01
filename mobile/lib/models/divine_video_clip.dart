@@ -84,7 +84,7 @@ class DivineVideoClip {
     this.stickerRegions = const [],
     this.flashCheck,
     this.hasBakedFlashingEffects = false,
-    this.bakedLooks = const {},
+    this.bakedRemoteEffects = const {},
     this.importedSource = false,
     this.importChecked = false,
     this.secondaryCamera,
@@ -478,10 +478,11 @@ class DivineVideoClip {
   /// the same frames.
   final bool hasBakedFlashingEffects;
 
-  /// The ids of the downloaded looks (#12572) a finished video was rendered
-  /// with. When Divine withdraws one of them, the editor renders the video
-  /// again; one that was already made without it stays.
-  final Set<String> bakedLooks;
+  /// The ids of the looks (#12572) and shader effects (#12856) that are not in
+  /// the app and that a finished video was rendered with. When Divine withdraws
+  /// one of them, the editor renders the video again; one that was already made
+  /// without it stays.
+  final Set<String> bakedRemoteEffects;
 
   /// The second camera's recording of a dual-camera take.
   ///
@@ -1010,7 +1011,7 @@ class DivineVideoClip {
     ClipFlashCheck? flashCheck,
     bool clearFlashCheck = false,
     bool? hasBakedFlashingEffects,
-    Set<String>? bakedLooks,
+    Set<String>? bakedRemoteEffects,
     // Provenance is copied as a whole list: the scalar source fields are a
     // read-only view of its first entry, so setting one here could only mean
     // "replace the whole list with a single credit" — which silently drops the
@@ -1131,7 +1132,7 @@ class DivineVideoClip {
           : (flashCheck ?? this.flashCheck),
       hasBakedFlashingEffects:
           hasBakedFlashingEffects ?? this.hasBakedFlashingEffects,
-      bakedLooks: bakedLooks ?? this.bakedLooks,
+      bakedRemoteEffects: bakedRemoteEffects ?? this.bakedRemoteEffects,
       importedSource: importedSource ?? this.importedSource,
       importChecked: importChecked ?? this.importChecked,
       secondaryCamera: isNewLogicalClip
@@ -1217,7 +1218,8 @@ class DivineVideoClip {
         'stickerRegions': [for (final region in stickerRegions) region.toTag()],
       if (flashCheck case final check?) 'flashCheck': check.toJson(),
       if (hasBakedFlashingEffects) 'hasBakedFlashingEffects': true,
-      if (bakedLooks.isNotEmpty) 'bakedLooks': [...bakedLooks],
+      if (bakedRemoteEffects.isNotEmpty)
+        'bakedRemoteEffects': [...bakedRemoteEffects],
       if (importedSource) 'importedSource': true,
       if (importChecked) 'importChecked': true,
       if (secondaryCamera case final take?) 'secondaryCamera': take.toJson(),
@@ -1433,9 +1435,9 @@ class DivineVideoClip {
       assetRecoveryAttempts: json['assetRecoveryAttempts'] as int? ?? 0,
       flashCheck: ClipFlashCheck.fromJson(json['flashCheck']),
       hasBakedFlashingEffects: json['hasBakedFlashingEffects'] == true,
-      bakedLooks: {
-        if (json['bakedLooks'] case final List<dynamic> looks)
-          ...looks.whereType<String>(),
+      bakedRemoteEffects: {
+        if (json['bakedRemoteEffects'] case final List<dynamic> ids)
+          ...ids.whereType<String>(),
       },
       importedSource: json['importedSource'] == true,
       importChecked: json['importChecked'] == true,

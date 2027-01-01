@@ -70,7 +70,6 @@ import 'package:openvine/services/video_publish/series_part_cutter.dart';
 import 'package:openvine/services/video_publish/series_parts_publish.dart';
 import 'package:openvine/services/video_publish/video_publish_service.dart';
 import 'package:openvine/utils/detached_future.dart';
-import 'package:openvine/utils/effect_catalog.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/looks_missing_sheet.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/animated_stickers_missing_sheet.dart';
 import 'package:pro_image_editor/pro_image_editor.dart' show CompleteParameters;
@@ -861,11 +860,11 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
         final (clip, proofJson) = result;
         finalRenderedClip = clip;
         proofManifestJson = proofJson;
-        final withdrawnLooks = looksOf(parameters)
-            .intersection(openVineEffectCatalog.blockedLooks)
-            .difference(clip.bakedLooks);
-        if (withdrawnLooks.isNotEmpty) {
-          _showLookWithdrawn(currentAppL10n(sharedPreferences));
+        final leftOut = withdrawnEffectsOf(
+          parameters,
+        ).difference(clip.bakedRemoteEffects);
+        if (leftOut.isNotEmpty) {
+          _showEffectWithdrawn(currentAppL10n(sharedPreferences));
         }
 
         Log.info(
@@ -1159,9 +1158,9 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     },
   );
 
-  /// Says that the video goes out without a look Divine withdrew since the
+  /// Says that the video goes out without an effect Divine withdrew since the
   /// draft was saved. No editor is open here to say it.
-  void _showLookWithdrawn(AppLocalizations l10n) {
+  void _showEffectWithdrawn(AppLocalizations l10n) {
     final targetContext = NavigatorKeys.root.currentContext;
     if (targetContext == null || !targetContext.mounted) return;
 

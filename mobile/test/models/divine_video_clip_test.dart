@@ -1590,18 +1590,18 @@ void main() {
     });
   });
 
-  group('DivineVideoClip.bakedLooks', () {
+  group('DivineVideoClip.bakedRemoteEffects', () {
     test('survive a JSON round trip', () {
       final rendered = clip(
         '/videos/saved.mp4',
-      ).copyWith(bakedLooks: {'divine.remoteLook.sunset'});
+      ).copyWith(bakedRemoteEffects: {'divine.remoteLook.sunset'});
       final stored = jsonDecode(jsonEncode(rendered.toJson()));
 
       expect(
         DivineVideoClip.fromJson(
           stored as Map<String, dynamic>,
           '/videos',
-        ).copyWith(thumbnailPath: '/videos/cover.jpg').bakedLooks,
+        ).copyWith(thumbnailPath: '/videos/cover.jpg').bakedRemoteEffects,
         {'divine.remoteLook.sunset'},
       );
     });
@@ -1609,8 +1609,11 @@ void main() {
     test('are left out of the JSON of a clip without them', () {
       final json = clip('/videos/saved.mp4').toJson();
 
-      expect(json, isNot(contains('bakedLooks')));
-      expect(DivineVideoClip.fromJson(json, '/videos').bakedLooks, isEmpty);
+      expect(json, isNot(contains('bakedRemoteEffects')));
+      expect(
+        DivineVideoClip.fromJson(json, '/videos').bakedRemoteEffects,
+        isEmpty,
+      );
     });
   });
 
