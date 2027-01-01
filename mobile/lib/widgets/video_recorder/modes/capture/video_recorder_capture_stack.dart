@@ -162,7 +162,10 @@ class VideoRecorderCaptureStack extends ConsumerWidget {
           const ClipRRect(
             clipBehavior: .hardEdge,
             borderRadius: .vertical(bottom: .circular(32)),
-            child: VideoRecorderCameraPreview(enableFilterSwipe: true),
+            child: VideoRecorderCameraPreview(
+              enableFilterSwipe: true,
+              shutterInset: _recordButtonBottomInset + RecordButton.size / 2,
+            ),
           ),
 
           // Shutter blink over the preview so each stop-motion capture is

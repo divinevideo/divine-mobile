@@ -356,7 +356,7 @@ void main() {
           userPubkey: _owner,
           processedGiftWrapsDao: ProcessedGiftWrapsDao(db),
           syncState: syncState,
-          accountStateRepository: accountState,
+          accountState: accountState,
           signer: LocalNostrSigner(_privateKey),
           rumorDecryptor: (_, giftWrap) async => rumorByWrapId[giftWrap.id],
           nip04Decryptor: (_, ciphertext) async => ciphertext,
@@ -754,7 +754,7 @@ void main() {
               conversationsDao: conversationsDao,
               userPubkey: owner,
               syncState: syncState,
-              accountStateRepository: accountState,
+              accountState: accountState,
               signer: LocalNostrSigner(_privateKey),
               rumorDecryptor: (_, wrap) async => rumorByWrapId[wrap.id],
             );

@@ -20,6 +20,7 @@ final class ProfileSaved extends ProfileEditorEvent {
     this.externalNip05,
     this.picture,
     this.banner,
+    this.isConfirmed = false,
   });
 
   /// User's public key in hex format.
@@ -48,6 +49,10 @@ final class ProfileSaved extends ProfileEditorEvent {
 
   /// Banner field - can be a hex color (e.g., "0x33ccbf") or URL (optional).
   final String? banner;
+
+  /// Whether the user already agreed to create a new profile, so the save
+  /// goes out without [ProfileEditorStatus.confirmationRequired].
+  final bool isConfirmed;
 }
 
 /// Request to save only the NIP-05-related profile identity fields.
@@ -61,9 +66,10 @@ final class ProfileNip05Saved extends ProfileEditorEvent {
   final UserProfile currentProfile;
 }
 
-/// Confirmation to proceed with saving profile despite warnings.
-final class ProfileSaveConfirmed extends ProfileEditorEvent {
-  const ProfileSaveConfirmed();
+/// The question behind [ProfileEditorStatus.confirmationRequired] is no longer
+/// on screen, whatever the answer was, so the next save can ask it again.
+final class ProfileSaveConfirmationClosed extends ProfileEditorEvent {
+  const ProfileSaveConfirmationClosed();
 }
 
 /// Sets the initially-loaded text profile fields and current edit values.

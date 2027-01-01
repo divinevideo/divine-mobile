@@ -18,6 +18,7 @@ import 'package:openvine/models/caption_mention.dart';
 import 'package:openvine/models/challenge_recording_context.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/series_video_edit.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/ideas_transcript.dart';
 import 'package:openvine/models/video_editor/series_checkpoint.dart';
@@ -96,6 +97,7 @@ class DivineVideoDraft {
     this.seriesSelection,
     this.pendingSeries,
     this.maxOutputDuration,
+    this.seriesVideoEdit,
     this.seriesParts = const {},
     this.seriesCuts = const [],
     this.seriesPartsPublished = 0,
@@ -139,6 +141,7 @@ class DivineVideoDraft {
     VideoSeriesSelection? seriesSelection,
     NewVideoSeries? pendingSeries,
     Duration? maxOutputDuration,
+    SeriesVideoEdit? seriesVideoEdit,
     Map<int, VideoSeriesPartDetails> seriesParts = const {},
     List<Duration> seriesCuts = const [],
     int seriesPartsPublished = 0,
@@ -185,6 +188,7 @@ class DivineVideoDraft {
       seriesSelection: seriesSelection,
       pendingSeries: pendingSeries,
       maxOutputDuration: maxOutputDuration,
+      seriesVideoEdit: seriesVideoEdit,
       seriesParts: seriesParts,
       seriesCuts: seriesCuts,
       seriesPartsPublished: seriesPartsPublished,
@@ -358,6 +362,7 @@ class DivineVideoDraft {
         final int ms when ms > 0 => Duration(milliseconds: ms),
         _ => null,
       },
+      seriesVideoEdit: SeriesVideoEdit.fromJson(json['seriesVideoEdit']),
       seriesParts: videoSeriesPartsFromJson(json['seriesParts']),
       seriesCuts: [
         if (json['seriesCutsMs'] case final List<dynamic> cuts)
@@ -488,9 +493,12 @@ class DivineVideoDraft {
   /// rendered.
   final int finalRenderVersion;
 
-  /// Bumped whenever a `pro_video_editor` upgrade changes what a final render
-  /// looks like, so a render cached by an older build is rendered again
-  /// instead of being restored or published as-is.
+  /// Bumped when a `pro_video_editor` upgrade changes final renders enough to
+  /// render every finished draft again, on every platform, instead of restoring
+  /// or publishing the one an older build cached.
+  ///
+  /// Not bumped for the iOS/macOS transition fixes in 2.67.1 and 2.67.5: a
+  /// draft finished before them keeps its video until it is edited.
   ///
   /// v1: pro_video_editor 2.13.2 stops concurrent renders on iOS/macOS sharing
   /// one compositor config (#9338), so a final render from an earlier build
@@ -573,12 +581,19 @@ class DivineVideoDraft {
   final NewVideoSeries? pendingSeries;
 
   /// The longest video this draft renders, when it is a 60s recording that
-  /// posts as a series of parts; `null` for a single video of at most
-  /// [VideoEditorConstants.maxDuration].
+  /// posts as a series of parts or a [seriesVideoEdit]; `null` for a single
+  /// video of at most [VideoEditorConstants.maxDuration].
   final Duration? maxOutputDuration;
+
+  /// The published series this draft makes one video of, to save or share;
+  /// `null` for a draft of a post. A draft that has one is also
+  /// [isLocalOnly], which keeps it out of everything that posts or sends a
+  /// draft.
+  final SeriesVideoEdit? seriesVideoEdit;
 
   /// Whether this draft posts as a series of parts rather than one video.
   bool get postsAsSeries =>
+      seriesVideoEdit == null &&
       maxOutputDuration != null &&
       maxOutputDuration! > VideoEditorConstants.maxDuration;
 
@@ -820,6 +835,7 @@ class DivineVideoDraft {
     maxOutputDuration: clearMaxOutputDuration
         ? null
         : (maxOutputDuration ?? this.maxOutputDuration),
+    seriesVideoEdit: seriesVideoEdit,
     seriesParts: seriesParts ?? this.seriesParts,
     seriesCuts: seriesCuts ?? this.seriesCuts,
     seriesPartsPublished: seriesPartsPublished ?? this.seriesPartsPublished,
@@ -910,6 +926,7 @@ class DivineVideoDraft {
           ? null
           : seriesSelection,
       maxOutputDuration: maxOutputDuration,
+      seriesVideoEdit: seriesVideoEdit,
       seriesParts: seriesParts,
       seriesCuts: seriesCuts,
     );
@@ -992,6 +1009,7 @@ class DivineVideoDraft {
     if (pendingSeries != null) 'pendingSeries': pendingSeries!.toJson(),
     if (maxOutputDuration != null)
       'maxOutputDurationMs': maxOutputDuration!.inMilliseconds,
+    if (seriesVideoEdit != null) 'seriesVideoEdit': seriesVideoEdit!.toJson(),
     if (videoSeriesPartsToJson(seriesParts) case final parts
         when parts.isNotEmpty)
       'seriesParts': parts,
@@ -1043,9 +1061,11 @@ class DivineVideoDraft {
   bool get canRetry => publishStatus == PublishStatus.failed;
 
   /// Whether the video can be uploaded for its creator alone. A reply, a
-  /// Together post, a challenge entry and a series are made for others.
+  /// Together post, a challenge entry and a series are made for others, and
+  /// the episodes of a [seriesVideoEdit] are already out.
   bool get canPostPrivately =>
       !postsAsSeries &&
+      seriesVideoEdit == null &&
       videoReplyContext == null &&
       collabRoomId == null &&
       challengeContext == null;

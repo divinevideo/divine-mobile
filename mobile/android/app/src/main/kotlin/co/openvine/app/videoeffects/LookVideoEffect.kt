@@ -16,10 +16,11 @@ import java.util.concurrent.ConcurrentHashMap
  * look's 33×33×33 lookup table, as a film stock or a colourist's grade would
  * map it.
  *
- * The table is the look's PNG in the Flutter assets, which
- * `tools/generate_looks.dart` writes: 33 slices of 33×33 side by side, one per
- * blue level, with red growing to the right and green downwards. It is
- * uploaded as a second texture; red and green interpolate within a slice
+ * The table is a PNG as `tools/generate_looks.dart` writes it: 33 slices of
+ * 33×33 side by side, one per blue level, with red growing to the right and
+ * green downwards. A look the app carries has it in the Flutter assets, one
+ * loaded from the effect catalog in a file on the device. It is uploaded as a
+ * second texture; red and green interpolate within a slice
  * through the texture's bilinear filtering, and blue between the two nearest
  * slices. That is the trilinear interpolation Core Image's `CIColorCube` does
  * in the Swift `LookVideoEffect`, and both run on the sRGB-encoded values the
@@ -65,19 +66,65 @@ class LookVideoEffect(table: Bitmap, params: Map<String, Any?>) : ShaderVideoEff
     }
 
     companion object {
+        /**
+         * The id every look loaded from the effect catalog is drawn under:
+         * its table is the file its `tablePath` param names, so a new look
+         * needs no id of its own here.
+         */
+        const val TABLE_FILE_ID = "divine.lookTable"
+
+        /** The size of a table: 33 slices of 33×33 side by side. */
+        private const val TABLE_WIDTH = 33 * 33
+        private const val TABLE_HEIGHT = 33
+
         /** Decoded tables, kept once read: 12 of them take about 1.7 MB. */
         private val tables = ConcurrentHashMap<Look, Bitmap>()
 
         /**
-         * Registers every look, each under its own id, for exports and for
-         * the editor preview. [assets] are the app's, which hold the Flutter
-         * assets.
+         * The tables read from files last, 144 KB each. A file is named after
+         * its content, so what was read from a path never goes out of date.
+         */
+        private val fileTables = LookTableFileCache(read = ::decodeFile)
+
+        /**
+         * Registers every look the app carries, each under its own id, and
+         * the looks loaded from the effect catalog under [TABLE_FILE_ID], for
+         * exports and for the editor preview. [assets] are the app's, which
+         * hold the Flutter assets.
          */
         fun register(assets: AssetManager) {
             for (look in Look.values()) {
                 CustomVideoEffects.register(look.id) { params -> LookVideoEffect(tableOf(assets, look), params) }
                 VideoFrameEffects.register(look.id) { params -> LookVideoEffect(tableOf(assets, look), params) }
             }
+            CustomVideoEffects.register(TABLE_FILE_ID) { params -> ofTableFile(params) }
+            VideoFrameEffects.register(TABLE_FILE_ID) { params -> ofTableFile(params) }
+        }
+
+        /**
+         * A look whose table is the file the `tablePath` in [params] names.
+         * One that cannot be read leaves the picture as it is, as on iOS,
+         * since throwing here would stop the whole preview.
+         */
+        private fun ofTableFile(params: Map<String, Any?>): LookVideoEffect {
+            val table = (params["tablePath"] as? String)?.let(fileTables::get)
+            return if (table != null) {
+                LookVideoEffect(table, params)
+            } else {
+                LookVideoEffect(
+                    Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888),
+                    params + ("intensity" to 0.0),
+                )
+            }
+        }
+
+        private fun decodeFile(path: String): Bitmap? =
+            BitmapFactory.decodeFile(path, decodeOptions())
+                ?.takeIf { it.width == TABLE_WIDTH && it.height == TABLE_HEIGHT }
+
+        private fun decodeOptions() = BitmapFactory.Options().apply {
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+            inScaled = false
         }
 
         /**
@@ -87,12 +134,8 @@ class LookVideoEffect(table: Bitmap, params: Map<String, Any?>) : ShaderVideoEff
         private fun tableOf(assets: AssetManager, look: Look): Bitmap = tables.getOrPut(look) {
             val key = FlutterInjector.instance().flutterLoader()
                 .getLookupKeyForAsset("assets/looks/${look.asset}.png")
-            val options = BitmapFactory.Options().apply {
-                inPreferredConfig = Bitmap.Config.ARGB_8888
-                inScaled = false
-            }
             assets.open(key).use { stream ->
-                checkNotNull(BitmapFactory.decodeStream(stream, null, options)) {
+                checkNotNull(BitmapFactory.decodeStream(stream, null, decodeOptions())) {
                     "Could not decode the table of $look"
                 }
             }
@@ -139,5 +182,29 @@ void main() {
   gl_FragColor = vec4(mix(color, lookUp(color), uIntensity), 1.0);
 }
 """
+    }
+}
+
+/**
+ * What [read] made of the files asked for last: only [capacity] of them, as any
+ * number of looks can be loaded from the effect catalog.
+ */
+internal class LookTableFileCache<T : Any>(
+    private val capacity: Int = 8,
+    private val read: (String) -> T?,
+) {
+    private val tables = LinkedHashMap<String, T>(capacity, 0.75f, true)
+
+    /**
+     * The table at [path], read when it is not among the last ones, or null
+     * when it cannot be read, which the next call tries again.
+     */
+    @Synchronized
+    fun get(path: String): T? {
+        tables[path]?.let { return it }
+        val table = read(path) ?: return null
+        tables[path] = table
+        if (tables.size > capacity) tables.remove(tables.keys.first())
+        return table
     }
 }

@@ -4436,6 +4436,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get authPasswordTooShort => 'パスワードは8文字以上にしてね';
 
   @override
+  String get authPasswordTooWeak =>
+      'このパスワードは簡単に推測されてしまいます。8文字以上にして、よくあるパスワードは避けてください。';
+
+  @override
   String get authPasswordResetSuccess => 'パスワードをリセットしたよ。ログインしてね。';
 
   @override
@@ -6168,6 +6172,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get seriesSaveVideoFailed => 'シリーズを1本の動画として保存できませんでした。もう一度お試しください。';
 
   @override
+  String get seriesEditVideoAction => '保存する前に編集';
+
+  @override
+  String get seriesEditVideoPreparing => 'エピソードを準備しています';
+
+  @override
+  String get seriesEditVideoFailed => 'シリーズをエディタで開けませんでした。もう一度お試しください。';
+
+  @override
   String get seriesDeleteAction => 'シリーズを削除';
 
   @override
@@ -7527,6 +7540,16 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoMetadataAnimatedStickersMissingUseStill => '静止版を使う';
+
+  @override
+  String get videoMetadataLooksMissingTitle => 'エフェクトをダウンロードできなかったよ';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'この動画のエフェクトをダウンロードできなかったよ。もう一回試すか、エフェクトなしで続けてね。';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'エフェクトなしで続ける';
 
   @override
   String get videoMetadataGenerationFailed => '生成に失敗しました';
@@ -10012,9 +10035,6 @@ class AppLocalizationsJa extends AppLocalizations {
       '動画の最初のフレームを表示します。そこで終えると、ループが途切れずにつながります。';
 
   @override
-  String get videoRecorderRailGridLabel => 'グリッド';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'デュアルカメラ';
 
   @override
@@ -10034,6 +10054,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'ファインダー';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'グリッド';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint => '画面を3分割する線を表示します';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => '水準器';
@@ -10977,6 +11003,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => '雲の大きさ';
 
   @override
+  String get videoEditorEffectShapePetalSize => '花びらの大きさ';
+
+  @override
   String get videoEditorEffectFadeIn => 'フェードイン';
 
   @override
@@ -11103,6 +11132,21 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectGhosts => 'おばけ';
 
   @override
+  String get videoEditorEffectEndlessZoom => '無限ズーム';
+
+  @override
+  String get videoEditorEffectZoetrope => 'ゾートロープ';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => '落書きノート';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'ハートの玉ボケ';
+
+  @override
+  String get videoEditorEffectConfettiCannon => '紙吹雪キャノン';
+
+  @override
   String get videoEditorEffectScratchOff => 'スクラッチで削る';
 
   @override
@@ -11119,6 +11163,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => '雲に包まれる';
+
+  @override
+  String get videoEditorEffectPetalsAway => '舞い散る花びら';
+
+  @override
+  String get videoEditorEffectRosePetals => 'バラの花びら';
 
   @override
   String get videoEditorFilterCategoryNatural => 'ナチュラル';
@@ -13395,6 +13445,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorTransitionWave => '水の波紋';
 
   @override
+  String get videoEditorTransitionSmoke => '煙';
+
+  @override
   String get videoEditorTransitionButtonSemanticLabel => 'トランジションを編集';
 
   @override
@@ -13538,7 +13591,28 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorLoopFailed => 'ループを確認できませんでした。もう一度お試しください。';
 
   @override
-  String get videoEditorLoopNoMatch => 'このループは改善できませんでした';
+  String get videoEditorLoopUnavailableTitle => 'このループは揃えられません';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      '「ループを揃える」は動画の終わりを始まりに合わせて、つなぎ目が目立たないように繰り返します。';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'この動画は最後の画と最初の画が違いすぎます。動画が始まりと同じような画で終わると、うまくいきやすくなります。';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'トランジション、速度カーブ、マスク、キーフレーム、写真、ストップモーションを使っていない、シンプルな動画クリップが必要です。';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return '$seconds秒までの動画でのみ使えます。';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      '直前の編集をまだ処理しています。少し待ってからもう一度お試しください。';
 
   @override
   String get videoEditorKeyframeEffect => 'エフェクト';
@@ -13715,6 +13789,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return '$namesのアニメーションをダウンロードできなかったよ。';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'この動画のエフェクトをダウンロードできなかったよ。プレビューはエフェクトなしで再生するね。';
+
+  @override
+  String get videoEditorLookBlocked => 'この動画のエフェクトはもう使えないから、表示されないよ。';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'この動画のエフェクトはこのデバイスでは使えないから、表示されないよ。';
 
   @override
   String get videoEditorStickersStill => '静止';
@@ -16545,6 +16630,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks => 'サポーターになると、動画やチャットで使えるステッカーパックが増えます。';
+
+  @override
   String get supporterJoinLabel => 'サポーターになる';
 
   @override
@@ -16787,6 +16875,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel => '投稿の詳細に進む';
+
+  @override
+  String get videoEditorWatermarkLabel => 'ウォーターマーク';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {
@@ -19589,24 +19680,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get cameraTipsQuickTipEditorEffects =>
       'エフェクト、フィルター、色調整を組み合わせてループに独自の雰囲気を出せます。';
-
-  @override
-  String get videoRecorderModeHintCapture => 'サウンドやエフェクト付きのマルチクリップ撮影';
-
-  @override
-  String get videoRecorderModeHintStopMotion => '1コマずつ撮影してアニメを作成';
-
-  @override
-  String get videoRecorderModeHintTogether => '友だちと分割画面のループを撮影';
-
-  @override
-  String get videoRecorderModeHintClassic => '画面のどこでも長押しで正方形の6秒ループ';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds => '最大1分撮影してシリーズとして投稿';
-
-  @override
-  String get videoRecorderModeHintUpload => 'Divineの動画がアプリ内撮影のみの理由';
 
   @override
   String get videoRecorderShutterHintCapture => 'タップまたは長押しで撮影';

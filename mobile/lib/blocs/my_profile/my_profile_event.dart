@@ -14,9 +14,10 @@ sealed class MyProfileEvent extends Equatable {
 /// Event triggered to load the current user's profile for editing.
 ///
 /// Used by the own-profile editors (Edit Profile and the NIP-05 settings) for
-/// one-shot loading: the cached profile first, then
-/// [ProfileReader.readProfileForEditing], which the editors seed their fields
-/// from.
+/// one-shot loading: the cached profile first, then what
+/// [ProfileReader.readProfileForEditing] answers. That can be two profiles, an
+/// early one and the final one, and the editors refresh the fields the user has
+/// not touched from the second.
 final class MyProfileLoadRequested extends MyProfileEvent {
   const MyProfileLoadRequested();
 }

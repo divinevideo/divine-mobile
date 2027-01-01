@@ -313,6 +313,102 @@ void main() {
         await client.finish('b');
       },
     );
+
+    group('outlook', () {
+      // 3 s at 30 fps, as `frame` draws each picture.
+      Future<(LoopRepairOutlook, LoopAnalysis, SceneBackend)> look(
+        Uint8List Function(int index) frame, {
+        int framesPerSecond = 30,
+      }) async {
+        final backend = SceneBackend(frame, framesPerSecond: framesPerSecond);
+        final client = NativeLoopAlignmentClient(backend: backend);
+        const limits = LoopAlignmentLimits();
+        final outlook = await client.outlook(backend.input, limits, 'look');
+        await client.finish('look');
+        final ranges = [...backend.ranges];
+        final analysis = await client.analyze(
+          backend.input,
+          limits,
+          'full',
+          (_) {},
+        );
+        await client.finish('full');
+        backend.ranges
+          ..clear()
+          ..addAll(ranges);
+        return (outlook, analysis, backend);
+      }
+
+      test('reads only the start and the end of the video', () async {
+        final (_, _, backend) = await look((_) => picture());
+
+        expect(backend.ranges, [
+          (Duration.zero, const Duration(milliseconds: 300)),
+          (const Duration(milliseconds: 2500), const Duration(seconds: 3)),
+        ]);
+      });
+
+      test('rules out an end that shows another picture', () async {
+        final (outlook, analysis, _) = await look(
+          (i) => picture(isOther: i >= 45),
+        );
+
+        expect(outlook, LoopRepairOutlook.noMatch);
+        expect(analysis.candidates, isEmpty);
+        expect(analysis.alreadySmooth, isFalse);
+      });
+
+      test('rules out a still camera whose subject ends elsewhere', () async {
+        final (outlook, analysis, _) = await look(
+          (i) => picture(subjectX: 20 + i),
+        );
+
+        expect(outlook, LoopRepairOutlook.noMatch);
+        expect(analysis.endpointRegistration, isNotNull);
+        expect(analysis.candidates, isEmpty);
+        expect(analysis.alreadySmooth, isFalse);
+      });
+
+      test('knows a video that loops smoothly already', () async {
+        final (outlook, analysis, _) = await look((_) => picture());
+
+        expect(outlook, LoopRepairOutlook.alreadySmooth);
+        expect(analysis.alreadySmooth, isTrue);
+      });
+
+      test('leaves a drifted camera to the repair', () async {
+        final (outlook, analysis, _) = await look(
+          (i) => picture(shift: 4 * i / 89),
+        );
+
+        expect(outlook, LoopRepairOutlook.possible);
+        expect(
+          analysis.candidates.map((plan) => plan.kind),
+          contains(LoopAlignmentKind.aligned),
+        );
+      });
+
+      test('leaves an end that only a cut can fix to the repair', () async {
+        final (outlook, analysis, _) = await look(
+          (i) => picture(isOther: i >= 87),
+        );
+
+        expect(outlook, LoopRepairOutlook.possible);
+        expect(
+          analysis.candidates.map((plan) => plan.kind),
+          contains(LoopAlignmentKind.trimOnly),
+        );
+      });
+
+      test('does not judge an end with too few pictures', () async {
+        final (outlook, _, _) = await look(
+          (_) => picture(),
+          framesPerSecond: 5,
+        );
+
+        expect(outlook, LoopRepairOutlook.possible);
+      });
+    });
   });
 }
 
@@ -474,3 +570,71 @@ LoopAlignmentPlan repairPlan() => LoopAlignmentPlan(
   predictedScores: const LoopSeamScores(difference: 0, motion: 0),
   baselineScores: const LoopSeamScores(difference: .05, motion: 0),
 );
+
+/// An upright 180x320 picture with texture everywhere: [isOther] draws another
+/// texture, [shift] pans it and [subjectX] puts a bright block into it.
+Uint8List picture({bool isOther = false, double shift = 0, int? subjectX}) {
+  final pixels = Uint8List(180 * 320);
+  final grain = isOther ? 1.7 : 1.0;
+  for (var y = 0; y < 320; y++) {
+    for (var x = 0; x < 180; x++) {
+      final u = (x - shift) * grain;
+      final v = y / grain;
+      final isSubject =
+          subjectX != null &&
+          x >= subjectX &&
+          x < subjectX + 50 &&
+          y >= 100 &&
+          y < 220;
+      pixels[y * 180 + x] = isSubject
+          ? 250
+          : (100 +
+                    26 * math.sin(u * .43 + v * .11) +
+                    23 * math.cos(v * .37 - u * .09) +
+                    21 * math.sin(u * .17 + v * .23) +
+                    17 * math.cos(u * .61 - v * .41))
+                .round()
+                .clamp(0, 255);
+    }
+  }
+  return pixels;
+}
+
+/// Serves three seconds of drawn pictures for the range asked for.
+class SceneBackend extends FakeBackend {
+  SceneBackend(this.frame, {required this.framesPerSecond});
+  final Uint8List Function(int index) frame;
+  final int framesPerSecond;
+  final ranges = <(Duration, Duration)>[];
+
+  LoopRepairInput get input => LoopRepairInput(
+    clips: const [
+      LoopClipInput(
+        clipId: 'a',
+        path: '/source.mp4',
+        sourceStart: Duration.zero,
+        sourceEnd: Duration(seconds: 3),
+        speed: 1,
+        width: 180,
+        height: 320,
+      ),
+    ],
+    revision: 'a',
+  );
+
+  @override
+  Stream<LumaFrame> decode(LumaFrameConfigs c) async* {
+    ranges.add((c.startTime!, c.endTime!));
+    for (var i = 0; i < 3 * framesPerSecond; i++) {
+      final time = Duration(microseconds: (i * 1e6 / framesPerSecond).round());
+      if (time < c.startTime! || time >= c.endTime!) continue;
+      yield LumaFrame(
+        time: time,
+        width: 180,
+        height: 320,
+        bytes: frame(i),
+        progress: 0,
+      );
+    }
+  }
+}

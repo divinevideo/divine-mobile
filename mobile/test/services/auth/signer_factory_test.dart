@@ -17,6 +17,7 @@ import 'package:openvine/services/auth/signer_factory.dart';
 import 'package:openvine/services/local_key_signer.dart';
 import 'package:openvine/services/nip07_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 class _MockAndroidNostrSigner extends Mock implements AndroidNostrSigner {}
 
@@ -237,6 +238,29 @@ void main() {
             expect(result, isNull);
           }
           verifyNever(() => remote.signEvent(any()));
+        },
+      );
+
+      test(
+        'noninteractive skip for a bunker is one line that is not an error',
+        () async {
+          await LogCaptureService().clearAllLogs();
+
+          await SignerFactory().createAndSignEvent(
+            identity: BunkerNostrIdentity(
+              pubkey: testPublicKey,
+              remoteSigner: _MockNostrSigner(),
+            ),
+            authSource: AuthenticationSource.bunker,
+            kind: 27235,
+            content: '',
+            allowUserInteraction: false,
+          );
+
+          final lines = LogCaptureService().getRecentLogs(
+            minLevel: LogLevel.info,
+          );
+          expect(lines.map((line) => line.level), [LogLevel.info]);
         },
       );
 

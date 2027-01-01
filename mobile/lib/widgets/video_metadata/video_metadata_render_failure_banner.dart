@@ -47,7 +47,8 @@ class VideoMetadataRenderFailureBanner extends ConsumerWidget {
 
 /// The copy for [reason].
 ///
-/// A full disk, a sound or an animated sticker that could not be fetched and
+/// A full disk, a sound, an animated sticker or a look that could not be
+/// fetched and
 /// more detached clips than the device can decode each change what the user is
 /// told, because the remedy differs: free up space, get back on the network
 /// and retry, or put some clips back on the timeline. Everything else gets the
@@ -60,6 +61,8 @@ String _message(AppLocalizations l10n, VideoRenderFailureReason? reason) =>
         l10n.publishErrorServerUnreachable,
       VideoRenderFailureReason.stickerUnavailable =>
         l10n.videoMetadataAnimatedStickersMissingTitle,
+      VideoRenderFailureReason.lookUnavailable =>
+        l10n.videoMetadataLooksMissingTitle,
       VideoRenderFailureReason.tooManyDetachedClips =>
         l10n.publishErrorTooManyDetachedClips,
       _ => l10n.videoMetadataGenerationFailed,

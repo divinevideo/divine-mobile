@@ -4750,6 +4750,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get authPasswordTooShort => 'A senha deve ter pelo menos 8 caracteres';
 
   @override
+  String get authPasswordTooWeak =>
+      'Essa senha é fácil demais de adivinhar. Use pelo menos 8 caracteres e evite senhas comuns.';
+
+  @override
   String get authPasswordResetSuccess =>
       'Senha redefinida com sucesso. Faça login.';
 
@@ -6591,6 +6595,16 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível salvar sua série como um só vídeo. Tente novamente.';
 
   @override
+  String get seriesEditVideoAction => 'Editar antes de salvar';
+
+  @override
+  String get seriesEditVideoPreparing => 'Preparando seus episódios';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'Não foi possível abrir sua série no editor. Tente novamente.';
+
+  @override
   String get seriesDeleteAction => 'Excluir série';
 
   @override
@@ -7999,6 +8013,16 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get videoMetadataAnimatedStickersMissingUseStill =>
       'Usar versão estática';
+
+  @override
+  String get videoMetadataLooksMissingTitle => 'O efeito não foi baixado';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'Não foi possível baixar um efeito deste vídeo. Tente novamente ou continue sem ele.';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'Continuar sem o efeito';
 
   @override
   String get videoMetadataGenerationFailed => 'Falha na geração';
@@ -10627,9 +10651,6 @@ class AppLocalizationsPt extends AppLocalizations {
       'Veja o primeiro quadro do seu vídeo e termine nele para um loop sem cortes.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Grade';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Câmera dupla';
 
   @override
@@ -10650,6 +10671,13 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Visor';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Grade';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Mostra linhas que dividem a imagem em terços';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Nível';
@@ -11612,6 +11640,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => 'Tamanho das nuvens';
 
   @override
+  String get videoEditorEffectShapePetalSize => 'Tamanho das pétalas';
+
+  @override
   String get videoEditorEffectFadeIn => 'Fade de entrada';
 
   @override
@@ -11738,6 +11769,21 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoEditorEffectGhosts => 'Fantasmas';
 
   @override
+  String get videoEditorEffectEndlessZoom => 'Zoom infinito';
+
+  @override
+  String get videoEditorEffectZoetrope => 'Zootrópio';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => 'Caderno de rabiscos';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'Bokeh de corações';
+
+  @override
+  String get videoEditorEffectConfettiCannon => 'Canhão de confete';
+
+  @override
   String get videoEditorEffectScratchOff => 'Raspar';
 
   @override
@@ -11754,6 +11800,12 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => 'Nuvens se fechando';
+
+  @override
+  String get videoEditorEffectPetalsAway => 'Pétalas ao vento';
+
+  @override
+  String get videoEditorEffectRosePetals => 'Pétalas de rosa';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';
@@ -14139,6 +14191,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoEditorTransitionWave => 'Onda de água';
 
   @override
+  String get videoEditorTransitionSmoke => 'Fumaça';
+
+  @override
   String get videoEditorTransitionButtonSemanticLabel => 'Editar transição';
 
   @override
@@ -14295,7 +14350,28 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível verificar o loop. Tente de novo.';
 
   @override
-  String get videoEditorLoopNoMatch => 'Não foi possível melhorar este loop';
+  String get videoEditorLoopUnavailableTitle => 'Não dá para alinhar este loop';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Alinhar loop faz o fim do seu vídeo combinar com o início, para ele se repetir sem um salto visível.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Aqui, a última imagem é diferente demais da primeira. Funciona melhor quando o vídeo termina como começou.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'É preciso usar clipes de vídeo simples, sem transições, curvas de velocidade, máscaras, quadros-chave, fotos ou stop motion.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Só funciona com vídeos de até $seconds segundos.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Sua última edição ainda está sendo processada. Tente de novo daqui a pouco.';
 
   @override
   String get videoEditorKeyframeEffect => 'Efeito';
@@ -14479,6 +14555,18 @@ class AppLocalizationsPt extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return 'Não foi possível baixar a animação de $names.';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'Não foi possível baixar um efeito deste vídeo. A prévia toca sem ele.';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'Um efeito deste vídeo não está mais disponível e não vai aparecer.';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'Um efeito deste vídeo não funciona neste aparelho e não vai aparecer.';
 
   @override
   String get videoEditorStickersStill => 'Estáticos';
@@ -17524,6 +17612,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks =>
+      'Apoiadores desbloqueiam pacotes extras de stickers para vídeos e conversas.';
+
+  @override
   String get supporterJoinLabel => 'Apoiar o Divine';
 
   @override
@@ -17788,6 +17880,9 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'Continuar para os detalhes da publicação';
+
+  @override
+  String get videoEditorWatermarkLabel => 'Marca d\'água';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {
@@ -20730,29 +20825,6 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get cameraTipsQuickTipEditorEffects =>
       'Combine efeitos visuais, filtros ou ajustes de cor para dar seu estilo ao loop.';
-
-  @override
-  String get videoRecorderModeHintCapture => 'Vários clipes com sons e efeitos';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'Capture animação quadro a quadro';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Grave um loop em tela dividida com amigos';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Segure em qualquer lugar para loops quadrados de 6s';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Grave até um minuto e publique como série';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Por que os vídeos do Divine são gravados no app';
 
   @override
   String get videoRecorderShutterHintCapture => 'Toque ou segure para filmar';

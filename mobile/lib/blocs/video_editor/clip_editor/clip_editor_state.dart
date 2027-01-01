@@ -11,6 +11,7 @@ class ClipEditorState extends Equatable {
   const ClipEditorState({
     this.clips = const [],
     this.maxOutputDuration = VideoEditorConstants.maxDuration,
+    this.savesOnly = false,
     this.seriesCuts = const [],
     this.seriesCutsRevision = 0,
     this.currentClipIndex = 0,
@@ -94,9 +95,18 @@ class ClipEditorState extends Equatable {
   final List<DivineVideoClip> clips;
 
   /// Where the export of this session stops: one video's
-  /// [VideoEditorConstants.maxDuration], or a 60s recording's minute, which
-  /// is posted as a series of parts.
+  /// [VideoEditorConstants.maxDuration], a 60s recording's minute, which is
+  /// posted as a series of parts, or the length of a published series that is
+  /// made into one video.
   final Duration maxOutputDuration;
+
+  /// Whether the session's video is only saved or shared, never posted; see
+  /// `ClipManagerState.savesOnly`.
+  final bool savesOnly;
+
+  /// Whether the session's video is posted as a series of parts.
+  bool get postsAsSeries =>
+      !savesOnly && maxOutputDuration > VideoEditorConstants.maxDuration;
 
   /// Where the user cut this session's series into parts, as positions in
   /// the rendered video; empty cuts it every
@@ -547,13 +557,17 @@ class ClipEditorState extends Equatable {
     return clip.canBoomerang && !clip.hasPendingCaptureChromaKey;
   }
 
-  /// Whether the loop can be aligned: a video as long as one post, with no
-  /// other edit running.
-  bool get canAlignLoop =>
-      clips.isNotEmpty &&
-      !hasPendingClipOperation &&
-      (maxOutputDuration <= VideoEditorConstants.maxDuration ||
-          totalDuration <= VideoEditorConstants.maxDuration);
+  /// Why the loop cannot be aligned whatever its pictures show, or `null` for
+  /// a video as long as one post with no other edit running.
+  LoopUnavailableReason? get loopUnavailableReason {
+    if (hasPendingClipOperation) return .busy;
+    if (clips.isEmpty) return .unsupported;
+    if (maxOutputDuration > VideoEditorConstants.maxDuration &&
+        totalDuration > VideoEditorConstants.maxDuration) {
+      return .tooLong;
+    }
+    return null;
+  }
 
   /// Whether [clip] can be split at [position], measured from its trimmed
   /// start. A still has nothing to split, and neither half may be too short.
@@ -590,6 +604,7 @@ class ClipEditorState extends Equatable {
   ClipEditorState copyWith({
     List<DivineVideoClip>? clips,
     Duration? maxOutputDuration,
+    bool? savesOnly,
     List<Duration>? seriesCuts,
     int? seriesCutsRevision,
     int? currentClipIndex,
@@ -694,6 +709,7 @@ class ClipEditorState extends Equatable {
     return ClipEditorState(
       clips: clips ?? this.clips,
       maxOutputDuration: maxOutputDuration ?? this.maxOutputDuration,
+      savesOnly: savesOnly ?? this.savesOnly,
       seriesCuts: seriesCuts ?? this.seriesCuts,
       seriesCutsRevision: seriesCutsRevision ?? this.seriesCutsRevision,
       currentClipIndex: currentClipIndex ?? this.currentClipIndex,
@@ -848,6 +864,7 @@ class ClipEditorState extends Equatable {
   List<Object?> get props => [
     clips,
     maxOutputDuration,
+    savesOnly,
     seriesCuts,
     seriesCutsRevision,
     currentClipIndex,

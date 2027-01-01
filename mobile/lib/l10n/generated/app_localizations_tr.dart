@@ -4644,6 +4644,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get authPasswordTooShort => 'Parola en az 8 karakter olmalı';
 
   @override
+  String get authPasswordTooWeak =>
+      'Bu parolayı tahmin etmek çok kolay. En az 8 karakter kullan ve yaygın parolalardan kaçın.';
+
+  @override
   String get authPasswordResetSuccess =>
       'Parola sıfırlama başarılı. Lütfen giriş yap.';
 
@@ -6471,6 +6475,16 @@ class AppLocalizationsTr extends AppLocalizations {
       'Serin tek video olarak kaydedilemedi. Tekrar dene.';
 
   @override
+  String get seriesEditVideoAction => 'Kaydetmeden önce düzenle';
+
+  @override
+  String get seriesEditVideoPreparing => 'Bölümlerin hazırlanıyor';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'Serin düzenleyicide açılamadı. Tekrar dene.';
+
+  @override
   String get seriesDeleteAction => 'Seriyi sil';
 
   @override
@@ -7859,6 +7873,16 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoMetadataAnimatedStickersMissingUseStill =>
       'Sabit sürümü kullan';
+
+  @override
+  String get videoMetadataLooksMissingTitle => 'Efekt indirilemedi';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'Bu videodaki bir efekti indiremedik. Tekrar dene veya onsuz devam et.';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'Efekt olmadan devam et';
 
   @override
   String get videoMetadataGenerationFailed => 'Oluşturma başarısız';
@@ -10434,9 +10458,6 @@ class AppLocalizationsTr extends AppLocalizations {
       'Videonun ilk karesini gör, kesintisiz bir döngü için onunla bitir.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Izgara';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Çift kamera';
 
   @override
@@ -10456,6 +10477,13 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Vizör';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Izgara';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Görüntüyü üçe bölen çizgiler gösterir';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Su terazisi';
@@ -11410,6 +11438,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => 'Bulut Boyutu';
 
   @override
+  String get videoEditorEffectShapePetalSize => 'Yaprak Boyutu';
+
+  @override
   String get videoEditorEffectFadeIn => 'Belirme';
 
   @override
@@ -11536,6 +11567,21 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectGhosts => 'Hayaletler';
 
   @override
+  String get videoEditorEffectEndlessZoom => 'Sonsuz Zoom';
+
+  @override
+  String get videoEditorEffectZoetrope => 'Zoetrop';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => 'Karalama Defteri';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'Kalpli Bokeh';
+
+  @override
+  String get videoEditorEffectConfettiCannon => 'Konfeti Topu';
+
+  @override
   String get videoEditorEffectScratchOff => 'Kazıyarak Aç';
 
   @override
@@ -11552,6 +11598,12 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => 'Bulutlar Kapanıyor';
+
+  @override
+  String get videoEditorEffectPetalsAway => 'Uçuşan Yapraklar';
+
+  @override
+  String get videoEditorEffectRosePetals => 'Gül Yaprakları';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Doğal';
@@ -13922,6 +13974,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorTransitionWave => 'Su Dalgası';
 
   @override
+  String get videoEditorTransitionSmoke => 'Duman';
+
+  @override
   String get videoEditorTransitionButtonSemanticLabel => 'Geçişi düzenle';
 
   @override
@@ -14077,7 +14132,28 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorLoopFailed => 'Döngü kontrol edilemedi. Tekrar dene.';
 
   @override
-  String get videoEditorLoopNoMatch => 'Bu döngü iyileştirilemedi';
+  String get videoEditorLoopUnavailableTitle => 'Bu döngü hizalanamıyor';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Döngüyü hizala, videonun sonunu başıyla eşleştirir; böylece video gözle görülür bir sıçrama olmadan tekrarlanır.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Burada son görüntü ilkinden çok farklı. Video başladığı gibi bittiğinde en iyi sonucu verir.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Geçiş, hız eğrisi, maske, ana kare, fotoğraf ya da stop motion içermeyen sade video klipleri gerekir.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Yalnızca en fazla $seconds saniyelik videolarda çalışır.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Son düzenlemen hâlâ işleniyor. Birazdan tekrar dene.';
 
   @override
   String get videoEditorKeyframeEffect => 'Efekt';
@@ -14258,6 +14334,18 @@ class AppLocalizationsTr extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return 'Şunun animasyonunu indiremedik: $names.';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'Bu videodaki bir efekti indiremedik. Önizleme onsuz oynatılıyor.';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'Bu videodaki bir efekt artık kullanılamıyor ve gösterilmeyecek.';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'Bu videodaki bir efekt bu cihazda çalışmıyor ve gösterilmeyecek.';
 
   @override
   String get videoEditorStickersStill => 'Sabit';
@@ -17242,6 +17330,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks =>
+      'Destekçiler videolarda ve sohbetlerde ek çıkartma paketleri kullanabilir.';
+
+  @override
   String get supporterJoinLabel => 'Destekçi ol';
 
   @override
@@ -17501,6 +17593,9 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'Gönderi ayrıntılarına devam et';
+
+  @override
+  String get videoEditorWatermarkLabel => 'Filigran';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {
@@ -20405,29 +20500,6 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get cameraTipsQuickTipEditorEffects =>
       'Döngüne özgün bir görünüm kazandırmak için görsel efektleri, filtreleri veya renk ayarlarını birleştir.';
-
-  @override
-  String get videoRecorderModeHintCapture =>
-      'Ses ve efektlerle çoklu klip çekimi';
-
-  @override
-  String get videoRecorderModeHintStopMotion => 'Kare kare animasyon yakala';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Arkadaşlarla bölünmüş ekran döngüsü çek';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Kare 6 sn döngüler için herhangi bir yere basılı tut';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Bir dakikaya kadar çek, seri olarak paylaşılır';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Divine videoları neden uygulama içinde çekilir';
 
   @override
   String get videoRecorderShutterHintCapture =>

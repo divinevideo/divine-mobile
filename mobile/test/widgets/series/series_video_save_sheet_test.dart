@@ -1,11 +1,12 @@
 // ABOUTME: Widget tests for the sheets that save a series as one video: the
-// ABOUTME: choice of watermark, the progress, and every way a save can end.
+// ABOUTME: choice of watermark or editor, the progress, and how a save ends.
 
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -15,7 +16,10 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/list_providers.dart';
 import 'package:openvine/providers/series_video_save_provider.dart';
 import 'package:openvine/services/gallery_save_service.dart';
+import 'package:openvine/services/series_episode_files.dart';
+import 'package:openvine/services/series_video_edit_service.dart';
 import 'package:openvine/services/series_video_save_service.dart';
+import 'package:openvine/widgets/series/series_video_edit_sheet.dart';
 import 'package:openvine/widgets/series/series_video_save_sheet.dart';
 
 import '../../helpers/test_provider_overrides.dart';
@@ -26,6 +30,9 @@ class _MockSeriesVideoSaveCubit extends MockCubit<SeriesVideoSaveState>
 
 class _MockSeriesVideoSaveService extends Mock
     implements SeriesVideoSaveService {}
+
+class _MockSeriesVideoEditService extends Mock
+    implements SeriesVideoEditService {}
 
 void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
@@ -172,6 +179,7 @@ void main() {
     const listId = 'series-id';
 
     late _MockSeriesVideoSaveService service;
+    late _MockSeriesVideoEditService editService;
 
     VideoEvent episode(int number) => VideoEvent(
       id: '$number' * 64,
@@ -199,6 +207,7 @@ void main() {
 
     setUp(() {
       service = _MockSeriesVideoSaveService();
+      editService = _MockSeriesVideoEditService();
       when(() => service.cancel(any())).thenAnswer((_) async {});
       when(
         () => service.saveToGallery(any()),
@@ -227,13 +236,15 @@ void main() {
               listId,
             ).overrideWith((ref) => episodes),
             seriesVideoSaveServiceProvider.overrideWithValue(service),
+            seriesVideoEditServiceProvider.overrideWithValue(editService),
           ],
-          home: Builder(
-            builder: (context) => Scaffold(
+          home: Consumer(
+            builder: (context, ref, _) => Scaffold(
               body: GestureDetector(
                 onTap: () => unawaited(
                   showSeriesVideoSaveSheet(
                     context,
+                    ref,
                     series: series,
                     listId: listId,
                   ),
@@ -293,6 +304,53 @@ void main() {
         ),
       ).captured.single;
       expect(watermarkText, contains('Creator'));
+    });
+
+    testWidgets('prepares them for the editor under the name of the series, '
+        'and Cancel stops that', (tester) async {
+      final created = Completer<String>();
+      when(
+        () => editService.createDraft(
+          episodes: any(named: 'episodes'),
+          title: any(named: 'title'),
+          watermarkText: any(named: 'watermarkText'),
+          taskId: any(named: 'taskId'),
+          onDownloaded: any(named: 'onDownloaded'),
+          onPrepared: any(named: 'onPrepared'),
+          isCancelled: any(named: 'isCancelled'),
+        ),
+      ).thenAnswer((_) => created.future);
+      when(() => editService.cancel(any())).thenAnswer((_) async {});
+      await openSheet(tester, episodes: Stream.value(all));
+
+      await tester.tap(find.text(l10n.seriesEditVideoAction));
+      await tester.pumpAndSettle();
+
+      final watermarkText = verify(
+        () => editService.createDraft(
+          episodes: all,
+          title: 'Road trip',
+          watermarkText: captureAny(named: 'watermarkText'),
+          taskId: any(named: 'taskId'),
+          onDownloaded: any(named: 'onDownloaded'),
+          onPrepared: any(named: 'onPrepared'),
+          isCancelled: any(named: 'isCancelled'),
+        ),
+      ).captured.single;
+      expect(watermarkText, contains('Creator'));
+      expect(
+        find.text(l10n.seriesSaveVideoDownloading('0', '3')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text(l10n.commonCancel));
+      await tester.pumpAndSettle();
+      created.completeError(const SeriesVideoCancelledException());
+      await tester.pump();
+
+      expect(find.byType(SeriesVideoEditView), findsNothing);
+      verify(() => editService.cancel(any())).called(1);
+      verifyNever(() => editService.discardIfUntouched(any()));
     });
 
     testWidgets('says which episodes the video leaves out', (tester) async {

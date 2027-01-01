@@ -1,14 +1,20 @@
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:effect_catalog_repository/effect_catalog_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:models/models.dart' as model show AspectRatio;
 import 'package:openvine/blocs/video_editor/audio_visualizer/video_editor_audio_visualizer_cubit.dart';
+import 'package:openvine/blocs/video_editor/effect_catalog/effect_catalog_cubit.dart';
 import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/clip_manager_state.dart';
+import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
@@ -16,14 +22,42 @@ import 'package:openvine/models/video_editor/effect_style.dart';
 import 'package:openvine/models/video_editor/handheld_sway.dart';
 import 'package:openvine/models/video_editor/heartbeat_pulse.dart';
 import 'package:openvine/models/video_editor/ready_made_effect_style.dart';
+import 'package:openvine/models/video_editor/remote_look.dart';
+import 'package:openvine/models/video_editor/remote_shader.dart';
 import 'package:openvine/models/video_editor/slow_zoom.dart';
+import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/repositories/effect_shortcuts_repository.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect_settings_panel.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_bottom_bar.dart';
 import 'package:openvine/widgets/video_editor/video_editor_category_picker.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
-    show VideoEffectPreview, VideoEffectType;
+    show EditorVideo, VideoEffectPreview, VideoEffectType;
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../helpers/fake_effect_catalog.dart';
+import '../../../helpers/image_picker_stub.dart';
+
+/// One clip whose thumbnail is at [thumbnailPath].
+class _Clip extends ClipManagerNotifier {
+  _Clip(this.thumbnailPath);
+
+  final String thumbnailPath;
+
+  @override
+  ClipManagerState build() => ClipManagerState(
+    clips: [
+      DivineVideoClip(
+        id: 'clip',
+        video: EditorVideo.file('/no/such/clip.mp4'),
+        duration: const Duration(seconds: 3),
+        recordedAt: DateTime(2026, 12, 2),
+        thumbnailPath: thumbnailPath,
+        targetAspectRatio: model.AspectRatio.vertical,
+        originalAspectRatio: 9 / 16,
+      ),
+    ],
+  );
+}
 
 void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
@@ -32,8 +66,17 @@ void main() {
     late VideoEditorEffectsCubit cubit;
     late EffectShortcutsCubit shortcuts;
     late VideoEditorAudioVisualizerCubit visualizer;
+    late FakeEffectCatalog effectCatalog;
+    late FakeShaderCheck shaderCheck;
+    late EffectCatalogCubit catalogCubit;
 
     setUp(() async {
+      effectCatalog = FakeEffectCatalog();
+      shaderCheck = FakeShaderCheck();
+      catalogCubit = EffectCatalogCubit(
+        repository: effectCatalog,
+        shaderCheck: shaderCheck,
+      );
       cubit = VideoEditorEffectsCubit()..startEditing();
       visualizer = VideoEditorAudioVisualizerCubit();
       SharedPreferences.setMockInitialValues({});
@@ -47,6 +90,7 @@ void main() {
       await cubit.close();
       await shortcuts.close();
       await visualizer.close();
+      await catalogCubit.close();
     });
 
     /// [navigationBarHeight] is the system navigation bar the bar reaches
@@ -56,8 +100,13 @@ void main() {
       double textScale = 1,
       double navigationBarHeight = 0,
       bool reduceMotion = false,
+      String? thumbnailPath,
     }) {
       return ProviderScope(
+        overrides: [
+          if (thumbnailPath != null)
+            clipManagerProvider.overrideWith(() => _Clip(thumbnailPath)),
+        ],
         child: MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -76,6 +125,7 @@ void main() {
                       BlocProvider.value(value: cubit),
                       BlocProvider.value(value: shortcuts),
                       BlocProvider.value(value: visualizer),
+                      BlocProvider.value(value: catalogCubit),
                     ],
                     child: const VideoEditorEffectsBottomBar(),
                   ),
@@ -647,6 +697,237 @@ void main() {
         await tester.pumpAndSettle();
         expect(cubit.state.switchedOff, isEmpty);
         expect(checks(), findsOneWidget);
+      });
+    });
+
+    group('the looks of the effect catalog', () {
+      const sunset = EditorEffectType.custom('divine.remoteLook.sunset');
+
+      /// The names of the tiles in the grid, further down included.
+      Future<List<String>> looksShown(WidgetTester tester) async {
+        await tapTab(tester, EditorEffectCategory.looks);
+        final shown = <String>{};
+        for (var i = 0; i < 6; i++) {
+          shown.addAll(
+            tester
+                .widgetList<VideoEditorCategoryPickerTile>(
+                  find.descendant(
+                    of: find.byType(SliverGrid),
+                    matching: find.byType(VideoEditorCategoryPickerTile),
+                  ),
+                )
+                .map((tile) => tile.label),
+          );
+          await scrollGridBy(tester, -60);
+        }
+        return shown.toList();
+      }
+
+      Future<void> showCatalog(List<CatalogLook> looks) {
+        effectCatalog.stored = EffectCatalog(revision: 1, looks: looks);
+        return catalogCubit.loadStored();
+      }
+
+      testWidgets('are offered among the looks while the catalog lists them', (
+        tester,
+      ) async {
+        usePhoneSize(tester);
+        await showCatalog([
+          catalogLook(),
+          catalogLook(
+            id: 'divine.remoteLook.old',
+            state: CatalogEntryState.retired,
+            names: const {'en': 'Old one'},
+          ),
+        ]);
+        await tester.pumpWidget(buildWidget());
+
+        final shown = await looksShown(tester);
+
+        expect(shown, contains('Sunset'));
+        expect(shown, isNot(contains('Old one')));
+        expect(
+          shown.indexOf('Sunset'),
+          greaterThan(shown.indexOf(l10n.videoEditorEffectTealOrange)),
+        );
+      });
+
+      testWidgets('are picked in the version the catalog offers', (
+        tester,
+      ) async {
+        usePhoneSize(tester);
+        await showCatalog([catalogLook(version: 4)]);
+        await shortcuts.toggleFavorite(sunset);
+        await tester.pumpWidget(buildWidget());
+
+        await tester.tap(tile('Sunset').first);
+        await tester.pumpAndSettle();
+
+        expect(cubit.state.selection?.type, sunset);
+        expect(
+          cubit.state.selection?.remoteLook,
+          RemoteLook(version: 4, tableHash: 'a' * 64),
+        );
+      });
+
+      testWidgets('leave the recent and favorite effects with the catalog', (
+        tester,
+      ) async {
+        usePhoneSize(tester);
+        await shortcuts.toggleFavorite(sunset);
+        await shortcuts.recordUse(sunset);
+        await showCatalog([catalogLook(state: CatalogEntryState.retired)]);
+        await tester.pumpWidget(buildWidget());
+
+        expect(tile('Sunset'), findsNothing);
+        expect(
+          find.text(l10n.videoEditorEffectCategoryFavorites),
+          findsNothing,
+        );
+      });
+    });
+
+    group('the shader effects of the effect catalog', () {
+      final spec = shaderSpec();
+      final shader = RemoteShader.of(spec)!;
+      final type = EditorEffectType.shader(honeycombId, shader);
+
+      Future<void> showCatalog({ShaderSpec? spec}) async {
+        final effect = catalogShader(spec: spec);
+        effectCatalog
+          ..stored = EffectCatalog(
+            revision: 1,
+            looks: const [],
+            shaders: [effect],
+          )
+          ..files[RemoteShader.of(effect.spec)!.textHash] = '/looks/honeycomb';
+        await catalogCubit.loadStored();
+        await catalogCubit.prepareShaders();
+      }
+
+      testWidgets('are offered in their category, by the name in the '
+          'catalog', (tester) async {
+        usePhoneSize(tester);
+        await showCatalog();
+        await tester.pumpWidget(buildWidget());
+
+        await tapTab(tester, EditorEffectCategory.art);
+        for (var i = 0; i < 6 && tile('Honeycomb').evaluate().isEmpty; i++) {
+          await scrollGridBy(tester, -60);
+        }
+
+        expect(tile('Honeycomb'), findsOneWidget);
+      });
+
+      testWidgets('are not offered until this device was found able to draw '
+          'them', (tester) async {
+        usePhoneSize(tester);
+        final favorites = find.text(l10n.videoEditorEffectCategoryFavorites);
+        await shortcuts.toggleFavorite(type);
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+        expect(favorites, findsNothing);
+
+        await showCatalog();
+        await tester.pumpAndSettle();
+
+        expect(favorites, findsWidgets);
+      });
+
+      testWidgets('are picked in the version the catalog offers, with their '
+          'settings', (tester) async {
+        usePhoneSize(tester);
+        await showCatalog(spec: shaderSpec(version: 4));
+        await shortcuts.toggleFavorite(type);
+        await tester.pumpWidget(buildWidget());
+
+        await tester.tap(tile('Honeycomb').first);
+        await tester.pumpAndSettle();
+
+        final selection = cubit.state.selection!;
+        expect(selection.type, type);
+        expect(selection.type.remoteShader!.spec.version, 4);
+        expect(cubit.state.hasSettings, isTrue);
+        expect(selection.custom!.params['size'], 0.5);
+      });
+
+      Finder drawnTile() => find.descendant(
+        of: find.ancestor(
+          of: tile('Honeycomb').first,
+          matching: find.byType(VideoEditorCategoryPickerTile),
+        ),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Image && widget.image is MemoryImage,
+        ),
+      );
+
+      testWidgets('show the effect on the first clip once it is drawn, and '
+          'the plain clip until then', (tester) async {
+        usePhoneSize(tester);
+        await showCatalog();
+        await shortcuts.toggleFavorite(type);
+        Widget pickerOn(String clip) =>
+            buildWidget(thumbnailPath: clip, reduceMotion: true);
+        await tester.pumpWidget(pickerOn('/no/such/clip'));
+        await tester.pumpAndSettle();
+        expect(shaderCheck.drawn.toSet(), {
+          (shader, '/looks/honeycomb', '/no/such/clip'),
+        });
+        expect(drawnTile(), findsNothing);
+
+        shaderCheck.tile = Uint8List.fromList(validTestPngBytes);
+        await catalogCubit.drawTile(shader, picturePath: '/no/such/clip');
+        await tester.pumpAndSettle();
+
+        expect(drawnTile(), findsOneWidget);
+      });
+
+      testWidgets('leave the clip plain under one the catalog blocks', (
+        tester,
+      ) async {
+        usePhoneSize(tester);
+        shaderCheck.tile = Uint8List.fromList(validTestPngBytes);
+        effectCatalog.stored = EffectCatalog(
+          revision: 1,
+          looks: const [],
+          shaders: [catalogShader(state: CatalogEntryState.blocked)],
+        );
+        // Still here from before it was blocked.
+        effectCatalog.files[shader.textHash] = '/looks/honeycomb';
+        await catalogCubit.loadStored();
+        cubit.syncApplied([shaderEffect()]);
+        await tester.pumpWidget(
+          buildWidget(thumbnailPath: '/no/such/clip', reduceMotion: true),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tile('Honeycomb'), findsWidgets);
+        expect(drawnTile(), findsNothing);
+        expect(shaderCheck.drawn, isEmpty);
+      });
+
+      testWidgets('leave the clip plain once a newer catalog blocks one whose '
+          'tile was drawn', (tester) async {
+        usePhoneSize(tester);
+        shaderCheck.tile = Uint8List.fromList(validTestPngBytes);
+        await showCatalog();
+        cubit.syncApplied([shaderEffect()]);
+        await tester.pumpWidget(
+          buildWidget(thumbnailPath: '/no/such/clip', reduceMotion: true),
+        );
+        await tester.pumpAndSettle();
+        expect(drawnTile(), findsWidgets);
+
+        effectCatalog.published = EffectCatalog(
+          revision: 2,
+          looks: const [],
+          shaders: [catalogShader(state: CatalogEntryState.blocked)],
+        );
+        await catalogCubit.refresh();
+        await tester.pumpAndSettle();
+
+        expect(tile('Honeycomb'), findsWidgets);
+        expect(drawnTile(), findsNothing);
       });
     });
 

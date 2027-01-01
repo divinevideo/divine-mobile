@@ -2,9 +2,27 @@
 
 Status: Current
 
-The `feed_load_*` Firebase Analytics events measure the user-visible home-feed
-load owned by `VideoFeedBloc`. They complement the relay-subscription Firebase
-Performance traces documented in [FEED_LOAD_TRACES.md](FEED_LOAD_TRACES.md).
+The `feed_load_*` Firebase Analytics events measure how long people wait for a
+feed. They complement the relay-subscription Firebase Performance traces
+documented in [FEED_LOAD_TRACES.md](FEED_LOAD_TRACES.md).
+
+The contract below is the home feed's, owned by `VideoFeedBloc`. The Explore
+tabs (Latest, New, Popular, Classics and For You), other people's profiles, and
+hashtag and people search send these events too, with these differences:
+
+- `load_reason` is always `appStart`;
+- a load ends with `feed_load_complete` alone, without
+  `feed_fresh_result_complete`;
+- the two searches never send `feed_first_content_visible`;
+- refreshing an Explore tab after a finished, failed or empty load starts no new
+  one, except from For You's notice that filters hid every video, where Retry
+  and closing the settings can reload the feed;
+- Classics and For You start no load for a reload behind videos already on
+  screen, while Latest, New and Popular complete one at about 0 ms;
+- Latest and New complete a load that the app going inactive cuts short, with
+  zero videos, instead of abandoning it;
+- Popular completes a failed first page, with zero videos, instead of abandoning
+  it.
 
 ## Event contract
 

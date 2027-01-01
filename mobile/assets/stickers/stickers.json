@@ -1078,5 +1078,485 @@
     "animation": {"width": 509, "height": 512},
     "category": "signs",
     "tags": ["x", "cross", "close", "delete", "cancel", "no"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/miso_love.webp",
+    "pack": "Miso",
+    "category": "animals",
+    "tags": ["cat", "love", "miso"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/miso_laugh.webp",
+    "pack": "Miso",
+    "category": "animals",
+    "tags": ["cat", "laugh", "miso"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/miso_shock.webp",
+    "pack": "Miso",
+    "category": "animals",
+    "tags": ["cat", "shock", "miso"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/miso_sleep.webp",
+    "pack": "Miso",
+    "category": "animals",
+    "tags": ["cat", "sleep", "miso"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/miso_cry.webp",
+    "pack": "Miso",
+    "category": "animals",
+    "tags": ["cat", "cry", "miso"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/miso_angry.webp",
+    "pack": "Miso",
+    "category": "animals",
+    "tags": ["cat", "angry", "miso"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/miso_party.webp",
+    "pack": "Miso",
+    "category": "animals",
+    "tags": ["cat", "party", "miso"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/miso_cool.webp",
+    "pack": "Miso",
+    "category": "animals",
+    "tags": ["cat", "cool", "miso"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/pip_love.webp",
+    "pack": "Pip",
+    "category": "animals",
+    "tags": ["frog", "love", "pip"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/pip_laugh.webp",
+    "pack": "Pip",
+    "category": "animals",
+    "tags": ["frog", "laugh", "pip"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/pip_shock.webp",
+    "pack": "Pip",
+    "category": "animals",
+    "tags": ["frog", "shock", "pip"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/pip_sleep.webp",
+    "pack": "Pip",
+    "category": "animals",
+    "tags": ["frog", "sleep", "pip"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/pip_cry.webp",
+    "pack": "Pip",
+    "category": "animals",
+    "tags": ["frog", "cry", "pip"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/pip_angry.webp",
+    "pack": "Pip",
+    "category": "animals",
+    "tags": ["frog", "angry", "pip"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/pip_party.webp",
+    "pack": "Pip",
+    "category": "animals",
+    "tags": ["frog", "party", "pip"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/pip_cool.webp",
+    "pack": "Pip",
+    "category": "animals",
+    "tags": ["frog", "cool", "pip"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/boo_love.webp",
+    "pack": "Boo",
+    "category": "animals",
+    "tags": ["ghost", "love", "boo"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/boo_laugh.webp",
+    "pack": "Boo",
+    "category": "animals",
+    "tags": ["ghost", "laugh", "boo"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/boo_shock.webp",
+    "pack": "Boo",
+    "category": "animals",
+    "tags": ["ghost", "shock", "boo"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/boo_sleep.webp",
+    "pack": "Boo",
+    "category": "animals",
+    "tags": ["ghost", "sleep", "boo"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/boo_cry.webp",
+    "pack": "Boo",
+    "category": "animals",
+    "tags": ["ghost", "cry", "boo"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/boo_angry.webp",
+    "pack": "Boo",
+    "category": "animals",
+    "tags": ["ghost", "angry", "boo"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/boo_party.webp",
+    "pack": "Boo",
+    "category": "animals",
+    "tags": ["ghost", "party", "boo"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/boo_cool.webp",
+    "pack": "Boo",
+    "category": "animals",
+    "tags": ["ghost", "cool", "boo"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/orbit_saucer.webp",
+    "pack": "Orbit",
+    "category": "travel",
+    "tags": ["saucer"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/orbit_planet.webp",
+    "pack": "Orbit",
+    "category": "travel",
+    "tags": ["planet"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/orbit_rocket.webp",
+    "pack": "Orbit",
+    "category": "travel",
+    "tags": ["rocket"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/orbit_helmet.webp",
+    "pack": "Orbit",
+    "category": "travel",
+    "tags": ["helmet"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/orbit_moon.webp",
+    "pack": "Orbit",
+    "category": "travel",
+    "tags": ["moon"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/orbit_star.webp",
+    "pack": "Orbit",
+    "category": "travel",
+    "tags": ["star"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/orbit_satellite.webp",
+    "pack": "Orbit",
+    "category": "travel",
+    "tags": ["satellite"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/orbit_galaxy.webp",
+    "pack": "Orbit",
+    "category": "travel",
+    "tags": ["galaxy"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/snack_pizza.webp",
+    "pack": "Snack Club",
+    "category": "food",
+    "tags": ["pizza"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/snack_tea.webp",
+    "pack": "Snack Club",
+    "category": "food",
+    "tags": ["tea"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/snack_donut.webp",
+    "pack": "Snack Club",
+    "category": "food",
+    "tags": ["donut"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/snack_rice.webp",
+    "pack": "Snack Club",
+    "category": "food",
+    "tags": ["rice"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/snack_icecream.webp",
+    "pack": "Snack Club",
+    "category": "food",
+    "tags": ["icecream"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/snack_fries.webp",
+    "pack": "Snack Club",
+    "category": "food",
+    "tags": ["fries"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/snack_noodles.webp",
+    "pack": "Snack Club",
+    "category": "food",
+    "tags": ["noodles"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/snack_watermelon.webp",
+    "pack": "Snack Club",
+    "category": "food",
+    "tags": ["watermelon"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/bloom_daisy.webp",
+    "pack": "Bloom",
+    "category": "animals",
+    "tags": ["daisy"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/bloom_butterfly.webp",
+    "pack": "Bloom",
+    "category": "animals",
+    "tags": ["butterfly"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/bloom_mushrooms.webp",
+    "pack": "Bloom",
+    "category": "animals",
+    "tags": ["mushrooms"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/bloom_ladybug.webp",
+    "pack": "Bloom",
+    "category": "animals",
+    "tags": ["ladybug"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/bloom_bee.webp",
+    "pack": "Bloom",
+    "category": "animals",
+    "tags": ["bee"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/bloom_tulip.webp",
+    "pack": "Bloom",
+    "category": "animals",
+    "tags": ["tulip"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/bloom_snail.webp",
+    "pack": "Bloom",
+    "category": "animals",
+    "tags": ["snail"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/bloom_sunflower.webp",
+    "pack": "Bloom",
+    "category": "animals",
+    "tags": ["sunflower"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/rewind_camcorder.webp",
+    "pack": "Rewind",
+    "category": "retro",
+    "tags": ["camcorder"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/rewind_tape.webp",
+    "pack": "Rewind",
+    "category": "retro",
+    "tags": ["tape"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/rewind_television.webp",
+    "pack": "Rewind",
+    "category": "retro",
+    "tags": ["television"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/rewind_clapperboard.webp",
+    "pack": "Rewind",
+    "category": "retro",
+    "tags": ["clapperboard"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/rewind_boombox.webp",
+    "pack": "Rewind",
+    "category": "retro",
+    "tags": ["boombox"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/rewind_camera.webp",
+    "pack": "Rewind",
+    "category": "retro",
+    "tags": ["camera"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/rewind_popcorn.webp",
+    "pack": "Rewind",
+    "category": "retro",
+    "tags": ["popcorn"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/rewind_film.webp",
+    "pack": "Rewind",
+    "category": "retro",
+    "tags": ["film"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/pixel_heart.webp",
+    "pack": "Pixel",
+    "category": "retro",
+    "tags": ["heart"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/pixel_diamond.webp",
+    "pack": "Pixel",
+    "category": "retro",
+    "tags": ["diamond"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/pixel_trophy.webp",
+    "pack": "Pixel",
+    "category": "retro",
+    "tags": ["trophy"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/pixel_potion.webp",
+    "pack": "Pixel",
+    "category": "retro",
+    "tags": ["potion"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/pixel_chest.webp",
+    "pack": "Pixel",
+    "category": "retro",
+    "tags": ["chest"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/pixel_lightning.webp",
+    "pack": "Pixel",
+    "category": "retro",
+    "tags": ["lightning"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/pixel_sword.webp",
+    "pack": "Pixel",
+    "category": "retro",
+    "tags": ["sword"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/pixel_crown.webp",
+    "pack": "Pixel",
+    "category": "retro",
+    "tags": ["crown"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/splash_octopus.webp",
+    "pack": "Splash",
+    "category": "animals",
+    "tags": ["octopus"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/splash_whale.webp",
+    "pack": "Splash",
+    "category": "animals",
+    "tags": ["whale"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/splash_crab.webp",
+    "pack": "Splash",
+    "category": "animals",
+    "tags": ["crab"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/splash_turtle.webp",
+    "pack": "Splash",
+    "category": "animals",
+    "tags": ["turtle"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/splash_pufferfish.webp",
+    "pack": "Splash",
+    "category": "animals",
+    "tags": ["pufferfish"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/splash_jellyfish.webp",
+    "pack": "Splash",
+    "category": "animals",
+    "tags": ["jellyfish"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/splash_starfish.webp",
+    "pack": "Splash",
+    "category": "animals",
+    "tags": ["starfish"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/splash_shark.webp",
+    "pack": "Splash",
+    "category": "animals",
+    "tags": ["shark"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/hype_wow.webp",
+    "pack": "Hype",
+    "category": "signs",
+    "tags": ["wow"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/hype_lol.webp",
+    "pack": "Hype",
+    "category": "signs",
+    "tags": ["lol"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/hype_yes.webp",
+    "pack": "Hype",
+    "category": "signs",
+    "tags": ["yes"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/hype_nope.webp",
+    "pack": "Hype",
+    "category": "signs",
+    "tags": ["nope"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/hype_brb.webp",
+    "pack": "Hype",
+    "category": "signs",
+    "tags": ["brb"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/hype_oof.webp",
+    "pack": "Hype",
+    "category": "signs",
+    "tags": ["oof"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/hype_yay.webp",
+    "pack": "Hype",
+    "category": "signs",
+    "tags": ["yay"]
+  },
+  {
+    "assetPath": "assets/divine_stickers/hype_omg.webp",
+    "pack": "Hype",
+    "category": "signs",
+    "tags": ["omg"]
   }
 ]

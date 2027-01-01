@@ -57,6 +57,17 @@ class StickersUnavailableException extends VideoRenderFailedException {
   final List<StickerData> stickers;
 }
 
+/// Thrown when looks or shader effects of the video that are not in the app
+/// could not be downloaded, or a shader effect not be tried out, so the user can
+/// be asked what to do about them.
+class LooksUnavailableException extends VideoRenderFailedException {
+  const LooksUnavailableException(this.tableHashes, {super.cause})
+    : super(VideoRenderFailureReason.lookUnavailable);
+
+  /// The hashes of the color tables and shader texts that are missing.
+  final Set<String> tableHashes;
+}
+
 const _diskFullLabel = 'disk_full';
 
 /// Whether the failed render read an HDR clip.
@@ -106,6 +117,13 @@ String nativeRenderFailureLabel(Object cause) {
   final code = details.code;
   return code == null ? details.domain : '${details.domain}($code)';
 }
+
+/// Whether the native side failed a render, whether for want of a codec or over
+/// a damaged clip, as opposed to a full disk, which the user can clear, or a
+/// failure of the app's own code around it.
+bool isNativeRenderFailure(Object cause) =>
+    (cause is RenderEncoderException || cause is PlatformException) &&
+    nativeRenderFailureLabel(cause) != _diskFullLabel;
 
 const _media3CodePrefix = 'ERROR_CODE_';
 

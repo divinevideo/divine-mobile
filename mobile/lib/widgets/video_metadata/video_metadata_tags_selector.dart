@@ -80,6 +80,7 @@ class VideoMetadataTagsSelector extends ConsumerWidget {
     );
 
     return VideoMetadataSelectionTile(
+      icon: .hash,
       onTap: () => _openSheet(context, ref),
       semanticsLabel: context.l10n.videoMetadataTagsLabel,
       labelText: context.l10n.videoMetadataTagsLabel,

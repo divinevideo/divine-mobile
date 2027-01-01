@@ -465,6 +465,8 @@ URL.
 | `/followers/:pubkey`, `/following/:pubkey` | display name | Title falls back until the profile loads |
 | `/pooled-video-feed` | in-memory feed args | Redirects to `/video/:id` from the `?video=` parameter, else to the home feed |
 | `/video-recorder` | preselected sound (`RecorderSoundSelection`) | Opens with no sound selected; the entry point, auto-record, challenge and Together room still come from the query string ([all parameters](CAMERA_ARCHITECTURE.md#opening-the-recorder)) |
+| `/video-editor` | the recorder's clip picture it grows from (`RecorderEditorOpening`), or the analytics session of a library reaction (`CreationAnalyticsSession`) | Opens with the usual page transition; creation analytics start a new session instead of continuing the reaction's |
+| `/video-metadata` | the picture of the editor's video that shrinks to its cover (`EditorMetadataFlight`) | Opens with the usual page transition |
 | `/settings/account-status` | a publish was just refused (`bool`) | Shows the fetched status, with a spinner first. The hint is for the moment after a refused publish: it shows generic restriction copy while loading, while the status has not caught up, and when the status read fails |
 | `/support-center/report-bug` | hide the Profile-tab shortcut tip (`bool`) | The form teaches the shortcut on native mobile |
 

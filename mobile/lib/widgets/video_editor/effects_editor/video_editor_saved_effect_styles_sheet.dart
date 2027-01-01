@@ -1,18 +1,22 @@
 // ABOUTME: Bottom sheet of effect styles: the ones the user saved, to apply,
 // ABOUTME: rename, delete and reorder, or to save the video's effects as a new
-// ABOUTME: one (#11695), and below them the ready-made ones of the app.
+// ABOUTME: one (#11695), and below them the ready-made ones of the app and of
+// ABOUTME: the effect catalog (#12855).
 
 import 'dart:async';
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:effect_catalog_repository/effect_catalog_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/video_editor/effect_catalog/effect_catalog_cubit.dart';
 import 'package:openvine/blocs/video_editor/saved_effect_styles/saved_effect_styles_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/effect_style.dart';
 import 'package:openvine/models/video_editor/ready_made_effect_style.dart';
+import 'package:openvine/models/video_editor/remote_effect_mix.dart';
 import 'package:openvine/models/video_editor/saved_effect_style.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/saved_effect_style_repository_provider.dart';
@@ -32,16 +36,21 @@ Future<EffectStyle?> showEffectStylesSheet(
   required EffectStyle currentStyle,
   DateStampDefaults? dateStamp,
 }) {
+  // The sheet opens above the editor, out of its providers' reach.
+  final effectCatalog = context.read<EffectCatalogCubit>();
   return VineBottomSheet.show<EffectStyle>(
     context: context,
     title: Text(
       context.l10n.videoEditorEffectStylesTitle,
       style: VineTheme.titleMediumFont(color: context.vineColors.primaryText),
     ),
-    buildScrollBody: (scrollController) => SavedEffectStylesSheetPage(
-      currentStyle: currentStyle,
-      dateStamp: dateStamp,
-      scrollController: scrollController,
+    buildScrollBody: (scrollController) => BlocProvider.value(
+      value: effectCatalog,
+      child: SavedEffectStylesSheetPage(
+        currentStyle: currentStyle,
+        dateStamp: dateStamp,
+        scrollController: scrollController,
+      ),
     ),
   );
 }
@@ -343,7 +352,27 @@ class _ReadyMadeStyles extends StatelessWidget {
   );
 }
 
-/// The [ReadyMadeEffectStyle]s, each shown on the video's own picture, four to
+/// A ready-made style with the name its tile shows.
+typedef _NamedStyle = ({String name, EffectStyle style});
+
+/// The [ReadyMadeEffectStyle]s, and behind them the mixes [catalog] offers
+/// that this build can show.
+List<_NamedStyle> _readyMadeStylesOf(
+  BuildContext context,
+  EffectCatalog? catalog,
+) {
+  final languageCode = Localizations.localeOf(context).languageCode;
+  return [
+    for (final style in ReadyMadeEffectStyle.values)
+      (name: readyMadeEffectStyleName(context, style), style: style.style),
+    if (catalog != null)
+      for (final mix in catalog.listedMixes)
+        if (effectStyleOfMix(mix, catalog) case final style?)
+          (name: mix.nameIn(languageCode), style: style),
+  ];
+}
+
+/// The ready-made styles, each shown on the video's own picture, four to
 /// a row, or fewer where the longest word of a name needs the room.
 class _ReadyMadeStyleGrid extends StatelessWidget {
   const _ReadyMadeStyleGrid({
@@ -359,13 +388,10 @@ class _ReadyMadeStyleGrid extends StatelessWidget {
   static const double _spacing = 8;
 
   /// The width of the longest word in the names, below which it would break.
-  double _longestWordWidth(BuildContext context) {
+  double _longestWordWidth(BuildContext context, List<_NamedStyle> styles) {
     final painter = TextPainter(
       text: TextSpan(
-        text: [
-          for (final style in ReadyMadeEffectStyle.values)
-            readyMadeEffectStyleName(context, style),
-        ].join('\n'),
+        text: [for (final style in styles) style.name].join('\n'),
         style: _ReadyMadeStyleTile.nameStyle(context),
       ),
       textDirection: Directionality.of(context),
@@ -379,7 +405,9 @@ class _ReadyMadeStyleGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final minWidth = _longestWordWidth(context);
+    final catalog = context.select((EffectCatalogCubit c) => c.state.catalog);
+    final styles = _readyMadeStylesOf(context, catalog);
+    final minWidth = _longestWordWidth(context, styles);
     return LayoutBuilder(
       builder: (context, constraints) {
         final columns =
@@ -392,16 +420,17 @@ class _ReadyMadeStyleGrid extends StatelessWidget {
           spacing: _spacing,
           runSpacing: 12,
           children: [
-            for (final style in ReadyMadeEffectStyle.values)
+            for (final (:name, :style) in styles)
               SizedBox(
                 // A hair less, so rounding never pushes the last tile of a row
                 // onto the next.
                 width: width - 0.01,
                 child: _ReadyMadeStyleTile(
+                  name: name,
                   style: style,
                   thumbnailPath: thumbnailPath,
                   dateStamp: dateStamp,
-                  onTap: () => onApply(style.style),
+                  onTap: () => onApply(style),
                 ),
               ),
           ],
@@ -414,13 +443,15 @@ class _ReadyMadeStyleGrid extends StatelessWidget {
 /// One ready-made style: the video's picture in that style over its name.
 class _ReadyMadeStyleTile extends StatelessWidget {
   const _ReadyMadeStyleTile({
+    required this.name,
     required this.style,
     required this.thumbnailPath,
     required this.dateStamp,
     required this.onTap,
   });
 
-  final ReadyMadeEffectStyle style;
+  final String name;
+  final EffectStyle style;
   final String? thumbnailPath;
   final DateStampDefaults? dateStamp;
   final VoidCallback onTap;
@@ -432,7 +463,6 @@ class _ReadyMadeStyleTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.vineColors;
-    final name = readyMadeEffectStyleName(context, style);
     final path = thumbnailPath;
     return Semantics(
       button: true,
@@ -461,7 +491,7 @@ class _ReadyMadeStyleTile extends StatelessWidget {
                         ? const SizedBox.expand()
                         : EffectStylePreview(
                             path: path,
-                            style: style.style,
+                            style: style,
                             dateStamp: dateStamp,
                           ),
                   ),

@@ -85,6 +85,7 @@ class VideoMetadataCollaboratorsInput extends ConsumerWidget {
     ].join(', ');
 
     return VideoMetadataSelectionTile(
+      icon: .userPlus,
       onTap: () => _addCollaborator(context, ref),
       semanticsLabel: context.l10n.videoMetadataAddCollaboratorSemanticLabel,
       labelText: context.l10n.videoMetadataCollaboratorsLabel,

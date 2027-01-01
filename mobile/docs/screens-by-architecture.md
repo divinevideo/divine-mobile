@@ -63,6 +63,7 @@ These routes are NOT wrapped in the ShellRoute and display without the AppShell 
 | `/video-recorder` | `VideoRecorderRoute` |
 | `/video-editor`, `/video-editor/:draftId` | `VideoEditorScreen` |
 | `/video-metadata` | `VideoMetadataScreen` |
+| `/video-metadata/series-video` | `SeriesVideoSaveScreen` |
 | `/video-edit/:videoId` | `VideoMetadataEditScreen` |
 | `/subtitle-edit/:videoId` | `SubtitleEditorScreen` |
 | `/drafts`, `/clips`, `/clips-only` | `LibraryScreen` |

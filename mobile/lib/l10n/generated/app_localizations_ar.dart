@@ -4726,6 +4726,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get authPasswordTooShort => 'يجب ألّا تقل كلمة المرور عن 8 أحرف';
 
   @override
+  String get authPasswordTooWeak =>
+      'من السهل جدًا تخمين كلمة المرور هذه. يجب ألّا تقل عن 8 أحرف وألّا تكون شائعة.';
+
+  @override
   String get authPasswordResetSuccess =>
       'تمت إعادة تعيين كلمة المرور بنجاح. يرجى تسجيل الدخول.';
 
@@ -6542,6 +6546,16 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذّر حفظ السلسلة كفيديو واحد. يُرجى إعادة المحاولة.';
 
   @override
+  String get seriesEditVideoAction => 'التعديل قبل الحفظ';
+
+  @override
+  String get seriesEditVideoPreparing => 'جارٍ تجهيز الحلقات';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'تعذّر فتح السلسلة في المحرّر. يُرجى إعادة المحاولة.';
+
+  @override
   String get seriesDeleteAction => 'حذف السلسلة';
 
   @override
@@ -7942,6 +7956,16 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get videoMetadataAnimatedStickersMissingUseStill =>
       'استخدام النسخة الثابتة';
+
+  @override
+  String get videoMetadataLooksMissingTitle => 'لم يتم تنزيل التأثير';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'تعذّر تنزيل تأثير في هذا الفيديو. حاول مرّة أخرى، أو تابع بدونه.';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'المتابعة بدونه';
 
   @override
   String get videoMetadataGenerationFailed => 'فشل الإنشاء';
@@ -10563,9 +10587,6 @@ class AppLocalizationsAr extends AppLocalizations {
       'عرض الإطار الأول من الفيديو لإنهاء التصوير عليه وإغلاق التكرار بسلاسة.';
 
   @override
-  String get videoRecorderRailGridLabel => 'الشبكة';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'كاميرا مزدوجة';
 
   @override
@@ -10585,6 +10606,13 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'المعاينة';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'الشبكة';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'يعرض خطوطًا تقسم الصورة إلى أثلاث';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'ميزان الاستواء';
@@ -11541,6 +11569,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => 'حجم الغيوم';
 
   @override
+  String get videoEditorEffectShapePetalSize => 'حجم البتلات';
+
+  @override
   String get videoEditorEffectFadeIn => 'ظهور تدريجي';
 
   @override
@@ -11667,6 +11698,21 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectGhosts => 'أشباح';
 
   @override
+  String get videoEditorEffectEndlessZoom => 'تكبير لا نهائي';
+
+  @override
+  String get videoEditorEffectZoetrope => 'زوتروب';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => 'دفتر خربشات';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'بوكيه القلوب';
+
+  @override
+  String get videoEditorEffectConfettiCannon => 'مدفع قصاصات ملوّنة';
+
+  @override
   String get videoEditorEffectScratchOff => 'كشط';
 
   @override
@@ -11683,6 +11729,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => 'تلبّد الغيوم';
+
+  @override
+  String get videoEditorEffectPetalsAway => 'بتلات متطايرة';
+
+  @override
+  String get videoEditorEffectRosePetals => 'بتلات ورد';
 
   @override
   String get videoEditorFilterCategoryNatural => 'طبيعي';
@@ -14037,6 +14089,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorTransitionWave => 'موجة ماء';
 
   @override
+  String get videoEditorTransitionSmoke => 'دخان';
+
+  @override
   String get videoEditorTransitionButtonSemanticLabel => 'تعديل الانتقال';
 
   @override
@@ -14190,7 +14245,28 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذّر فحص التكرار. يُرجى المحاولة مجددًا.';
 
   @override
-  String get videoEditorLoopNoMatch => 'تعذّر تحسين هذا التكرار';
+  String get videoEditorLoopUnavailableTitle => 'تتعذّر محاذاة هذه الحلقة';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'تطابق محاذاة الحلقة نهاية الفيديو مع بدايته، فيتكرر بلا قفزة ظاهرة.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'الصورة الأخيرة هنا مختلفة كثيرًا عن الأولى. تكون النتيجة أفضل عندما ينتهي الفيديو كما بدأ.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'تحتاج إلى مقاطع فيديو عادية، بلا انتقالات أو منحنيات سرعة أو أقنعة أو إطارات رئيسية أو صور أو حركة إيقافية.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'تعمل فقط مع الفيديوهات التي لا تتجاوز مدتها $seconds ثانية.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'ما زالت معالجة التعديل الأخير جارية. يمكن إعادة المحاولة بعد لحظات.';
 
   @override
   String get videoEditorKeyframeEffect => 'التأثير';
@@ -14375,6 +14451,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return 'تعذّر تنزيل الرسوم المتحركة للملصق: $names.';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'تعذّر تنزيل تأثير في هذا الفيديو. تُعرض المعاينة بدونه.';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'لم يعد أحد تأثيرات هذا الفيديو متاحًا، لذلك لن يظهر.';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'أحد تأثيرات هذا الفيديو لا يعمل على هذا الجهاز، لذلك لن يظهر.';
 
   @override
   String get videoEditorStickersStill => 'ثابتة';
@@ -17418,6 +17506,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks =>
+      'يحصل الداعمون على حزم ملصقات إضافية للفيديوهات والدردشة.';
+
+  @override
   String get supporterJoinLabel => 'الانضمام إلى داعمي Divine';
 
   @override
@@ -17671,6 +17763,9 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'المتابعة إلى تفاصيل المنشور';
+
+  @override
+  String get videoEditorWatermarkLabel => 'العلامة المائية';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {
@@ -20603,29 +20698,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get cameraTipsQuickTipEditorEffects =>
       'ادمج المؤثرات البصرية والفلاتر وتعديلات الألوان لمنح مقطعك طابعاً خاصاً.';
-
-  @override
-  String get videoRecorderModeHintCapture =>
-      'تصوير متعدد المقاطع مع أصوات ومؤثرات';
-
-  @override
-  String get videoRecorderModeHintStopMotion => 'التقط حركة إطاراً تلو الآخر';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'صوّر مقطعاً بشاشة مقسمة مع الأصدقاء';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'اضغط مطولاً في أي مكان لمقاطع مربعة 6ث';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'صوّر حتى دقيقة، تُنشر كسلسلة';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'لماذا تُصوَّر فيديوهات Divine داخل التطبيق';
 
   @override
   String get videoRecorderShutterHintCapture => 'اضغط أو استمر بالضغط للتصوير';

@@ -4604,6 +4604,10 @@ class AppLocalizationsAm extends AppLocalizations {
   String get authPasswordTooShort => 'የይለፍ ቃል ቢያንስ 8 ቁምፊዎች መሆን አለበት።';
 
   @override
+  String get authPasswordTooWeak =>
+      'ያ የይለፍ ቃል ለመገመት በጣም ቀላል ነው። ቢያንስ 8 ቁምፊዎች ይጠቀሙ፤ የተለመዱ የይለፍ ቃላትን አይጠቀሙ።';
+
+  @override
   String get authPasswordResetSuccess => 'የይለፍ ቃል ዳግም ማስጀመር ተሳክቷል። እባክዎ ይግቡ።';
 
   @override
@@ -6374,6 +6378,16 @@ class AppLocalizationsAm extends AppLocalizations {
       'ተከታታይዎን እንደ አንድ ቪዲዮ ማስቀመጥ አልተቻለም። እንደገና ይሞክሩ።';
 
   @override
+  String get seriesEditVideoAction => 'ከማስቀመጥዎ በፊት ያርትዑ';
+
+  @override
+  String get seriesEditVideoPreparing => 'ክፍሎችዎን በማዘጋጀት ላይ';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'ተከታታይዎን በአርታዒው ውስጥ መክፈት አልተቻለም። እንደገና ይሞክሩ።';
+
+  @override
   String get seriesDeleteAction => 'ተከታታይ ሰርዝ';
 
   @override
@@ -7746,6 +7760,16 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoMetadataAnimatedStickersMissingUseStill => 'የማይንቀሳቀሰውን ተጠቀም';
+
+  @override
+  String get videoMetadataLooksMissingTitle => 'ተፅዕኖው አልወረደም';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'በዚህ ቪዲዮ ውስጥ ያለ ተፅዕኖ ማውረድ አልቻልንም። እንደገና ይሞክሩ፣ ወይም ያለ እሱ ይቀጥሉ።';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'ያለ እሱ ቀጥል';
 
   @override
   String get videoMetadataGenerationFailed => 'ማመንጨት አልተሳካም';
@@ -10281,9 +10305,6 @@ class AppLocalizationsAm extends AppLocalizations {
       'የቪዲዮውን የመጀመሪያ ፍሬም ያሳያል፤ እዚያ ላይ በመጨረስ ሉፑ ያለ ክፍተት ይቀጥላል።';
 
   @override
-  String get videoRecorderRailGridLabel => 'ፍርግርግ';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'ሁለት ካሜራ';
 
   @override
@@ -10303,6 +10324,13 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'መመልከቻ';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'ፍርግርግ';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'ምስሉን በሦስት እኩል ክፍሎች የሚከፍሉ መስመሮችን ያሳያል';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'ውሃ ልክ';
@@ -11252,6 +11280,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => 'የደመና መጠን';
 
   @override
+  String get videoEditorEffectShapePetalSize => 'የአበባ ቅጠል መጠን';
+
+  @override
   String get videoEditorEffectFadeIn => 'ቀስ ብሎ መታየት';
 
   @override
@@ -11378,6 +11409,21 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectGhosts => 'መናፍስት';
 
   @override
+  String get videoEditorEffectEndlessZoom => 'ማለቂያ የሌለው ማጉላት';
+
+  @override
+  String get videoEditorEffectZoetrope => 'የሚዞር የምስል ከበሮ';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => 'የስዕል ደብተር';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'የልብ ቦኬ';
+
+  @override
+  String get videoEditorEffectConfettiCannon => 'የኮንፈቲ መድፍ';
+
+  @override
   String get videoEditorEffectScratchOff => 'ፍቆ መግለጥ';
 
   @override
@@ -11394,6 +11440,12 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => 'ደመና ሲዘጋ';
+
+  @override
+  String get videoEditorEffectPetalsAway => 'የሚበሩ የአበባ ቅጠሎች';
+
+  @override
+  String get videoEditorEffectRosePetals => 'የጽጌረዳ ቅጠሎች';
 
   @override
   String get videoEditorFilterCategoryNatural => 'ተፈጥሯዊ';
@@ -13713,6 +13765,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorTransitionWave => 'የውሃ ሞገድ';
 
   @override
+  String get videoEditorTransitionSmoke => 'ጭስ';
+
+  @override
   String get videoEditorTransitionButtonSemanticLabel => 'ሽግግርን አርትዕ';
 
   @override
@@ -13863,7 +13918,28 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorLoopFailed => 'ዙሩን ማረጋገጥ አልተቻለም። እንደገና ይሞክሩ።';
 
   @override
-  String get videoEditorLoopNoMatch => 'ይህን ሉፕ ማሻሻል አልተቻለም';
+  String get videoEditorLoopUnavailableTitle => 'ይህን ዙር ማስተካከል አይቻልም';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'ዙሩን አስተካክል የቪዲዮዎን መጨረሻ ከመጀመሪያው ጋር ያዛምዳል፣ ስለዚህ ያለ የሚታይ መዝለል ይደጋገማል።';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'እዚህ የመጨረሻው ምስል ከመጀመሪያው በጣም ይለያል። ቪዲዮው እንደጀመረው ሲጨርስ በተሻለ ይሠራል።';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'ሽግግሮች፣ የፍጥነት ኩርባዎች፣ ጭንብሎች፣ ቁልፍ ፍሬሞች፣ ፎቶዎች ወይም ስቶፕ-ሞሽን የሌላቸው ቀላል የቪዲዮ ቅንጥቦች ያስፈልጉታል።';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'እስከ $seconds ሰከንድ ለሚደርሱ ቪዲዮዎች ብቻ ይሠራል።';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'የመጨረሻው አርትዖትዎ ገና በሂደት ላይ ነው። ከጥቂት ጊዜ በኋላ እንደገና ይሞክሩ።';
 
   @override
   String get videoEditorKeyframeEffect => 'ውጤት';
@@ -14043,6 +14119,18 @@ class AppLocalizationsAm extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return 'የ$names እንቅስቃሴን ማውረድ አልቻልንም።';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'በዚህ ቪዲዮ ውስጥ ያለ ተፅዕኖ ማውረድ አልቻልንም። ቅድመ እይታው ያለ እሱ ይጫወታል።';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'በዚህ ቪዲዮ ውስጥ ያለ አንድ ተፅዕኖ ከእንግዲህ አይገኝም፣ ስለዚህ አይታይም።';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'በዚህ ቪዲዮ ውስጥ ያለ አንድ ተፅዕኖ በዚህ መሣሪያ ላይ አይሰራም፣ ስለዚህ አይታይም።';
 
   @override
   String get videoEditorStickersStill => 'የማይንቀሳቀሱ';
@@ -16959,6 +17047,10 @@ class AppLocalizationsAm extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks =>
+      'ደጋፊዎች ለቪዲዮዎችና ለውይይት ተጨማሪ የተለጣፊ ስብስቦችን ያገኛሉ።';
+
+  @override
   String get supporterJoinLabel => 'የDivine ደጋፊ ይሁኑ';
 
   @override
@@ -17204,6 +17296,9 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'ወደ ልጥፍ ዝርዝሮች ቀጥል';
+
+  @override
+  String get videoEditorWatermarkLabel => 'የውሃ ምልክት';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {
@@ -20046,27 +20141,6 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get cameraTipsQuickTipEditorEffects =>
       'ለሉፕዎ የራሱ የሆነ መልክ ለመስጠት የእይታ ተጽዕኖዎችን፣ ማጣሪያዎችን ወይም የቀለም ማስተካከያዎችን ያጣምሩ።';
-
-  @override
-  String get videoRecorderModeHintCapture => 'ከድምጾች እና ተጽዕኖዎች ጋር ባለብዙ ክሊፕ ቀረጻ';
-
-  @override
-  String get videoRecorderModeHintStopMotion => 'ፍሬም በፍሬም አኒሜሽን ያንሱ';
-
-  @override
-  String get videoRecorderModeHintTogether => 'ከጓደኞች ጋር የተከፈለ ማያ ገጽ ሉፕ ይቅረጹ';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'ካሬ የ6 ሰከንድ ሉፖችን ለመቅረጽ የትኛውም ቦታ ይያዙ';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'እስከ አንድ ደቂቃ ይቅረጹ፣ እንደ ተከታታይ ይለጠፋል';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'ለምን የDivine ቪዲዮዎች በመተግበሪያው ውስጥ ይቀረጻሉ';
 
   @override
   String get videoRecorderShutterHintCapture => 'ለመቅረጽ ይንኩ ወይም ይያዙ';

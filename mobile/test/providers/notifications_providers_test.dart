@@ -1,11 +1,15 @@
-// ABOUTME: Tests the DM push-ticket registration the notifications providers
-// ABOUTME: wire up: whose protected-minor restriction a ticket state carries.
+// ABOUTME: Tests what the notifications providers wire up: whose restriction a
+// ABOUTME: DM push ticket carries, and holding the push prompt in the background.
+
+import 'dart:async';
 
 import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:infinite_video_feed/infinite_video_feed.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
@@ -217,6 +221,34 @@ void main() {
 
       expect(emitted.single.owner, minorA);
       expect(emitted.single.restricted, isTrue);
+    });
+  });
+
+  group('pushPermissionPromptWaiterProvider', () {
+    test('holds a prompt that falls due in the background until the app '
+        'resumes', () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final foreground = container.read(appForegroundProvider.notifier)
+        ..setForeground(true);
+      var released = false;
+      unawaited(
+        container
+            .read(pushPermissionPromptWaiterProvider)
+            .call(cancel: Completer<void>().future)
+            .then((_) => released = true),
+      );
+      final playback = FeedFirstFrameMetrics.start(videoId: 'watched', index: 0)
+        ..complete(loadedFromCache: false);
+
+      foreground.setForeground(false);
+      playback.end(FeedPlaybackSessionEnd.hidden, loadedFromCache: false);
+      await pumpEventQueue();
+      expect(released, isFalse);
+
+      foreground.setForeground(true);
+      await pumpEventQueue();
+      expect(released, isTrue);
     });
   });
 }

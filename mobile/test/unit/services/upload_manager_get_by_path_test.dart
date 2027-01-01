@@ -66,6 +66,7 @@ void main() {
         hashtags: any(named: 'hashtags'),
         proofManifestJson: any(named: 'proofManifestJson'),
         useBackgroundFirst: any(named: 'useBackgroundFirst'),
+        directUploadThresholdBytes: any(named: 'directUploadThresholdBytes'),
         resumableTimeout: any(named: 'resumableTimeout'),
         resumableSession: any(named: 'resumableSession'),
         onResumableSessionUpdated: any(named: 'onResumableSessionUpdated'),

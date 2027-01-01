@@ -1,8 +1,10 @@
 # DivineSticker provenance
 
-This file records where every sticker in `assets/divine_stickers/` came from. Each one was generated from a text prompt written for Divine: no photograph, drawing or other image was given to the generator. The artwork is dedicated to the public domain under CC0 1.0; see [LICENSE](LICENSE).
+This file records where every sticker in `assets/divine_stickers/` came from. All artwork originated from text prompts written for Divine. Two cleanups reused only crops of that generated artwork. The artwork is dedicated to the public domain under CC0 1.0; see [LICENSE](LICENSE).
 
 ## How a sticker was made
+
+This section and the style blocks cover the 180 photographic stickers. The 80 supporter stickers are documented under [Supporter reaction packs](#supporter-reaction-packs) and [Themed supporter packs](#themed-supporter-packs).
 
 1. **Prompt.** Each prompt is the sticker's Subject, listed below, followed by one of the two style blocks. The Subjects describe generic objects: products are described without their brands, and no Subject asks for a real person, a logo or an existing artwork.
 2. **Generation.** The prompts were run on 11 and 12 November 2026 (UTC) in an OpenAI Codex session, through its built-in image generation tool, with two attempts per prompt. The generator received the prompt text and nothing else. Every original is a PNG carrying a C2PA manifest signed by OpenAI's media service. The manifest records the action `c2pa.created` by the software agent ChatGPT `gpt-image`, with the digital source type `trainedAlgorithmicMedia`. The generation time listed for each sticker is that action's `when`.
@@ -50,7 +52,7 @@ Never include: any text, letters or numbers other than exactly what the Subject 
 
 ## Stickers
 
-Each prompt is `Subject: ` followed by the text below, a blank line, and the named style block.
+For the original photographic set, each prompt is `Subject: ` followed by the text below, a blank line, and the named style block.
 
 ### `ac_remote.webp`
 
@@ -1672,3 +1674,455 @@ a big bold X made of two thick crossing bars of glossy red acrylic with rounded 
 - Generated: 2026-11-11T21:45:44.046284885Z
 - Original: `sticker-regeneration-full/originals/x-2.png`, 1263 × 1246 PNG, sha256 `6e929bf3e06089343e3eb46cb5d53ef5d27fd09aeac372dac39cd9b4866c02b2`
 - Shipped: 510 × 512 WebP, 128,176 bytes, sha256 `8afe3242f332059a52384612542a53cce6bfb68b8634e010093fa72282133abd`
+
+## Supporter reaction packs
+
+The ten supporter pack sheets and one cleanup sheet were generated on 31 December 2026 (UTC). The original PNGs remain in the generating workspace’s `~/.codex/generated_images/` directory, identified by the sheet hashes below. They are separate from the photographic archive. The same CC0 dedication applies. Membership controls selection in the app. It does not restrict reuse of the artwork.
+
+Each reaction pack came from one transparent PNG sheet generated with the built-in OpenAI image tool from text alone. The prompt below substitutes the corresponding character description for CHARACTER. ImageMagick split each sheet into a four-by-two grid in reading order with `-crop 4x2@ +repage -strip PNG32:`. Each cell then went through the same `tools/process_divine_sticker.dart` pipeline as the photographic originals.
+
+A single production sprite sheet for a mobile chat sticker pack. Wide landscape 2:1 aspect ratio. Exactly 8 separate die-cut cartoon stickers, perfectly even invisible grid, FOUR columns and TWO rows, centered in equal square cells. Keep each sticker within the middle 80% of its cell with GENEROUS TRANSPARENT GUTTERS. Each features the same adorable original character: CHARACTER. Style: expressive Japanese stationery doodles, chunky slightly uneven very dark aubergine outlines, flat bright colors, 2 tone cel shadows, thin crisp white outer die-cut rim so it reads on black. Big simple faces readable small, no text, no lettering, no numbers or other characters or logos. Each is a different lively pose and reaction, with props touching the character. Top row left to right: hugging a big hot pink heart and blushing; laughing hard eyes shut tears of joy; shocked wide open mouth and lightning bolt; sleeping curled up on a blue pillow. Bottom row left to right: bawling rivers of tears; grumpy angry with little steam puffs; partying wearing a striped cone party hat blowing a party horn; looking cool wearing black sunglasses. Transparent background, no shadows, no frame or gridlines, no overlap or touching between designs. All stickers fully visible.
+
+- Miso — a tangerine orange tabby kitten with two brown forehead stripes, peach cheeks, cream muzzle and triangular ears. Sheet sha256 `e3514a7aef6fbad9b4688bc4b06e3cbcb963835c3c6b9c09a6882fd9bca0d946`
+- Pip — a mint green baby pond frog with yellow cheeks and big round eyes on top. Sheet sha256 `993b8358a29767f1c275c1b39b0eb82a44041f65cde5a668eaf0383ec9d26b17`
+- Boo — a fluffy white little ghost with a wavy sheet bottom, periwinkle shading, pink cheeks and two tiny arms. Sheet sha256 `1bdaea21971f265a681f1931ccb6a01af1a7d7599944076a717914e252f0f0d4`
+
+For Miso cells 6 and 8, the image tool took those two cutouts as inputs for a cleanup pass. The two-cell sheet has sha256 `76884ae631fbe0c756439408a50e4f2a72c59b002535210502b1d0eed4f1fad9`. After splitting it with `-crop 2x1@ +repage -strip PNG32:`, the left and right crops were `798x797+52+46` and `787x803+64+45` respectively, followed by the standard WebP pipeline. The cleanup prompt follows.
+
+> Production clean-up. Return these same two orange tabby kitten sticker decals side by side on one transparent PNG sheet, exactly two equal square cells left and right, whole sheet landscape 2:1. Left: the angry cat with red anger sign and two white puffs. Right: the sunglasses cat with two yellow glints. Keep every distinctive detail and pose identical to its input, same face, colors, white border, dark plum line weights. Center each sticker within its half, filling about 84% of its cell, no overlap. Remove all stray gray smudges behind the ears and all detached white, hazy and gray background artifacts. Crisp opaque solid white die-cut outline about 8 pixels wide around each individual decal, fully transparent immediately outside. No shadow, glow, writing, or background.
+
+### `miso_love.webp`
+
+- Miso, cell 1 (love)
+- Shipped: 384 × 414 px, sha256 `6878750338cebeb04632beb6cf34d65e90049f7d827a2135616571c7224db471`
+
+### `miso_laugh.webp`
+
+- Miso, cell 2 (laugh)
+- Shipped: 382 × 403 px, sha256 `641537567ed6a65ace68ab1a7af8cb8b59ae6f5589d95b5f33fc6935352065bb`
+
+### `miso_shock.webp`
+
+- Miso, cell 3 (shock)
+- Shipped: 430 × 405 px, sha256 `85caf8c017b94f8e5fff22e056b0f3c59124fab17555fa84454e12b94ec32d2a`
+
+### `miso_sleep.webp`
+
+- Miso, cell 4 (sleep)
+- Shipped: 421 × 363 px, sha256 `093feee86d603f43406975603c563ec34923c2c08e3d12aa7301bd069c9b6eb9`
+
+### `miso_cry.webp`
+
+- Miso, cell 5 (cry)
+- Shipped: 409 × 379 px, sha256 `687d8169fedc5210645374b81235b88f2ef7089b0394c42f965eb39efacd31c4`
+
+### `miso_angry.webp`
+
+- Miso, cell 6 (angry)
+- Shipped: 512 × 511 px, sha256 `526345db9326804bf1dc8be7755309ce1432479ebbad4246347206768fd68e2f`
+
+### `miso_party.webp`
+
+- Miso, cell 7 (party)
+- Shipped: 426 × 435 px, sha256 `d5b9701b75fdddf7e2e465a8aa582d695a0a2d4d89cde9003d533fd719b73924`
+
+### `miso_cool.webp`
+
+- Miso, cell 8 (cool)
+- Shipped: 502 × 512 px, sha256 `056c65350e860e97fe99676cec016de131be33037a78e2e30f6a22614e3b7f08`
+
+### `pip_love.webp`
+
+- Pip, cell 1 (love)
+- Shipped: 333 × 370 px, sha256 `9823bedadbd186ebce906e65eb2ca661e8cd8c9a5feebefe8396ea0d96750452`
+
+### `pip_laugh.webp`
+
+- Pip, cell 2 (laugh)
+- Shipped: 400 × 346 px, sha256 `b0e929b67fbb7dbd7920c148538f3242a22b1ca4d0015ab92cf592898a2d2152`
+
+### `pip_shock.webp`
+
+- Pip, cell 3 (shock)
+- Shipped: 383 × 393 px, sha256 `3a8878e2d5ec5e6a0a521f2de82045f6404d8b67fc391b418035c786df60320d`
+
+### `pip_sleep.webp`
+
+- Pip, cell 4 (sleep)
+- Shipped: 400 × 329 px, sha256 `7df7d44adac8f7a0a64b1406af575aff86463cf775d331270da2cff4a6bd70ba`
+
+### `pip_cry.webp`
+
+- Pip, cell 5 (cry)
+- Shipped: 411 × 342 px, sha256 `b86b4706b22c3ff7a01fefdd79f02c623d8bed7e396bffdee7c12fc127d1de61`
+
+### `pip_angry.webp`
+
+- Pip, cell 6 (angry)
+- Shipped: 417 × 392 px, sha256 `9ac8c2f3e720f118c1806624ad1fd70fb613ca1655abf3c9da52df0802451410`
+
+### `pip_party.webp`
+
+- Pip, cell 7 (party)
+- Shipped: 411 × 419 px, sha256 `995cad2ab3e221ac21f60fdcbfed2d0d09fe0e662523c99af3814e7e7751aeae`
+
+### `pip_cool.webp`
+
+- Pip, cell 8 (cool)
+- Shipped: 405 × 373 px, sha256 `d1766172ea2a8b17b70129e0568ae0e2b94dfc9803a7e66b0ca1e97fd4b11594`
+
+### `boo_love.webp`
+
+- Boo, cell 1 (love)
+- Shipped: 374 × 388 px, sha256 `b9b8986cd30f75a8f8490f24171ce4bfd1e41ab556092ec82b3ec16dd8972d50`
+
+### `boo_laugh.webp`
+
+- Boo, cell 2 (laugh)
+- Shipped: 398 × 389 px, sha256 `8825dc4111e1b3d0edf8e4ea6ce686ad38362c6269c4fd37c17f83d826b92690`
+
+### `boo_shock.webp`
+
+- Boo, cell 3 (shock)
+- Shipped: 402 × 411 px, sha256 `50929f6af173081d59711506a9b6cc2f8f32fda3935b5e43470c450d54c85480`
+
+### `boo_sleep.webp`
+
+- Boo, cell 4 (sleep)
+- Shipped: 436 × 339 px, sha256 `bb5643bc06126d97df70e3bd9d3fa9b3acf7cd399a7453af37e3839737f29741`
+
+### `boo_cry.webp`
+
+- Boo, cell 5 (cry)
+- Shipped: 429 × 360 px, sha256 `cbbb80b6deb9fb227ee3481d33cb47dbc259529334fbb34ca06682cee2b4c015`
+
+### `boo_angry.webp`
+
+- Boo, cell 6 (angry)
+- Shipped: 410 × 399 px, sha256 `d08e38cceed64aa44adae6faf28ff14187a4d8de04a2d8c7a44fc6a71aad9551`
+
+### `boo_party.webp`
+
+- Boo, cell 7 (party)
+- Shipped: 432 × 415 px, sha256 `c8eb510b1c14624156a5ae2b634e2c7b8a0532054d7c5c662f5940a8fa328cb6`
+
+### `boo_cool.webp`
+
+- Boo, cell 8 (cool)
+- Shipped: 434 × 374 px, sha256 `0af1bb96b619d263e412a7ce2b5475dfa3b0636f6b5a5e3b4218834beb70a4fc`
+
+## Themed supporter packs
+
+The built-in OpenAI image tool generated one transparent 1774 × 887 PNG per pack from text alone. Each prompt used the following template, replacing STYLE with the pack's style, TOP with the first four subjects and BOTTOM with the last four, separated by a semicolon and a space.
+
+Make one wide landscape 2:1 transparent PNG sprite atlas for a mobile sticker pack. Exactly eight isolated die-cut decals in a strict invisible 4 column x 2 row grid. The entire canvas is divided into EIGHT equal square cells. Center one graphic in each cell. Each graphic fills 78% of its square cell with a generous completely transparent margin on all four sides. Keep the gutters clear. No elements touching other cells. No frame, background, printed sheet, grid lines, cast shadows or extraneous details. Each finished sticker has a crisp thin white outer die cut border so it reads cleanly on dark backgrounds. Bold, playful, polished, simple shapes designed to read at 64 pixels, minimal detail. No brands, logos, recognisable characters, or text unless explicitly requested. STYLE Top row left to right: TOP. Bottom row left to right: BOTTOM.
+
+ImageMagick split the sheets with `-crop 4x2@ +repage -strip PNG32:` in reading order. Three sheets (Orbit, Snack Club and Rewind) had visible gutters, so each cell was cropped to the bounds of pixels above 70% opacity plus two pixels of margin. For Splash the last two cells split at x = 1324 to keep the shark's border intact. Each cutout went through `tools/process_divine_sticker.dart` with the same settings as the original set.
+
+**Orbit** — Retro space travel enamel pins with dark navy outlines, gleaming gold details and saturated teal, coral, indigo and butter yellow enamel.
+
+Sheet sha256 `255d1132c98edc20ca6482d6d1c3bdefa3d1c37ee77bbac5f744f5fd0f9dbb82`
+
+### `orbit_saucer.webp`
+
+- Orbit, cell 1 (a friendly alien waving from a flying saucer)
+- Shipped: 424 × 422 px, sha256 `62ca70ea98bac0920d0c49fcab469251ab62e3efd2d9354d250c332ccfb987bc`
+
+### `orbit_planet.webp`
+
+- Orbit, cell 2 (a peach ringed planet)
+- Shipped: 445 × 340 px, sha256 `d8780a38ad679f270b381ba4d4e2de0e655104587a0eb65ffca080f50968a90a`
+
+### `orbit_rocket.webp`
+
+- Orbit, cell 3 (a launching red rocket)
+- Shipped: 372 × 425 px, sha256 `13874a8364eabc6d8f109e150129aeb8288cc69179db5eba5f05c44f86e64b16`
+
+### `orbit_helmet.webp`
+
+- Orbit, cell 4 (an astronaut helmet with a purple visor)
+- Shipped: 404 × 380 px, sha256 `4e5cc0d1198a78aed1e7d844654833b67a135c0ab3be095853fe7ac1b2c057dd`
+
+### `orbit_moon.webp`
+
+- Orbit, cell 5 (a sleeping crescent moon)
+- Shipped: 380 × 388 px, sha256 `056e198bd23e7fb7427422828c86b0ab8cdf346330499e686e6c45c8ee14c990`
+
+### `orbit_star.webp`
+
+- Orbit, cell 6 (a lavender shooting star with rainbow trail)
+- Shipped: 444 × 329 px, sha256 `4abfca75ad074ee7465135680acb6109d5069d4a1d0ee4b7fd4d4123ccb679ae`
+
+### `orbit_satellite.webp`
+
+- Orbit, cell 7 (a friendly boxy satellite with two solar panels)
+- Shipped: 446 × 348 px, sha256 `3542488003ba8da0e33adfa5e08d607b87329caf77b2d5b6adb05c60d32a791d`
+
+### `orbit_galaxy.webp`
+
+- Orbit, cell 8 (a glowing blue spiral galaxy)
+- Shipped: 416 × 359 px, sha256 `97416b1e9a0a5903b56ceee7e287bf510aecfd6d8db0bdf4f5d79a439efff8d4`
+
+**Snack Club** — Adorable Japanese snack shop mascots with tiny varied expressive faces, rounded bold cocoa brown outlines, flat bright coral, pink, yellow and mint cel colours.
+
+Sheet sha256 `31d357d07a19faa25436562ea3d87180fdfe21395e492e9e8c4d90070aa4daea`
+
+### `snack_pizza.webp`
+
+- Snack Club, cell 1 (a happy slice of pepperoni pizza with dripping cheese)
+- Shipped: 345 × 383 px, sha256 `f53dea62eff700349a65ad587cb77c82aad997c71d3d2a0937a7b965bd297a1a`
+
+### `snack_tea.webp`
+
+- Snack Club, cell 2 (a smiling cup of bubble tea with a thick straw)
+- Shipped: 315 × 416 px, sha256 `996f7a897dd353926fbdcf21faef7a33060461c54ecfc9d4497761738dbc0e7c`
+
+### `snack_donut.webp`
+
+- Snack Club, cell 3 (a pink frosted donut with rainbow sprinkles)
+- Shipped: 396 × 377 px, sha256 `1544ed3304509a5afc6546e84bed05c9e470c95a4efc7a3604a35a6141bbb52d`
+
+### `snack_rice.webp`
+
+- Snack Club, cell 4 (a joyful triangular rice ball wrapped in seaweed)
+- Shipped: 395 × 355 px, sha256 `2c188f98ad898bab07303b07952358e27849c1f85566fd46bb06136694ed376f`
+
+### `snack_icecream.webp`
+
+- Snack Club, cell 5 (a blushing swirl of soft serve in a waffle cone)
+- Shipped: 291 × 428 px, sha256 `fec71afbf7e9b729a39194acaede5a39ba500c62469c189b86af3d5b609ae5b5`
+
+### `snack_fries.webp`
+
+- Snack Club, cell 6 (a winking box of french fries)
+- Shipped: 355 × 407 px, sha256 `014bad78612b6af83bcd0d61b8e09848e803762d459629cae8ea6b8715b072f4`
+
+### `snack_noodles.webp`
+
+- Snack Club, cell 7 (a cute bowl of noodles with chopsticks)
+- Shipped: 395 × 406 px, sha256 `36faabd80bed478a8ff0dca4f00aab9e54253d8200c354309d2a89ce74c1afc4`
+
+### `snack_watermelon.webp`
+
+- Snack Club, cell 8 (a happy half watermelon slice)
+- Shipped: 412 × 279 px, sha256 `9746c624cd92667f54d56c85690810bdd913e86772dc735dee7c421aa70ea32a`
+
+**Bloom** — Playful bold retro 1970s flower power screen-print designs, crisp flat color ink shapes with thick dark outlines, repeating decorative patterns inside, saffron, tomato, turquoise and lilac.
+
+Sheet sha256 `e75e4bf4cc1c59119a27f6aad3290df4655c755342f77241f9a40b499bc5b9be`
+
+### `bloom_daisy.webp`
+
+- Bloom, cell 1 (a pink smiling daisy)
+- Shipped: 410 × 407 px, sha256 `b99109993702e856be140f531b4b12f0700d91373f25b3f1cd20e95cdc00287e`
+
+### `bloom_butterfly.webp`
+
+- Bloom, cell 2 (a patterned orange butterfly)
+- Shipped: 446 × 365 px, sha256 `7dce6162e24f71dee47327d9e5d70909d5fa6eb39ec03e1c1021e1b0a9fb303b`
+
+### `bloom_mushrooms.webp`
+
+- Bloom, cell 3 (two red toadstools growing together)
+- Shipped: 409 × 395 px, sha256 `8e137f47b6935668fbe440a2e23861229c816522e10cd5123a3010af3c6099bd`
+
+### `bloom_ladybug.webp`
+
+- Bloom, cell 4 (a red ladybug on a leaf)
+- Shipped: 420 × 401 px, sha256 `4cd7b1e5569e1bdee2c22ce609164b9188e21298ff01bd91cc09c48dcab262b5`
+
+### `bloom_bee.webp`
+
+- Bloom, cell 5 (a yellow bumblebee)
+- Shipped: 406 × 369 px, sha256 `ab9c771cb12da1efb5c77bbeab6f32e51145fdeb73cc81e0c4d0811ceb6ebe1b`
+
+### `bloom_tulip.webp`
+
+- Bloom, cell 6 (a pink tulip with curving leaves)
+- Shipped: 430 × 416 px, sha256 `50e68336696d75e3f120c96154e4de13a4c17dd55ce63661114001dbca4e782a`
+
+### `bloom_snail.webp`
+
+- Bloom, cell 7 (a spiral shell snail)
+- Shipped: 421 × 340 px, sha256 `247aacc55bec85fc4f9d352735c5ff476dcb318945028a39e8ddcac16291cb6f`
+
+### `bloom_sunflower.webp`
+
+- Bloom, cell 8 (a yellow sunflower wearing sunglasses)
+- Shipped: 434 × 428 px, sha256 `c076328cbaf550bd84c07511cbc5a07831f6fc1a950f5505f7d527a63eddc929`
+
+**Rewind** — Punchy 1990s retro tech illustration, thick inky navy outlines, vivid turquoise, purple, warm yellow, coral highlights and clean bold geometric cel shading, three quarter views.
+
+Sheet sha256 `740915544a4bd4f10c0be2c79f605d11075b34e91f1bec87c970946e3e917576`
+
+### `rewind_camcorder.webp`
+
+- Rewind, cell 1 (a turquoise handheld video camcorder with a flipped open screen)
+- Shipped: 408 × 371 px, sha256 `127254addf8bd113db1ee1f66b1c20f0c908c5723849943f8e4684f4f42876e6`
+
+### `rewind_tape.webp`
+
+- Rewind, cell 2 (a purple VHS videocassette with two white reels)
+- Shipped: 414 × 344 px, sha256 `b7b731de322e2b62f46755331332c2e036af301948e7f4c92e6e601b15dcbedd`
+
+### `rewind_television.webp`
+
+- Rewind, cell 3 (a yellow CRT television showing a rainbow test pattern)
+- Shipped: 401 × 357 px, sha256 `acb7b5b2d8e71dd96dd18631525b0e0572e80c4f388ab096444cd954415aa94b`
+
+### `rewind_clapperboard.webp`
+
+- Rewind, cell 4 (a black and white striped hinged film clapperboard)
+- Shipped: 355 × 393 px, sha256 `bf112c8449f5f5030a82de5b26a51cd8b588640cff3ce02d839173df70dbdb4f`
+
+### `rewind_boombox.webp`
+
+- Rewind, cell 5 (a pink boombox with two speakers)
+- Shipped: 418 × 365 px, sha256 `382bede43b254b09f5f1455dacd8e8a135c5284f20924103cd0a70bff1d564c0`
+
+### `rewind_camera.webp`
+
+- Rewind, cell 6 (a blue instant camera ejecting a little picture)
+- Shipped: 409 × 414 px, sha256 `28dab9e58720420b753d0a11925e2bfc35e26953c8e2be3f65acfe3ff45934ef`
+
+### `rewind_popcorn.webp`
+
+- Rewind, cell 7 (a red cinema popcorn bucket)
+- Shipped: 353 × 408 px, sha256 `bfd9296d1616a17897c7cc9646027a5c004338a3dce55fd5e0f86ac1ee3796d9`
+
+### `rewind_film.webp`
+
+- Rewind, cell 8 (a movie film reel with unspooling strip of film)
+- Shipped: 434 × 372 px, sha256 `ce8e39a4f7f5f7a3b727d1d22c074f9966aeaf4c5089515384e9463986fe769b`
+
+**Pixel** — Authentic chunky low-resolution original 16-bit pixel art game loot sprites, visible deliberate pixel stair-steps, hard squared corners with dark navy pixel outline, limited palette and bold pixel highlights.
+
+Sheet sha256 `5a9849af7c35792fb40ad8874a72377dabc768ece649e3e33c1db02a63486879`
+
+### `pixel_heart.webp`
+
+- Pixel, cell 1 (a shiny red heart with two twinkles)
+- Shipped: 384 × 346 px, sha256 `ab3c29204cb72c0772663c12285adb7eb000459f6217cbab2e76ea22243ef28f`
+
+### `pixel_diamond.webp`
+
+- Pixel, cell 2 (a blue faceted diamond)
+- Shipped: 399 × 339 px, sha256 `642e065dbf026cef4c767b01f428fae1465511f480980e2b281ca257ab07828b`
+
+### `pixel_trophy.webp`
+
+- Pixel, cell 3 (a gold trophy cup)
+- Shipped: 414 × 364 px, sha256 `2d16325ef4191f5afab8a9e1da5ff8cd472f27cd6503be6402427ebf67d1f117`
+
+### `pixel_potion.webp`
+
+- Pixel, cell 4 (a pink potion bottle with cork)
+- Shipped: 313 × 385 px, sha256 `b332898ccc7401ae9a4ef8ead0e000f99eb02d3dea6352da9de3f9e57a8a851c`
+
+### `pixel_chest.webp`
+
+- Pixel, cell 5 (an open treasure chest of coins)
+- Shipped: 391 × 382 px, sha256 `cf870f1241998e3ddd39abfebfe335eb595947fecf2aa621ecab9d96d7ebbdab`
+
+### `pixel_lightning.webp`
+
+- Pixel, cell 6 (a glowing yellow lightning bolt)
+- Shipped: 296 × 377 px, sha256 `7d5b248c87a3ff5967079975f225e53c5cdcd0bc961b253389700914fec378dc`
+
+### `pixel_sword.webp`
+
+- Pixel, cell 7 (a silver sword with golden guard angled diagonally)
+- Shipped: 380 × 381 px, sha256 `a1c74b3e17d67fde049bb158165840071319d9083b45d9caeccd575b19a53287`
+
+### `pixel_crown.webp`
+
+- Pixel, cell 8 (a golden crown with red gemstones)
+- Shipped: 414 × 330 px, sha256 `d9c49f646c9ce10462899ba66b5128e9996e1a6c4e26e667d28b3fe043278121`
+
+**Splash** — Glossy candy-coloured puffy vinyl sea animal characters, large expressive eyes with white highlights, thick deep teal outlines, saturated aquamarine, mango, pink and violet.
+
+Sheet sha256 `6173f6c17ce1dc6ea2137fc8d288964a1ba84ce65a305544c1cadf6a56e96b8e`
+
+### `splash_octopus.webp`
+
+- Splash, cell 1 (a happy pink octopus)
+- Shipped: 423 × 393 px, sha256 `762b06470d373269a63ab545b2f04d5c2fc7ec6170f628cc359e6b86e75577a9`
+
+### `splash_whale.webp`
+
+- Splash, cell 2 (a smiling sky blue whale spouting water)
+- Shipped: 450 × 414 px, sha256 `64524817585bf694e7248a7424841464f08248f9f298c8ad568390dbeca01563`
+
+### `splash_crab.webp`
+
+- Splash, cell 3 (a laughing orange crab with both claws raised)
+- Shipped: 447 × 358 px, sha256 `f415eeaf20e6d660d97de27bdf38b9467ae17dbe4378bce393606f77006fb872`
+
+### `splash_turtle.webp`
+
+- Splash, cell 4 (a green sea turtle)
+- Shipped: 451 × 364 px, sha256 `b41cc8fdbf85f6820d98ca68395c3f6734b6aa380475dcad1d078f14494a48f3`
+
+### `splash_pufferfish.webp`
+
+- Splash, cell 5 (a surprised yellow pufferfish)
+- Shipped: 451 × 395 px, sha256 `96d3890428c9977bd404702edef0a0c1adb6d1507377e1d84ae8d352f4a95664`
+
+### `splash_jellyfish.webp`
+
+- Splash, cell 6 (a sleepy purple jellyfish)
+- Shipped: 401 × 428 px, sha256 `425e4e73679580b67fd7d2ef47c2048ba8d96e30923dfb994774196ecdedf84d`
+
+### `splash_starfish.webp`
+
+- Splash, cell 7 (a cheerful pink starfish)
+- Shipped: 436 × 402 px, sha256 `02f22547d49182edd91531dd6d0372f5fede53180d0bdf98c3dfb94b25992200`
+
+### `splash_shark.webp`
+
+- Splash, cell 8 (a grinning grey blue shark)
+- Shipped: 459 × 361 px, sha256 `14d31f8c736d9a225531c766208578fe00016f107889809cc2d6a7b49cc79379`
+
+**Hype** — Loud, fun, bold comic pop art sound effect decals with impactful correctly spelled oversized custom lettering and action bursts. Chunky black outlines, bright fuchsia, cadmium yellow, red and cyan, high contrast halftone accents. Keep lettering very large and clear.
+
+Sheet sha256 `eed491175caee226ecd1b16a5f4aaf090928e29c049b45d6f9897fa1ac045660`
+
+### `hype_wow.webp`
+
+- Hype, cell 1 (WOW! on a yellow comic explosion)
+- Shipped: 425 × 397 px, sha256 `b4a9d71a01c986e13c65b761e91e26a9501e6eb6f38729c7bb781f52b95f6085`
+
+### `hype_lol.webp`
+
+- Hype, cell 2 (LOL in chunky pink bubble letters)
+- Shipped: 424 × 360 px, sha256 `879ae24a287b3184b3a027534ffbc06b613fbe4c5868b9d7e7d29c6c1fe46246`
+
+### `hype_yes.webp`
+
+- Hype, cell 3 (YES! on a cyan starburst)
+- Shipped: 440 × 393 px, sha256 `7513e375db8a9aba158eb037d51a993397bdeaddd58d4e3c548a076dd08a6013`
+
+### `hype_nope.webp`
+
+- Hype, cell 4 (NOPE in angular white type on a red jagged burst)
+- Shipped: 444 × 433 px, sha256 `bb757feee6f5e2f817a620b6c2c3c79648f4d68105c83c10a219260df6251291`
+
+### `hype_brb.webp`
+
+- Hype, cell 5 (BRB in purple letters in a white speech balloon)
+- Shipped: 430 × 398 px, sha256 `636df6d3ff2c82b2c1d7f3676bf9efc04885c553105c9b831615c0973fba5f7a`
+
+### `hype_oof.webp`
+
+- Hype, cell 6 (OOF! in wobbly yellow type on purple)
+- Shipped: 436 × 402 px, sha256 `ecae553a8dffdfa08c88853e62c0dc2184990fedc480c43306f849e2d58ed9f5`
+
+### `hype_yay.webp`
+
+- Hype, cell 7 (YAY! in bright striped letters with confetti)
+- Shipped: 437 × 387 px, sha256 `02dddad680c01e0de728a9bab4b9ab97be80b6aab7fb9a80ca165fa259568bc1`
+
+### `hype_omg.webp`
+
+- Hype, cell 8 (OMG in white lettering on a pink explosion)
+- Shipped: 455 × 388 px, sha256 `de4f17fef123ab25a25cf7d7361f6bc7d8d301fe2c847c493c0781a8763fde0a`

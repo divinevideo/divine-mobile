@@ -1,10 +1,11 @@
 // ABOUTME: Guards where a link tapped inside linkified text in a modal lands,
-// ABOUTME: including your own profile (#11097), and that a sheet already
-// ABOUTME: closing is never popped twice.
+// ABOUTME: including your own profile (#11097), that a sheet already closing
+// ABOUTME: is never popped twice, and that a link tapped twice opens one page.
 
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -18,12 +19,14 @@ import 'package:openvine/screens/hashtag_screen_router.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/screens/profile_screen_router.dart';
 import 'package:openvine/screens/search_results/view/search_results_page.dart';
+import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/widgets/linkified_text/linkified_text.dart';
 import 'package:openvine/widgets/linkified_text/linkified_text_navigation.dart';
 import 'package:openvine/widgets/linkified_text/selectable_linkified_text.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
+import '../../helpers/go_router.dart';
 import '../../helpers/test_provider_overrides.dart';
 import '../../helpers/test_pubkeys.dart';
 import '../../helpers/url_launcher_test_double.dart';
@@ -227,6 +230,95 @@ void main() {
     });
   });
 
+  group('$LinkifiedText link tapped twice', () {
+    const links = {
+      'profile': syntheticOtherTestNpub,
+      'video':
+          'fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210',
+      'search': '@ann',
+      'Divine video URL': 'https://divine.video/video/clip123',
+      'Divine profile URL':
+          'https://divine.video/profile/$syntheticOtherTestNpub',
+    };
+
+    /// Pumps a page holding only [link] and returns where to tap it.
+    Future<Offset> pumpLink(WidgetTester tester, String link) async {
+      // One instance: a page rebuilt by the router would cancel a finger
+      // already down on the link and hide the second page it opens.
+      final home = Scaffold(
+        body: Center(child: LinkifiedText(text: link)),
+      );
+      final router = GoRouter(
+        routes: [
+          GoRoute(path: '/', builder: (_, _) => home),
+          for (final path in [
+            OtherProfileScreen.pathWithNpub,
+            VideoDetailScreen.path,
+            SearchResultsPage.path,
+          ])
+            GoRoute(
+              path: path,
+              builder: (_, _) => const Scaffold(body: Text('opened')),
+            ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        testProviderScope(
+          child: MaterialApp.router(
+            routerConfig: router,
+            builder: guardPagePushes(router),
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // A long URL wraps, so its centre can fall between the glyphs.
+      return tester.getTopLeft(find.byType(LinkifiedText)) +
+          const Offset(20, 8);
+    }
+
+    for (final MapEntry(key: kind, value: link) in links.entries) {
+      testWidgets(
+        'opens one page for a $kind link tapped again before the next frame',
+        (tester) async {
+          final target = await pumpLink(tester, link);
+
+          await tester.tapAt(target);
+          await tester.tapAt(target);
+          await tester.pumpAndSettle();
+
+          expect(find.text('opened', skipOffstage: false), findsOneWidget);
+        },
+        variant: const TargetPlatformVariant({
+          TargetPlatform.android,
+          TargetPlatform.iOS,
+        }),
+      );
+
+      testWidgets(
+        'opens one page for a $kind link when a second finger lifts after '
+        'the page is drawn',
+        (tester) async {
+          final target = await pumpLink(tester, link);
+
+          await tester.tapAt(target);
+          final second = await tester.startGesture(target);
+          await tester.pump();
+          await second.up();
+          await tester.pumpAndSettle();
+
+          expect(find.text('opened', skipOffstage: false), findsOneWidget);
+        },
+        variant: const TargetPlatformVariant({
+          TargetPlatform.android,
+          TargetPlatform.iOS,
+        }),
+      );
+    }
+  });
+
   group('$LinkifiedText mention inside a sheet', () {
     const mention = 'ann';
 
@@ -316,6 +408,7 @@ void main() {
           await tester.pumpWidget(
             MaterialApp.router(
               routerConfig: router,
+              builder: guardPagePushes(router),
               localizationsDelegates: appLocalizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
             ),
@@ -600,6 +693,72 @@ void main() {
           expect(launcher.launched.single.url, 'https://divine.video/exit');
         },
       );
+
+      testWidgets('says so when no app can open an external link', (
+        tester,
+      ) async {
+        UrlLauncherPlatform.instance = UrlLauncherTestDouble(
+          launchError: PlatformException(code: 'ACTIVITY_NOT_FOUND'),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => LinkifiedTextNavigation.handleUrlTap(
+                    'https://example.com',
+                    context: context,
+                  ),
+                  child: const Text('link'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('link'));
+        await tester.pump();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(find.text(l10n.relaySettingsFailedToOpenLink), findsOneWidget);
+      });
+
+      testWidgets('keeps the page when its sheet closes before a link fails', (
+        tester,
+      ) async {
+        UrlLauncherPlatform.instance = UrlLauncherTestDouble(
+          launchResult: false,
+        );
+        late BuildContext sheetContext;
+        final router = await _pumpSheetHost(
+          tester,
+          sheet: (context) {
+            sheetContext = context;
+            return const Text('sheet');
+          },
+        );
+
+        Navigator.of(sheetContext).pop();
+        await tester.pump();
+        expect(sheetContext.mounted, isTrue);
+
+        await LinkifiedTextNavigation.handleUrlTap(
+          'https://example.com',
+          context: sheetContext,
+          dismissModalBeforeNavigation: true,
+        );
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(find.text('open sheet'), findsOneWidget);
+        expect(find.text(l10n.relaySettingsFailedToOpenLink), findsOneWidget);
+        expect(
+          router.routerDelegate.currentConfiguration.matches,
+          hasLength(1),
+        );
+      });
 
       testWidgets(
         'dismisses modal before pushing a Divine link when requested',

@@ -4660,6 +4660,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get authPasswordTooShort => 'Mật khẩu phải dài ít nhất 8 ký tự';
 
   @override
+  String get authPasswordTooWeak =>
+      'Mật khẩu đó quá dễ đoán. Hãy dùng ít nhất 8 ký tự và tránh những mật khẩu phổ biến.';
+
+  @override
   String get authPasswordResetSuccess =>
       'Đặt lại mật khẩu thành công. Vui lòng đăng nhập.';
 
@@ -6476,6 +6480,16 @@ class AppLocalizationsVi extends AppLocalizations {
       'Không thể lưu loạt video của bạn thành một video. Hãy thử lại.';
 
   @override
+  String get seriesEditVideoAction => 'Chỉnh sửa trước khi lưu';
+
+  @override
+  String get seriesEditVideoPreparing => 'Đang chuẩn bị các tập của bạn';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'Không thể mở loạt video của bạn trong trình chỉnh sửa. Hãy thử lại.';
+
+  @override
   String get seriesDeleteAction => 'Xóa loạt video';
 
   @override
@@ -7872,6 +7886,16 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get videoMetadataAnimatedStickersMissingUseStill =>
       'Dùng phiên bản tĩnh';
+
+  @override
+  String get videoMetadataLooksMissingTitle => 'Chưa tải được hiệu ứng';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'Không tải được một hiệu ứng trong video này. Hãy thử lại hoặc tiếp tục mà không có hiệu ứng đó.';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'Tiếp tục không có hiệu ứng';
 
   @override
   String get videoMetadataGenerationFailed => 'Tạo thất bại';
@@ -10458,9 +10482,6 @@ class AppLocalizationsVi extends AppLocalizations {
       'Xem khung hình đầu tiên của video và kết thúc ở đó để loop liền mạch.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Lưới';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Camera kép';
 
   @override
@@ -10480,6 +10501,13 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Khung ngắm';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Lưới';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Hiện các đường kẻ chia khung hình thành ba phần';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Thước cân bằng';
@@ -11439,6 +11467,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => 'Kích thước đám mây';
 
   @override
+  String get videoEditorEffectShapePetalSize => 'Kích thước cánh hoa';
+
+  @override
   String get videoEditorEffectFadeIn => 'Hiện dần';
 
   @override
@@ -11565,6 +11596,21 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectGhosts => 'Những con ma';
 
   @override
+  String get videoEditorEffectEndlessZoom => 'Thu phóng vô tận';
+
+  @override
+  String get videoEditorEffectZoetrope => 'Trống hoạt hình';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => 'Vở vẽ nguệch ngoạc';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'Bokeh trái tim';
+
+  @override
+  String get videoEditorEffectConfettiCannon => 'Pháo hoa giấy';
+
+  @override
   String get videoEditorEffectScratchOff => 'Cào mở';
 
   @override
@@ -11581,6 +11627,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => 'Mây che kín';
+
+  @override
+  String get videoEditorEffectPetalsAway => 'Cánh hoa bay';
+
+  @override
+  String get videoEditorEffectRosePetals => 'Cánh hoa hồng';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Tự nhiên';
@@ -13952,6 +14004,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorTransitionWave => 'Sóng nước';
 
   @override
+  String get videoEditorTransitionSmoke => 'Khói';
+
+  @override
   String get videoEditorTransitionButtonSemanticLabel => 'Sửa chuyển cảnh';
 
   @override
@@ -14106,7 +14161,29 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorLoopFailed => 'Không kiểm tra được loop. Thử lại nhé.';
 
   @override
-  String get videoEditorLoopNoMatch => 'Không thể cải thiện vòng lặp này';
+  String get videoEditorLoopUnavailableTitle =>
+      'Không thể căn chỉnh vòng lặp này';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Căn chỉnh vòng lặp khớp đoạn cuối video của bạn với đoạn đầu, để video lặp lại mà không bị giật thấy rõ.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Ở đây, hình cuối quá khác hình đầu. Tính năng này hoạt động tốt nhất khi video kết thúc giống như lúc bắt đầu.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Tính năng này cần các đoạn video đơn giản, không có chuyển cảnh, đường cong tốc độ, mặt nạ, khung hình chính, ảnh hay stop-motion.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Tính năng này chỉ dùng được cho video dài tối đa $seconds giây.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Chỉnh sửa gần nhất của bạn vẫn đang được xử lý. Hãy thử lại sau giây lát.';
 
   @override
   String get videoEditorKeyframeEffect => 'Hiệu ứng';
@@ -14287,6 +14364,18 @@ class AppLocalizationsVi extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return 'Không tải được ảnh động cho $names.';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'Không tải được một hiệu ứng trong video này. Bản xem trước sẽ phát mà không có hiệu ứng đó.';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'Một hiệu ứng trong video này không còn nữa nên sẽ không hiển thị.';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'Một hiệu ứng trong video này không hoạt động trên thiết bị này nên sẽ không hiển thị.';
 
   @override
   String get videoEditorStickersStill => 'Tĩnh';
@@ -17248,6 +17337,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks =>
+      'Người ủng hộ được mở khóa thêm các bộ nhãn dán cho video và tin nhắn.';
+
+  @override
   String get supporterJoinLabel => 'Trở thành người ủng hộ';
 
   @override
@@ -17507,6 +17600,9 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'Tiếp tục đến chi tiết bài đăng';
+
+  @override
+  String get videoEditorWatermarkLabel => 'Watermark';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {
@@ -20420,29 +20516,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get cameraTipsQuickTipEditorEffects =>
       'Kết hợp hiệu ứng hình ảnh, bộ lọc hoặc chỉnh màu để tạo phong cách riêng cho vòng lặp.';
-
-  @override
-  String get videoRecorderModeHintCapture =>
-      'Quay nhiều clip kèm âm thanh & hiệu ứng';
-
-  @override
-  String get videoRecorderModeHintStopMotion => 'Chụp hoạt ảnh từng khung hình';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Quay vòng lặp chia màn hình cùng bạn bè';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Giữ bất kỳ đâu để quay vòng lặp vuông 6 giây';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Quay tối đa một phút, đăng thành loạt';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Vì sao video Divine được quay trong ứng dụng';
 
   @override
   String get videoRecorderShutterHintCapture => 'Chạm hoặc giữ để quay';

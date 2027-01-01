@@ -17,6 +17,7 @@ import 'package:openvine/models/video_editor/effect_setting.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/effect_sound_band.dart';
 import 'package:openvine/models/video_editor/effect_style.dart';
+import 'package:openvine/models/video_editor/remote_look.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/services/video_editor/video_editor_beat_resolver.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
@@ -161,6 +162,8 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
         clearEditingId: current == null,
         selectedType: current?.type,
         clearSelectedType: current == null,
+        remoteLook: current?.remoteLook,
+        clearRemoteLook: current?.remoteLook == null,
         intensity: current?.intensity ?? defaultIntensity,
         leftIntensities: const {},
         settingValues: current == null ? const {} : _storedSettingsOf(current),
@@ -178,7 +181,10 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
     unawaited(_emojiPictureOf(EffectEmojiSetting.defaultEmoji));
   }
 
-  /// Picks [type].
+  /// Picks [type], for a look the app loads in the version [remoteLook]: the
+  /// one the catalog offers, so picking the look of an edited effect again
+  /// brings it up to date, as picking a loaded shader effect again does with
+  /// the version [type] holds.
   ///
   /// Switching to another effect keeps the intensity the user dialed in,
   /// unless its intensity means something else: an intro or outro's changes
@@ -199,7 +205,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   /// [VideoEditorEffectsState.selectionCenterPath]), and with it where the
   /// object was marked, which is where the centre stays should it stop
   /// following (see [stopFollowing]).
-  void selectType(EditorEffectType type) {
+  void selectType(EditorEffectType type, {RemoteLook? remoteLook}) {
     final previous = state.selectedType;
     final look = type.introOutroLook;
     final sameLook = look != null && previous?.introOutroLook == look;
@@ -212,6 +218,8 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
       emit(
         state.copyWith(
           selectedType: type,
+          remoteLook: remoteLook,
+          clearRemoteLook: remoteLook == null,
           settingValues: settingValues,
           onBeat: onBeat,
         ),
@@ -224,6 +232,8 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
       emit(
         state.copyWith(
           selectedType: type,
+          remoteLook: remoteLook,
+          clearRemoteLook: remoteLook == null,
           intensity: left[look] ?? startingIntensityOf(type),
           leftIntensities: Map.unmodifiable(left),
           settingValues: settingValues,
@@ -477,6 +487,8 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
           entry.intensity == picked.intensity &&
           entry.onBeat == picked.onBeat &&
           entry.soundBand == picked.soundBand &&
+          entry.remoteLook == picked.remoteLook &&
+          entry.type.remoteShader == picked.type.remoteShader &&
           entry.centerPath == state.selectionCenterPath &&
           const DeepCollectionEquality().equals(
             settings,
@@ -497,6 +509,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
               onBeat: picked.onBeat,
               soundBand: picked.soundBand,
               settings: settings,
+              remoteLook: picked.remoteLook,
             )
             .withFades(fadeIn: entry.fadeIn, fadeOut: entry.fadeOut)
             // A new window takes the mask and the centre's path as the

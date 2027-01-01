@@ -396,6 +396,19 @@ class ReleaseCadenceTest(unittest.TestCase):
                         elapsed >= 2 * DAY,
                     )
 
+    def test_play_soak_starts_at_first_internal_observation(self):
+        s = snapshot()
+        s["changes"]["android"] = False
+        state = observe(s, {"last_build_started": {"android": NOW - DAY}})
+        s["android"]["internal"] = [build()]
+        state = observe(s, state)
+        for elapsed in [6 * HOUR - 1, 6 * HOUR]:
+            s["now"] = NOW + elapsed
+            state = observe(s, state)
+            actions = plan_tick(s, state, {"android": "production"})["actions"]
+            self.assertEqual([a["kind"] for a in actions],
+                             ["play-production"] if elapsed == 6 * HOUR else [])
+
     def test_play_waits_48_hours_for_saved_manual_and_recovered_promotions(self):
         for source in ["saved", "manual", "journal"]:
             for elapsed in [DAY, 2 * DAY - 1, 2 * DAY]:

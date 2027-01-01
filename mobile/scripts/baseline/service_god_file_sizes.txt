@@ -15,4 +15,4 @@
 lib/services/auth_service.dart	4470
 lib/services/curated_list_service.dart	1831
 lib/services/video_event_service.dart	4156
-packages/upload_repository/lib/src/upload_repository.dart	1867 # renamed-from: lib/services/upload_manager.dart
+packages/upload_repository/lib/src/upload_repository.dart	1850 # renamed-from: lib/services/upload_manager.dart

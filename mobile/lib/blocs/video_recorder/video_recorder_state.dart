@@ -302,7 +302,8 @@ class VideoRecorderBlocState extends Equatable {
   /// Current recording state.
   final VideoRecorderState recordingState;
 
-  /// Why camera initialization failed, or null if it has not.
+  /// Why camera initialization failed, or null if it has not. Stays until the
+  /// next start begins.
   ///
   /// A reason code, not a message — the UI localizes it. See
   /// [CameraInitializationError].
@@ -610,6 +611,10 @@ class VideoRecorderBlocState extends Equatable {
   /// viewfinder alone and never reaches the recording.
   bool get isFocusPeakingVisible => isFocusPeaking && isCameraSettingsOpen;
 
+  /// Whether the user turned the grid off in a mode that has one. The grid is
+  /// on unless they did.
+  bool get isGridHidden => recorderMode.supportGridLines && !showGridLines;
+
   /// Whether the viewfinder draws the level.
   bool get isLevelVisible => showLevel && isLevelSupported;
 
@@ -621,6 +626,7 @@ class VideoRecorderBlocState extends Equatable {
   /// so there is something to reset.
   bool get isCameraSettingsCustomized =>
       pictureSettings.isCustomized ||
+      isGridHidden ||
       showLevel ||
       offersFilters ||
       isLowLightBoostEnabled ||
@@ -728,6 +734,7 @@ class VideoRecorderBlocState extends Equatable {
     bool? isVideoStabilizationSupported,
     TimerDuration? timerDuration,
     CameraInitializationError? initializationError,
+    bool clearInitializationError = false,
     GhostFrameMode? ghostFrameMode,
     bool? showGridLines,
     bool? isLevelSupported,
@@ -824,7 +831,9 @@ class VideoRecorderBlocState extends Equatable {
       isVideoStabilizationSupported:
           isVideoStabilizationSupported ?? this.isVideoStabilizationSupported,
       timerDuration: timerDuration ?? this.timerDuration,
-      initializationError: initializationError ?? this.initializationError,
+      initializationError: clearInitializationError
+          ? null
+          : (initializationError ?? this.initializationError),
       ghostFrameMode: ghostFrameMode ?? this.ghostFrameMode,
       showGridLines: showGridLines ?? this.showGridLines,
       isLevelSupported: isLevelSupported ?? this.isLevelSupported,

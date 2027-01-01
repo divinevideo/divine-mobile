@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:account_state_repository/account_state_repository.dart';
 import 'package:badge_repository/badge_repository.dart';
 import 'package:clock/clock.dart';
 import 'package:fake_async/fake_async.dart';
@@ -140,6 +141,7 @@ void main() {
       );
 
       repository = BadgeRepository(
+        createAccountState: AccountStateRepository.new,
         nostrClient: nostrClient,
         signer: () => dismissalSigner,
         onAccountCreated: (owner, close) => accountClosers[owner] = close,
@@ -524,6 +526,7 @@ void main() {
         publications = [];
         var revision = 0;
         repository = BadgeRepository(
+          createAccountState: AccountStateRepository.new,
           nostrClient: nostrClient,
           signer: () => dismissalSigner,
           sharedPreferences: preferences,
@@ -806,6 +809,7 @@ void main() {
         'subscription signing refusal is an expected exception and never publishes',
         () async {
           final unsigned = BadgeRepository(
+            createAccountState: AccountStateRepository.new,
             nostrClient: nostrClient,
             signer: () => dismissalSigner,
             sharedPreferences: preferences,
@@ -875,6 +879,7 @@ void main() {
           });
           fakeAsync((async) {
             final timedRepository = BadgeRepository(
+              createAccountState: AccountStateRepository.new,
               nostrClient: nostrClient,
               sharedPreferences: preferences,
               currentPubkey: () => _pubkey(1),
@@ -1010,6 +1015,7 @@ void main() {
             ),
           ).thenAnswer((_) => pending.future);
           final scoped = BadgeRepository(
+            createAccountState: AccountStateRepository.new,
             nostrClient: nostrClient,
             signer: () => dismissalSigner,
             sharedPreferences: preferences,
@@ -1054,6 +1060,7 @@ void main() {
         'a signer returning a different author cannot publish the snapshot',
         () async {
           final scoped = BadgeRepository(
+            createAccountState: AccountStateRepository.new,
             nostrClient: nostrClient,
             signer: () => dismissalSigner,
             sharedPreferences: preferences,
@@ -1097,6 +1104,7 @@ void main() {
             final signing = Completer<void>();
             final signed = Completer<Event?>();
             final scoped = BadgeRepository(
+              createAccountState: AccountStateRepository.new,
               nostrClient: nostrClient,
               signer: () => dismissalSigner,
               sharedPreferences: preferences,
@@ -1182,6 +1190,7 @@ void main() {
         () => nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
       ).thenAnswer((_) async => [published]);
       final otherDevice = BadgeRepository(
+        createAccountState: AccountStateRepository.new,
         nostrClient: nostrClient,
         signer: () => dismissalSigner,
         sharedPreferences: preferences,
@@ -1305,6 +1314,7 @@ void main() {
           ),
         );
         apiRepository = BadgeRepository(
+          createAccountState: AccountStateRepository.new,
           nostrClient: nostrClient,
           sharedPreferences: preferences,
           currentPubkey: () => _pubkey(1),
@@ -1618,6 +1628,7 @@ void main() {
 
     test('reads curated definitions from the public relay', () async {
       final publicRepository = BadgeRepository(
+        createAccountState: AccountStateRepository.new,
         nostrClient: nostrClient,
         signer: () => dismissalSigner,
         sharedPreferences: preferences,
@@ -1664,6 +1675,7 @@ void main() {
     group('withoutHiddenPubkeys', () {
       test('drops hidden accounts and keeps the order', () {
         final filtering = BadgeRepository(
+          createAccountState: AccountStateRepository.new,
           nostrClient: nostrClient,
           signer: () => dismissalSigner,
           sharedPreferences: preferences,
@@ -2178,6 +2190,7 @@ void main() {
           () async {
             var account = _pubkey(1);
             final scoped = BadgeRepository(
+              createAccountState: AccountStateRepository.new,
               nostrClient: nostrClient,
               signer: () => dismissalSigner,
               sharedPreferences: preferences,
@@ -2229,6 +2242,7 @@ void main() {
           () async {
             var account = _pubkey(1);
             final scoped = BadgeRepository(
+              createAccountState: AccountStateRepository.new,
               nostrClient: nostrClient,
               signer: () => dismissalSigner,
               sharedPreferences: preferences,
@@ -2297,6 +2311,7 @@ void main() {
             final resets = StreamController<void>.broadcast();
             addTearDown(resets.close);
             final scoped = BadgeRepository(
+              createAccountState: AccountStateRepository.new,
               nostrClient: nostrClient,
               signer: () => dismissalSigner,
               sharedPreferences: preferences,
@@ -2458,6 +2473,7 @@ void main() {
           () async {
             var account = _pubkey(1);
             final scoped = BadgeRepository(
+              createAccountState: AccountStateRepository.new,
               nostrClient: nostrClient,
               signer: () => dismissalSigner,
               sharedPreferences: preferences,
@@ -2577,6 +2593,7 @@ void main() {
 
       test('is empty without a signed-in account', () async {
         final signedOut = BadgeRepository(
+          createAccountState: AccountStateRepository.new,
           nostrClient: nostrClient,
           signer: () => dismissalSigner,
           sharedPreferences: preferences,
@@ -2658,6 +2675,7 @@ void main() {
           });
           fakeAsync((async) {
             final timedRepository = BadgeRepository(
+              createAccountState: AccountStateRepository.new,
               nostrClient: nostrClient,
               sharedPreferences: preferences,
               currentPubkey: () => _pubkey(1),
@@ -2965,6 +2983,7 @@ void main() {
         identifier: 'daily-diviner',
       );
       final viewer = BadgeRepository(
+        createAccountState: AccountStateRepository.new,
         nostrClient: nostrClient,
         signer: () => dismissalSigner,
         sharedPreferences: preferences,
@@ -3796,6 +3815,7 @@ void main() {
       setUp(() {
         api = _MockFunnelcakeClient();
         indexedRepository = BadgeRepository(
+          createAccountState: AccountStateRepository.new,
           nostrClient: nostrClient,
           sharedPreferences: preferences,
           currentPubkey: () => _pubkey(1),
@@ -4428,6 +4448,7 @@ void main() {
 
       test('refuses publication when the signer changes accounts', () async {
         repository = BadgeRepository(
+          createAccountState: AccountStateRepository.new,
           nostrClient: nostrClient,
           sharedPreferences: preferences,
           currentPubkey: () => _pubkey(1),
@@ -4625,6 +4646,7 @@ void main() {
       test('an account switch while signing cannot publish', () async {
         var owner = _pubkey(1);
         repository = BadgeRepository(
+          createAccountState: AccountStateRepository.new,
           nostrClient: nostrClient,
           sharedPreferences: preferences,
           currentPubkey: () => owner,
@@ -4662,6 +4684,7 @@ void main() {
       test('a sign-out while signing is a refused edit', () async {
         String? owner = _pubkey(1);
         repository = BadgeRepository(
+          createAccountState: AccountStateRepository.new,
           nostrClient: nostrClient,
           sharedPreferences: preferences,
           currentPubkey: () => owner,
@@ -4692,6 +4715,7 @@ void main() {
         () async {
           var owner = _pubkey(1);
           repository = BadgeRepository(
+            createAccountState: AccountStateRepository.new,
             nostrClient: nostrClient,
             sharedPreferences: preferences,
             currentPubkey: () => owner,
@@ -4779,6 +4803,7 @@ void main() {
         remote = [];
         attempts = [];
         repository = BadgeRepository(
+          createAccountState: AccountStateRepository.new,
           nostrClient: nostrClient,
           sharedPreferences: preferences,
           currentPubkey: () => _pubkey(1),
@@ -4870,6 +4895,7 @@ void main() {
 
       test('refuses a signer that changes the reserved timestamp', () async {
         repository = BadgeRepository(
+          createAccountState: AccountStateRepository.new,
           nostrClient: nostrClient,
           sharedPreferences: preferences,
           currentPubkey: () => _pubkey(1),
@@ -5281,6 +5307,7 @@ void main() {
       // A separate preferences instance models desktop with no phone storage.
       SharedPreferences.setMockInitialValues({});
       final desktop = BadgeRepository(
+        createAccountState: AccountStateRepository.new,
         nostrClient: nostrClient,
         signer: () => dismissalSigner,
         sharedPreferences: await SharedPreferences.getInstance(),
@@ -5532,6 +5559,7 @@ void main() {
 
       setUp(() {
         blocked = BadgeRepository(
+          createAccountState: AccountStateRepository.new,
           nostrClient: nostrClient,
           signer: () => dismissalSigner,
           sharedPreferences: preferences,
@@ -6228,6 +6256,7 @@ void main() {
       'acceptAward throws a BadgeSigningException when signing fails',
       () async {
         final failingRepository = BadgeRepository(
+          createAccountState: AccountStateRepository.new,
           nostrClient: nostrClient,
           signer: () => dismissalSigner,
           sharedPreferences: preferences,
@@ -6300,6 +6329,7 @@ void main() {
       // succeed and this test would fail — so it can fail for the right reason
       // rather than being satisfied by an unrelated null-signer StateError.
       final anonymousRepository = BadgeRepository(
+        createAccountState: AccountStateRepository.new,
         nostrClient: nostrClient,
         signer: () => dismissalSigner,
         sharedPreferences: preferences,
@@ -6694,6 +6724,7 @@ void main() {
 
       test('refuses work without a current pubkey', () async {
         final anonymous = BadgeRepository(
+          createAccountState: AccountStateRepository.new,
           nostrClient: nostrClient,
           signer: () => dismissalSigner,
           sharedPreferences: preferences,
@@ -7066,6 +7097,7 @@ void main() {
 
       test('refuses work without a current pubkey', () async {
         final anonymous = BadgeRepository(
+          createAccountState: AccountStateRepository.new,
           nostrClient: nostrClient,
           signer: () => dismissalSigner,
           sharedPreferences: preferences,
@@ -7228,6 +7260,7 @@ void main() {
       test('does not carry a yes over to another account', () async {
         var account = _pubkey(1);
         final switching = BadgeRepository(
+          createAccountState: AccountStateRepository.new,
           nostrClient: nostrClient,
           signer: () => dismissalSigner,
           sharedPreferences: preferences,
@@ -7435,6 +7468,7 @@ void main() {
 
       test('refuses work without a current pubkey', () async {
         final anonymous = BadgeRepository(
+          createAccountState: AccountStateRepository.new,
           nostrClient: nostrClient,
           signer: () => dismissalSigner,
           sharedPreferences: preferences,
@@ -7549,6 +7583,7 @@ void main() {
             const relay = 'wss://relay.example.test';
             if (owner) viewerPubkey = coordinate.pubkey;
             final configured = BadgeRepository(
+              createAccountState: AccountStateRepository.new,
               nostrClient: nostrClient,
               signer: () => dismissalSigner,
               sharedPreferences: preferences,
@@ -7868,6 +7903,7 @@ void main() {
 
       test('reports no viewer award when signed out', () async {
         final anonymous = BadgeRepository(
+          createAccountState: AccountStateRepository.new,
           nostrClient: nostrClient,
           signer: () => dismissalSigner,
           sharedPreferences: preferences,
@@ -8459,6 +8495,7 @@ void main() {
 
       test('refuses work without a current pubkey', () async {
         final anonymous = BadgeRepository(
+          createAccountState: AccountStateRepository.new,
           nostrClient: nostrClient,
           signer: () => dismissalSigner,
           sharedPreferences: preferences,
@@ -8483,6 +8520,7 @@ void main() {
 
       test('throws a BadgeSigningException when signing fails', () async {
         final unsigned = BadgeRepository(
+          createAccountState: AccountStateRepository.new,
           nostrClient: nostrClient,
           signer: () => dismissalSigner,
           sharedPreferences: preferences,
@@ -8515,6 +8553,7 @@ void main() {
         'throws a StateError when the signed event is not an award',
         () async {
           final stripped = BadgeRepository(
+            createAccountState: AccountStateRepository.new,
             nostrClient: nostrClient,
             signer: () => dismissalSigner,
             sharedPreferences: preferences,
@@ -8816,6 +8855,7 @@ void main() {
         () async {
           var owner = _pubkey(1);
           repository = BadgeRepository(
+            createAccountState: AccountStateRepository.new,
             nostrClient: nostrClient,
             sharedPreferences: preferences,
             currentPubkey: () => owner,
@@ -8993,6 +9033,7 @@ void main() {
 
       test('refuses work without a current pubkey', () async {
         final anonymous = BadgeRepository(
+          createAccountState: AccountStateRepository.new,
           nostrClient: nostrClient,
           signer: () => dismissalSigner,
           sharedPreferences: preferences,
@@ -10128,6 +10169,7 @@ void main() {
 
       test('refuses work without a current pubkey', () async {
         final anonymous = BadgeRepository(
+          createAccountState: AccountStateRepository.new,
           nostrClient: nostrClient,
           signer: () => dismissalSigner,
           sharedPreferences: preferences,

@@ -8,8 +8,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import 'package:loop_alignment_repository/loop_alignment_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
+import 'package:openvine/blocs/video_editor/loop_availability/loop_availability_cubit.dart';
 import 'package:openvine/blocs/video_editor/loop_suggestion/loop_suggestion_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
@@ -20,16 +22,60 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/composition_duration.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
+import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_loop_unavailable_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/video_editor_timeline_geometry.dart';
 import 'package:openvine/widgets/video_editor/video_editor_blocking_overlay.dart';
 import 'package:unified_logger/unified_logger.dart';
 
-/// Starts whole-composition loop alignment from the editing-tools drawer.
+/// Aligns the loop of the whole composition, or says why that cannot help.
 ///
 /// Does nothing once [context] has unmounted: the drawer can outlive the
 /// tools bar that opened it, which leaves the tree whenever it is hidden.
-void alignEditorLoop(BuildContext context) {
+void alignEditorLoop(BuildContext context) => runDetached(
+  _alignEditorLoop(context),
+  'repair loop',
+  logName: 'LoopRepair',
+  category: LogCategory.video,
+);
+
+/// Looks at the video's first and last pictures, so that the editing tools can
+/// show whether Align loop has anything to offer.
+void checkEditorLoop(BuildContext context) {
+  if (context.read<ClipEditorBloc>().state.loopUnavailableReason != null) {
+    return;
+  }
+  final input = _loopRepairInputOf(context);
+  if (input == null) return;
+  runDetached(
+    context.read<LoopAvailabilityCubit>().check(input),
+    'check the loop',
+    logName: 'LoopRepair',
+    category: LogCategory.video,
+  );
+}
+
+Future<void> _alignEditorLoop(BuildContext context) async {
   if (!context.mounted) return;
+  final clipReason = context.read<ClipEditorBloc>().state.loopUnavailableReason;
+  if (clipReason != null) return showLoopUnavailableSheet(context, clipReason);
+  final input = _loopRepairInputOf(context);
+  if (input == null) return;
+  final reason = await context.read<LoopAvailabilityCubit>().check(input);
+  // The edit may have moved on while the video was read.
+  if (!context.mounted ||
+      _loopRepairInputOf(context)?.revision != input.revision) {
+    return;
+  }
+  if (reason != null) return showLoopUnavailableSheet(context, reason);
+  context.findAncestorStateOfType<_LoopRepairResultListenerState>()
+    ?.._endSeam()
+    .._dismissSnackBar();
+  await context.read<LoopSuggestionCubit>().fix(input);
+}
+
+/// The composition to align, or `null` while the editor is busy with something
+/// else.
+LoopRepairInput? _loopRepairInputOf(BuildContext context) {
   final clipState = context.read<ClipEditorBloc>().state;
   final main = context.read<VideoEditorMainBloc>().state;
   final editor = VideoEditorScope.of(context).editor;
@@ -44,23 +90,14 @@ void alignEditorLoop(BuildContext context) {
       (main.audition != null &&
           (!(listener?._ownsAudition ?? false) ||
               main.auditionOwner != listener?._auditionOwner))) {
-    return;
+    return null;
   }
-  listener?._endSeam();
-  listener?._dismissSnackBar();
   final overlays = context.read<TimelineOverlayBloc>().state;
-  runDetached(
-    context.read<LoopSuggestionCubit>().fix(
-      editor.loopRepairInput(
-        clipState.clips,
-        audioTracks: overlays.audioTracks,
-        timelineMarkers: overlays.timelineMarkers,
-        maxOutputDuration: clipState.maxOutputDuration,
-      ),
-    ),
-    'repair loop',
-    logName: 'LoopRepair',
-    category: LogCategory.video,
+  return editor.loopRepairInput(
+    clipState.clips,
+    audioTracks: overlays.audioTracks,
+    timelineMarkers: overlays.timelineMarkers,
+    maxOutputDuration: clipState.maxOutputDuration,
   );
 }
 
@@ -145,6 +182,12 @@ class _LoopRepairResultListenerState extends State<LoopRepairResultListener> {
         listenWhen: (a, b) => a.status != b.status || a.taskId != b.taskId,
         listener: _onResult,
       ),
+      // Before [_onClipState], which notes what is known about repaired clips.
+      BlocListener<ClipEditorBloc, ClipEditorState>(
+        listenWhen: (a, b) => !listEquals(a.clips, b.clips),
+        listener: (context, _) =>
+            context.read<LoopAvailabilityCubit>().clipsChanged(),
+      ),
       BlocListener<ClipEditorBloc, ClipEditorState>(listener: _onClipState),
       BlocListener<TimelineOverlayBloc, TimelineOverlayState>(
         listener: (_, _) => _invalidate(),
@@ -204,18 +247,30 @@ class _LoopRepairResultListenerState extends State<LoopRepairResultListener> {
       return;
     }
     clips.add(const ClipEditorLoopRepairPendingChanged(false));
-    final message = switch (state.status) {
-      LoopSuggestionStatus.alreadySmooth =>
-        context.l10n.videoEditorLoopAlreadySmooth,
-      LoopSuggestionStatus.noMatch ||
-      LoopSuggestionStatus.unsupported => context.l10n.videoEditorLoopNoMatch,
-      LoopSuggestionStatus.failed ||
-      LoopSuggestionStatus.timedOut => context.l10n.videoEditorLoopFailed,
+    final outlook = switch (state.status) {
+      .alreadySmooth => LoopRepairOutlook.alreadySmooth,
+      .noMatch => LoopRepairOutlook.noMatch,
+      .unsupported => LoopRepairOutlook.unsupported,
       _ => null,
     };
-    if (message != null) {
+    if (outlook != null) {
+      final availability = context.read<LoopAvailabilityCubit>()
+        ..repairEnded(state.request!, outlook);
       cubit.resultHandled();
-      _report(message);
+      final reason = availability.state.unavailableReason;
+      if (reason != null && (ModalRoute.isCurrentOf(context) ?? true)) {
+        runDetached(
+          showLoopUnavailableSheet(context, reason),
+          'explain the loop result',
+          logName: 'LoopRepair',
+          category: LogCategory.ui,
+        );
+      }
+      return;
+    }
+    if (state.status case .failed || .timedOut) {
+      cubit.resultHandled();
+      _report(context.l10n.videoEditorLoopFailed);
     }
   }
 
@@ -266,6 +321,12 @@ class _LoopRepairResultListenerState extends State<LoopRepairResultListener> {
       replacedClipIds: {for (final clip in result.after) clip.id},
       maxOutputDuration: maxOutputDuration,
     );
+    if (_loopRepairInputOf(context) case final repaired?) {
+      context.read<LoopAvailabilityCubit>().repairEnded(
+        repaired,
+        LoopRepairOutlook.alreadySmooth,
+      );
+    }
     overlay.add(TimelineMarkersRebased(markers));
     overlay.add(
       TimelineOverlayTotalDurationChanged(compositionDuration(result.after)),

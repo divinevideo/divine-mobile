@@ -4725,6 +4725,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get authPasswordTooShort => 'Wachtwoord moet minstens 8 tekens zijn';
 
   @override
+  String get authPasswordTooWeak =>
+      'Dat wachtwoord is te makkelijk te raden. Gebruik minstens 8 tekens en vermijd veelgebruikte wachtwoorden.';
+
+  @override
   String get authPasswordResetSuccess => 'Wachtwoord gereset. Log in.';
 
   @override
@@ -6557,6 +6561,16 @@ class AppLocalizationsNl extends AppLocalizations {
       'Je serie als één video opslaan is mislukt. Probeer het opnieuw.';
 
   @override
+  String get seriesEditVideoAction => 'Bewerken voor het opslaan';
+
+  @override
+  String get seriesEditVideoPreparing => 'Je afleveringen worden voorbereid';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'Je serie openen in de editor is mislukt. Probeer het opnieuw.';
+
+  @override
   String get seriesDeleteAction => 'Serie verwijderen';
 
   @override
@@ -7961,6 +7975,16 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get videoMetadataAnimatedStickersMissingUseStill =>
       'Statische versie gebruiken';
+
+  @override
+  String get videoMetadataLooksMissingTitle => 'Effect niet gedownload';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'We konden een effect in deze video niet downloaden. Probeer het opnieuw of ga verder zonder.';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'Verdergaan zonder effect';
 
   @override
   String get videoMetadataGenerationFailed => 'Genereren mislukt';
@@ -10565,9 +10589,6 @@ class AppLocalizationsNl extends AppLocalizations {
       'Zie het eerste beeld van je video en eindig erop voor een naadloze loop.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Raster';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Twee camera\'s';
 
   @override
@@ -10588,6 +10609,13 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Zoeker';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Raster';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Toont lijnen die het beeld in drieën verdelen';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Waterpas';
@@ -11544,6 +11572,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => 'Grootte van de wolken';
 
   @override
+  String get videoEditorEffectShapePetalSize => 'Grootte van de blaadjes';
+
+  @override
   String get videoEditorEffectFadeIn => 'Infaden';
 
   @override
@@ -11670,6 +11701,21 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectGhosts => 'Spoken';
 
   @override
+  String get videoEditorEffectEndlessZoom => 'Eindeloze zoom';
+
+  @override
+  String get videoEditorEffectZoetrope => 'Zoötroop';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => 'Krabbelschrift';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'Hartjesbokeh';
+
+  @override
+  String get videoEditorEffectConfettiCannon => 'Confettikanon';
+
+  @override
   String get videoEditorEffectScratchOff => 'Openkrassen';
 
   @override
@@ -11686,6 +11732,12 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => 'Wolken dicht';
+
+  @override
+  String get videoEditorEffectPetalsAway => 'Blaadjes waaien weg';
+
+  @override
+  String get videoEditorEffectRosePetals => 'Rozenblaadjes';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natuurlijk';
@@ -14066,6 +14118,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorTransitionWave => 'Watergolf';
 
   @override
+  String get videoEditorTransitionSmoke => 'Rook';
+
+  @override
   String get videoEditorTransitionButtonSemanticLabel => 'Overgang bewerken';
 
   @override
@@ -14221,7 +14276,29 @@ class AppLocalizationsNl extends AppLocalizations {
       'Loop controleren is niet gelukt. Probeer het opnieuw.';
 
   @override
-  String get videoEditorLoopNoMatch => 'Deze loop kon niet worden verbeterd';
+  String get videoEditorLoopUnavailableTitle =>
+      'Deze loop kan niet worden uitgelijnd';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Loop uitlijnen laat het einde van je video aansluiten op het begin, zodat hij zonder zichtbare sprong herhaalt.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Hier verschilt het laatste beeld te veel van het eerste. Het werkt het best als de video eindigt zoals hij begon.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Hiervoor zijn gewone videoclips nodig, zonder overgangen, snelheidscurves, maskers, keyframes, foto\'s of stop-motion.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Dit werkt alleen voor video\'s tot $seconds seconden.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Je laatste bewerking wordt nog verwerkt. Probeer het zo opnieuw.';
 
   @override
   String get videoEditorKeyframeEffect => 'Effect';
@@ -14405,6 +14482,18 @@ class AppLocalizationsNl extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return 'We konden de animatie voor $names niet downloaden.';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'We konden een effect in deze video niet downloaden. Het voorbeeld speelt zonder.';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'Een effect in deze video is niet meer beschikbaar en wordt niet meer getoond.';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'Een effect in deze video werkt niet op dit apparaat en wordt niet getoond.';
 
   @override
   String get videoEditorStickersStill => 'Statisch';
@@ -17424,6 +17513,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks =>
+      'Supporters krijgen extra stickerpakketten voor video\'s en chats.';
+
+  @override
   String get supporterJoinLabel => 'Word supporter';
 
   @override
@@ -17684,6 +17777,9 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'Doorgaan naar berichtdetails';
+
+  @override
+  String get videoEditorWatermarkLabel => 'Watermerk';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {
@@ -20609,30 +20705,6 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get cameraTipsQuickTipEditorEffects =>
       'Stapel effecten, filters of kleuraanpassingen om je loop een eigen uitstraling te geven.';
-
-  @override
-  String get videoRecorderModeHintCapture =>
-      'Meerdere clips met geluid & effecten';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'Maak beeld-voor-beeld animatie';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Film een split-screen loop met vrienden';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Houd overal vast voor vierkante 6s-loops';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Film tot een minuut, gepost als serie';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Waarom Divine-video\'s in de app worden gefilmd';
 
   @override
   String get videoRecorderShutterHintCapture => 'Tik of houd vast om te filmen';

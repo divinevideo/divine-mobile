@@ -4758,6 +4758,10 @@ class AppLocalizationsBg extends AppLocalizations {
   String get authPasswordTooShort => 'Паролата трябва да е поне 8 знака';
 
   @override
+  String get authPasswordTooWeak =>
+      'Тази парола се отгатва твърде лесно. Използвай поне 8 знака и избягвай често срещани пароли.';
+
+  @override
   String get authPasswordResetSuccess => 'Паролата е сменена. Влез отново.';
 
   @override
@@ -6587,6 +6591,16 @@ class AppLocalizationsBg extends AppLocalizations {
       'Поредицата не можа да се запази като едно видео. Опитай пак.';
 
   @override
+  String get seriesEditVideoAction => 'Редактирай преди запазване';
+
+  @override
+  String get seriesEditVideoPreparing => 'Епизодите ти се подготвят';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'Поредицата не можа да се отвори в редактора. Опитай пак.';
+
+  @override
   String get seriesDeleteAction => 'Изтрий поредицата';
 
   @override
@@ -7988,6 +8002,16 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get videoMetadataAnimatedStickersMissingUseStill =>
       'Използвай статичната версия';
+
+  @override
+  String get videoMetadataLooksMissingTitle => 'Ефектът не се изтегли';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'Не успяхме да изтеглим ефект от това видео. Опитай пак или продължи без него.';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'Продължи без него';
 
   @override
   String get videoMetadataGenerationFailed => 'Генерирането е неуспешно';
@@ -10607,9 +10631,6 @@ class AppLocalizationsBg extends AppLocalizations {
       'Виж първия кадър на видеото си и завърши на него за плавен луп.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Мрежа';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Две камери';
 
   @override
@@ -10630,6 +10651,13 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Визьор';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Мрежа';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Показва линии, които делят картината на три части';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Нивелир';
@@ -11590,6 +11618,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => 'Размер на облаците';
 
   @override
+  String get videoEditorEffectShapePetalSize => 'Размер на листенцата';
+
+  @override
   String get videoEditorEffectFadeIn => 'Плавно появяване';
 
   @override
@@ -11716,6 +11747,21 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectGhosts => 'Призраци';
 
   @override
+  String get videoEditorEffectEndlessZoom => 'Безкраен зум';
+
+  @override
+  String get videoEditorEffectZoetrope => 'Зоотроп';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => 'Тетрадка с драсканици';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'Боке със сърца';
+
+  @override
+  String get videoEditorEffectConfettiCannon => 'Оръдие за конфети';
+
+  @override
   String get videoEditorEffectScratchOff => 'Изтриване';
 
   @override
@@ -11732,6 +11778,12 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => 'Облаците се затварят';
+
+  @override
+  String get videoEditorEffectPetalsAway => 'Листенцата отлитат';
+
+  @override
+  String get videoEditorEffectRosePetals => 'Листенца от рози';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Естествени';
@@ -14119,6 +14171,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorTransitionWave => 'Водна вълна';
 
   @override
+  String get videoEditorTransitionSmoke => 'Дим';
+
+  @override
   String get videoEditorTransitionButtonSemanticLabel =>
       'Редактиране на преход';
 
@@ -14278,7 +14333,29 @@ class AppLocalizationsBg extends AppLocalizations {
       'Цикълът не можа да се провери. Опитай отново.';
 
   @override
-  String get videoEditorLoopNoMatch => 'Не успяхме да подобрим този цикъл';
+  String get videoEditorLoopUnavailableTitle =>
+      'Този цикъл не може да се подравни';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      '„Подравни цикъла“ напасва края на видеото ти към началото, за да се повтаря без видим скок.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Тук последният кадър е твърде различен от първия. Става най-добре, когато видеото завършва така, както е започнало.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Нужни са обикновени видеоклипове, без преходи, криви на скоростта, маски, ключови кадри, снимки или стоп-моушън.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Работи само за видеа до $seconds секунди.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Последната ти редакция още се обработва. Опитай пак след малко.';
 
   @override
   String get videoEditorKeyframeEffect => 'Ефект';
@@ -14465,6 +14542,18 @@ class AppLocalizationsBg extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return 'Не успяхме да изтеглим анимацията за $names.';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'Не успяхме да изтеглим ефект от това видео. Прегледът се възпроизвежда без него.';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'Ефект от това видео вече не е наличен и няма да се показва.';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'Ефект от това видео не работи на това устройство и няма да се показва.';
 
   @override
   String get videoEditorStickersStill => 'Статични';
@@ -17486,6 +17575,10 @@ class AppLocalizationsBg extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks =>
+      'Поддръжниците получават още пакети със стикери за видеа и чат.';
+
+  @override
   String get supporterJoinLabel => 'Подкрепи Divine';
 
   @override
@@ -17748,6 +17841,9 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'Продължаване към подробностите за публикацията';
+
+  @override
+  String get videoEditorWatermarkLabel => 'Воден знак';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {
@@ -20670,30 +20766,6 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get cameraTipsQuickTipEditorEffects =>
       'Комбинирай визуални ефекти, филтри и цветови настройки за уникална визия.';
-
-  @override
-  String get videoRecorderModeHintCapture =>
-      'Заснемане на клипове със звуци и ефекти';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'Снимай анимация кадър по кадър';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Заснеми цикъл на разделен екран с приятели';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Задръж някъде за квадратни 6-сек. цикли';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Снимай до минута, публикува се като поредица';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Защо видеата в Divine се снимат в приложението';
 
   @override
   String get videoRecorderShutterHintCapture => 'Докосни или задръж за запис';

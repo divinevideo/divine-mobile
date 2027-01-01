@@ -77,8 +77,8 @@ class _CreatorWeekSectionState extends ConsumerState<CreatorWeekSection>
           repository: CreatorWeekRepository(
             client: client,
             preferences: preferences,
-            consent: consent,
-            responses: responses,
+            consentForVideo: consent?.consentForVideo,
+            fetchRemixesOf: responses.fetchRemixesOf,
             filter: filter,
           ),
           owner: owner,

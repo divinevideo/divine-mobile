@@ -9,6 +9,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' as model;
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/last_editor_tool/last_editor_tool_cubit.dart';
+import 'package:openvine/blocs/video_editor/loop_availability/loop_availability_cubit.dart';
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -21,6 +22,8 @@ import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_edi
 import 'package:pro_image_editor/pro_image_editor.dart'
     show ProImageEditorState;
 import 'package:pro_video_editor/pro_video_editor.dart';
+
+import '../../../../helpers/video_editor/loop_repair.dart';
 
 class _MockOverlayBloc
     extends MockBloc<TimelineOverlayEvent, TimelineOverlayState>
@@ -238,7 +241,7 @@ void main() {
           expect(opened, ['audio']);
         });
 
-        testWidgets('is off for a loop that cannot be aligned now', (
+        testWidgets('says why a loop cannot be aligned now', (
           tester,
         ) async {
           when(
@@ -249,13 +252,25 @@ void main() {
             ClipEditorState(clips: [_clip], isReversing: true),
           );
 
-          final button = tester.widget<VideoEditorDockButton>(
-            find.widgetWithText(
-              VideoEditorDockButton,
-              l10n.videoEditorLoopLabel,
+          final button = find.bySemanticsLabel(
+            l10n.videoEditorLoopSemanticLabel,
+          );
+          expect(
+            tester.getSemantics(button),
+            isSemantics(
+              isButton: true,
+              hasEnabledState: true,
+              isEnabled: false,
             ),
           );
-          expect(button.onTap, isNull);
+
+          await tester.tap(button);
+          await tester.pumpAndSettle();
+
+          expect(
+            find.text(l10n.videoEditorLoopUnavailableBusy),
+            findsOneWidget,
+          );
         });
       });
     });
@@ -405,6 +420,10 @@ Widget _app({
           BlocProvider<ClipEditorBloc>.value(value: clipBloc),
           BlocProvider<TimelineOverlayBloc>.value(value: overlayBloc),
           BlocProvider<LastEditorToolCubit>.value(value: lastToolCubit),
+          BlocProvider(
+            create: (_) =>
+                LoopAvailabilityCubit(repository: noMatchLoopRepository()),
+          ),
         ],
         child: Align(
           alignment: Alignment.bottomCenter,

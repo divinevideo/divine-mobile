@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:analytics/analytics.dart';
 import 'package:challenge_protocol/challenge_protocol.dart';
 import 'package:characters/characters.dart';
 import 'package:db_client/db_client.dart';
@@ -32,10 +33,12 @@ import 'package:openvine/models/challenge_recording_context.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/series_video_edit.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/remote_look.dart';
 import 'package:openvine/models/video_editor/series_checkpoint.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
@@ -44,6 +47,7 @@ import 'package:openvine/models/video_publish/video_publish_provider_state.dart'
 import 'package:openvine/models/video_reply_context.dart';
 import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
+import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/database_provider.dart';
@@ -55,6 +59,7 @@ import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/providers/video_reply_context_provider.dart';
+import 'package:openvine/services/account_label_service.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/c2pa_signing_service.dart';
 import 'package:openvine/services/c2pa_trust_anchor_service.dart';
@@ -153,11 +158,37 @@ class _RecordingPerformanceMonitor extends PerformanceMonitoringService {
   }
 }
 
+class _RecordingAnalyticsSink extends NoOpAnalyticsEventSink {
+  _RecordingAnalyticsSink();
+
+  final postDetails = <Map<String, Object>>[];
+
+  @override
+  Future<void> logEvent({
+    required String name,
+    required Map<String, Object> parameters,
+  }) async {
+    if (name == 'post_details_submitted') postDetails.add(parameters);
+  }
+}
+
+class _MockAccountLabelService extends Mock implements AccountLabelService {}
+
 /// An editor session already rendered and ready to post into [series].
 class _ReadyToPostEditorNotifier extends VideoEditorNotifier {
-  _ReadyToPostEditorNotifier(this.series);
+  _ReadyToPostEditorNotifier(
+    this.series, {
+    this.clipDuration = const Duration(seconds: 3),
+    this.seriesEpisodeNotAdded,
+    this.seriesPublishedUntil,
+    this.contentWarnings = const {},
+  });
 
   final VideoSeriesSelection series;
+  final Duration clipDuration;
+  final String? seriesEpisodeNotAdded;
+  final Duration? seriesPublishedUntil;
+  final Set<ContentLabel> contentWarnings;
 
   @override
   VideoEditorProviderState build() {
@@ -165,10 +196,13 @@ class _ReadyToPostEditorNotifier extends VideoEditorNotifier {
     return VideoEditorProviderState(
       title: 'Episode',
       seriesSelection: series,
+      seriesEpisodeNotAdded: seriesEpisodeNotAdded,
+      seriesPublishedUntil: seriesPublishedUntil,
+      contentWarnings: contentWarnings,
       finalRenderedClip: DivineVideoClip(
         id: 'rendered',
         video: EditorVideo.file('/docs/rendered.mp4'),
-        duration: const Duration(seconds: 3),
+        duration: clipDuration,
         recordedAt: DateTime(2026),
         targetAspectRatio: .vertical,
         originalAspectRatio: 9 / 16,
@@ -1702,6 +1736,78 @@ void main() {
 
         notifier.updateEditorEditingParameters(CompleteParameters.fromMap({}));
         expect(container.read(videoEditorProvider).stillStickers, isEmpty);
+      });
+
+      test('leaves a look out of the current export only', () async {
+        final notifier = container.read(videoEditorProvider.notifier);
+        container
+            .read(clipManagerProvider.notifier)
+            .addClip(
+              limitClipDuration: false,
+              video: EditorVideo.file('/docs/clip.mp4'),
+              targetAspectRatio: .vertical,
+              originalAspectRatio: 9 / 16,
+              duration: const Duration(seconds: 2),
+            );
+        final tableHash = 'a' * 64;
+        final edits = CompleteParameters.fromMap(const {}).copyWith(
+          meta: {
+            VideoEditorConstants.effectsStateHistoryKey: [
+              EditorVideoEffect.of(
+                id: 'sunset',
+                type: const EditorEffectType.custom('divine.remoteLook.sunset'),
+                intensity: 1,
+                remoteLook: RemoteLook(version: 1, tableHash: tableHash),
+              ).toMap(),
+            ],
+          },
+        );
+        notifier.updateEditorEditingParameters(edits);
+        final renderedClip = DivineVideoClip(
+          id: 'rendered-without-look',
+          video: EditorVideo.file('/docs/rendered.mp4'),
+          duration: const Duration(seconds: 2),
+          recordedAt: DateTime(2026),
+          targetAspectRatio: .vertical,
+          originalAspectRatio: 9 / 16,
+        );
+        VideoEditorRenderService.renderVideoToClipOverride =
+            ({
+              required clips,
+              required editorStateHistory,
+              maxOutputDuration,
+              parameters,
+              taskId,
+            }) async {
+              if (parameters!.customVideoEffectsFromCompleteMeta.isNotEmpty) {
+                throw LooksUnavailableException({tableHash});
+              }
+              return (renderedClip, null);
+            };
+
+        await notifier.startRenderVideo();
+        final failed = container.read(videoEditorProvider);
+        expect(
+          failed.renderFailureReason,
+          VideoRenderFailureReason.lookUnavailable,
+        );
+        expect(failed.unavailableLooks, {tableHash});
+
+        await notifier.renderWithoutLooks();
+        expect(
+          container.read(videoEditorProvider).finalRenderedClip,
+          renderedClip,
+        );
+        expect(notifier.getActiveDraft().finalRenderedClip, isNull);
+        expect(
+          notifier.getActiveDraft(forPublish: true).finalRenderedClip,
+          renderedClip,
+        );
+
+        notifier.updateEditorEditingParameters(edits);
+        final edited = container.read(videoEditorProvider);
+        expect(edited.leftOutLooks, isEmpty);
+        expect(edited.finalRenderedClip, isNull);
       });
 
       test(
@@ -4329,6 +4435,49 @@ void main() {
         },
       );
 
+      test('keeps a published series edited as one video a video that is only '
+          'saved, through the next autosave', () async {
+        const edit = SeriesVideoEdit(watermarkText: 'creator');
+        final draft = DivineVideoDraft.create(
+          id: 'draft-1',
+          clips: [
+            DivineVideoClip(
+              id: 'present',
+              video: EditorVideo.file(clipVideoPath),
+              thumbnailPath: clipThumbnailPath,
+              duration: const Duration(seconds: 3),
+              recordedAt: DateTime.now(),
+              targetAspectRatio: .vertical,
+              originalAspectRatio: 9 / 16,
+            ),
+          ],
+          title: 'Road trip',
+          description: '',
+          hashtags: const {},
+          selectedApproach: 'video',
+          localOnly: true,
+          maxOutputDuration: const Duration(minutes: 2),
+          seriesVideoEdit: edit,
+        );
+        when(
+          () => mockDraftStorage.getDraftById('draft-1'),
+        ).thenAnswer((_) async => draft);
+
+        await container
+            .read(videoEditorProvider.notifier)
+            .restoreDraft('draft-1');
+
+        final timeline = container.read(clipManagerProvider);
+        expect(timeline.savesOnly, isTrue);
+        expect(timeline.maxOutputDuration, const Duration(minutes: 2));
+        final next = container
+            .read(videoEditorProvider.notifier)
+            .getActiveDraft();
+        expect(next.seriesVideoEdit, edit);
+        expect(next.maxOutputDuration, const Duration(minutes: 2));
+        expect(next.isLocalOnly, isTrue);
+      });
+
       group('series', () {
         DivineVideoDraft draftWith(VideoSeriesSelection? series) =>
             DivineVideoDraft.create(
@@ -6432,6 +6581,7 @@ void main() {
 
   group('saveAsDraft', () {
     late _MockDraftStorageService mockDraftStorage;
+    late _RecordingAnalyticsSink analytics;
     late ProviderContainer container;
 
     setUpAll(() {
@@ -6453,10 +6603,12 @@ void main() {
       mockDraftStorage = _MockDraftStorageService();
       when(mockDraftStorage.deleteAutosavedDraft)
           .thenAnswer((_) async => false);
+      analytics = _RecordingAnalyticsSink();
       container = ProviderContainer(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
           draftStorageServiceProvider.overrideWithValue(mockDraftStorage),
+          analyticsEventSinkProvider.overrideWithValue(analytics),
         ],
       );
     });
@@ -6522,6 +6674,35 @@ void main() {
         expect(container.read(videoEditorProvider).isSavingDraft, isFalse);
       },
     );
+
+    test('saveDraftForLater reports the post details once saved', () async {
+      when(() => mockDraftStorage.saveDraft(any())).thenAnswer((_) async {});
+      final notifier = container.read(videoEditorProvider.notifier)
+        ..updateMetadata(title: 'First ascent')
+        ..setLocalOnly(value: true);
+
+      await notifier.saveDraftForLater(() async => true);
+
+      final reported = analytics.postDetails.single;
+      expect(reported, containsPair('action', 'save_draft'));
+      expect(reported, containsPair('has_only_me', 1));
+      expect(reported, containsPair('has_title', 1));
+      expect(reported, containsPair('has_description', 0));
+    });
+
+    test('saveDraftForLater reports nothing when the save fails', () async {
+      when(
+        () => mockDraftStorage.saveDraft(any()),
+      ).thenThrow(Exception('Write failed'));
+
+      expect(
+        await container
+            .read(videoEditorProvider.notifier)
+            .saveDraftForLater(() async => true),
+        DraftSaveOutcome.failed,
+      );
+      expect(analytics.postDetails, isEmpty);
+    });
 
     test('clears isSavingDraft and returns timedOut when the write hangs', () {
       // Reproduces the dead "Save for later" button: a draft write that never
@@ -6821,6 +7002,47 @@ void main() {
 
         verifyNoMoreInteractions(mockDraftStorage);
       });
+    });
+
+    test('settling waits for an autosave that is already being written, and '
+        'writes the one still due', () async {
+      final firstWrite = Completer<void>();
+      final saved = <String>[];
+      when(
+        () => mockDraftStorage.saveDraft(
+          any(),
+          deferOrphanCleanup: any(named: 'deferOrphanCleanup'),
+          ownedFilesMemo: any(named: 'ownedFilesMemo'),
+        ),
+      ).thenAnswer((call) async {
+        final draft = call.positionalArguments.first as DivineVideoDraft;
+        if (saved.isEmpty) await firstWrite.future;
+        saved.add(draft.title);
+      });
+      final notifier = container.read(videoEditorProvider.notifier);
+      container
+          .read(clipManagerProvider.notifier)
+          .addClip(
+            limitClipDuration: false,
+            video: EditorVideo.file('/path/to/video.mp4'),
+            targetAspectRatio: AspectRatio.square,
+            originalAspectRatio: 9 / 16,
+            duration: const Duration(seconds: 6),
+          );
+      notifier.updateMetadata(title: 'First');
+      unawaited(notifier.flushPendingAutosave());
+      await pumpEventQueue();
+      notifier.updateMetadata(title: 'Last');
+
+      var settled = false;
+      final settling = notifier.settleAutosaves().then((_) => settled = true);
+      await pumpEventQueue();
+      expect(settled, isFalse);
+
+      firstWrite.complete();
+      await settling;
+
+      expect(saved, ['First', 'Last']);
     });
 
     test('deletes autosave instead of persisting a zero-clip draft', () async {
@@ -7694,6 +7916,8 @@ void main() {
       Duration clipDuration = const Duration(seconds: 6),
       FlashCheckService? flashChecks,
       AuthService? auth,
+      AnalyticsEventSink? analytics,
+      AccountLabelService? accountLabels,
     }) async {
       final prefs = await SharedPreferences.getInstance();
       final container = ProviderContainer(
@@ -7722,6 +7946,10 @@ void main() {
           if (flashChecks != null)
             flashCheckServiceProvider.overrideWithValue(flashChecks),
           if (auth != null) authServiceProvider.overrideWithValue(auth),
+          if (analytics != null)
+            analyticsEventSinkProvider.overrideWithValue(analytics),
+          if (accountLabels != null)
+            accountLabelServiceProvider.overrideWithValue(accountLabels),
         ],
       );
       addTearDown(container.dispose);
@@ -8410,6 +8638,153 @@ void main() {
       expect(publish.published, hasLength(1));
       expect(publish.published.single.seriesSelection, created);
     });
+
+    testWidgets('postVideo reports the post details the creator set', (
+      tester,
+    ) async {
+      await tester.pumpWidget(const SizedBox());
+      final context = tester.element(find.byType(SizedBox));
+      final analytics = _RecordingAnalyticsSink();
+
+      await tester.runAsync(() async {
+        final container = await containerFor(
+          editor: () => _ReadyToPostEditorNotifier(created),
+          publish: _RecordingVideoPublishNotifier.new,
+          analytics: analytics,
+        );
+        final notifier = container.read(videoEditorProvider.notifier)
+          ..setExpiration(.oneWeek);
+        await notifier.postVideo(context);
+      });
+
+      final reported = analytics.postDetails.single;
+      expect(reported, containsPair('action', 'post'));
+      expect(reported, containsPair('has_series', 1));
+      expect(reported, containsPair('has_expiration', 1));
+      expect(reported, containsPair('has_tags', 0));
+    });
+
+    testWidgets(
+      'postVideo skips post details when retrying only a series membership',
+      (tester) async {
+        await tester.pumpWidget(const SizedBox());
+        final context = tester.element(find.byType(SizedBox));
+        final analytics = _RecordingAnalyticsSink();
+        final publish = _RecordingVideoPublishNotifier();
+        const total = Duration(seconds: 12);
+
+        await tester.runAsync(() async {
+          final container = await containerFor(
+            editor: () => _ReadyToPostEditorNotifier(
+              created,
+              clipDuration: total,
+              seriesEpisodeNotAdded: '34236:owner:part-2',
+              seriesPublishedUntil: total,
+            ),
+            publish: () => publish,
+            analytics: analytics,
+          );
+          container.read(clipManagerProvider.notifier)
+            ..setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration)
+            ..addClip(
+              limitClipDuration: false,
+              video: EditorVideo.file('/path/to/video.mp4'),
+              targetAspectRatio: AspectRatio.square,
+              originalAspectRatio: 9 / 16,
+              duration: total,
+            );
+          container.invalidate(videoEditorProvider);
+          await container.read(videoEditorProvider.notifier).postVideo(context);
+        });
+
+        expect(publish.published, hasLength(1));
+        expect(analytics.postDetails, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'postVideo still reports post details when a series has episodes left',
+      (tester) async {
+        await tester.pumpWidget(const SizedBox());
+        final context = tester.element(find.byType(SizedBox));
+        final analytics = _RecordingAnalyticsSink();
+        final publish = _RecordingVideoPublishNotifier();
+        const total = Duration(seconds: 12);
+
+        await tester.runAsync(() async {
+          final container = await containerFor(
+            editor: () => _ReadyToPostEditorNotifier(
+              created,
+              clipDuration: total,
+              seriesEpisodeNotAdded: '34236:owner:part-1',
+              seriesPublishedUntil: const Duration(seconds: 6),
+            ),
+            publish: () => publish,
+            analytics: analytics,
+          );
+          container.read(clipManagerProvider.notifier)
+            ..setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration)
+            ..addClip(
+              limitClipDuration: false,
+              video: EditorVideo.file('/path/to/video.mp4'),
+              targetAspectRatio: AspectRatio.square,
+              originalAspectRatio: 9 / 16,
+              duration: total,
+            );
+          container.invalidate(videoEditorProvider);
+          await container.read(videoEditorProvider.notifier).postVideo(context);
+        });
+
+        expect(publish.published, hasLength(1));
+        expect(analytics.postDetails, hasLength(1));
+        expect(analytics.postDetails.single, containsPair('action', 'post'));
+        expect(analytics.postDetails.single.containsKey('has_series'), isFalse);
+      },
+    );
+
+    testWidgets(
+      'postVideo forwards reply context and account defaults to post details',
+      (tester) async {
+        await tester.pumpWidget(const SizedBox());
+        final context = tester.element(find.byType(SizedBox));
+        final analytics = _RecordingAnalyticsSink();
+        final accountLabels = _MockAccountLabelService();
+        when(
+          () => accountLabels.defaultVideoLabels,
+        ).thenReturn(const {ContentLabel.nudity});
+
+        await tester.runAsync(() async {
+          final container = await containerFor(
+            editor: () => _ReadyToPostEditorNotifier(
+              created,
+              contentWarnings: const {ContentLabel.nudity},
+            ),
+            publish: _RecordingVideoPublishNotifier.new,
+            analytics: analytics,
+            accountLabels: accountLabels,
+          );
+          container
+              .read(videoReplyContextProvider.notifier)
+              .set(
+                const VideoReplyContext(
+                  rootEventId: 'root',
+                  rootEventKind: 34236,
+                  rootAuthorPubkey: 'author',
+                ),
+              );
+          final notifier = container.read(videoEditorProvider.notifier)
+            ..setShareReplyToFeed(true);
+          await notifier.postVideo(context);
+        });
+
+        final reported = analytics.postDetails.single;
+        expect(reported, containsPair('action', 'post'));
+        expect(reported, containsPair('has_reply_in_feed', 1));
+        expect(reported, containsPair('has_content_warning', 0));
+        expect(reported.containsKey('has_only_me'), isFalse);
+        expect(reported.containsKey('has_series'), isFalse);
+      },
+    );
 
     testWidgets('postVideo publishes nothing when the series was not created', (
       tester,

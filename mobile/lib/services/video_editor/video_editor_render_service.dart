@@ -32,6 +32,7 @@ import 'package:openvine/services/video_editor/detached_clip_render_pass.dart';
 import 'package:openvine/services/video_editor/effect_mask_render.dart';
 import 'package:openvine/services/video_editor/image_layer_sequence.dart';
 import 'package:openvine/services/video_editor/interrupted_render_monitor.dart';
+import 'package:openvine/services/video_editor/look_tables.dart';
 import 'package:openvine/services/video_editor/native_render_task_registry.dart';
 import 'package:openvine/services/video_editor/render_audio_fetcher.dart';
 import 'package:openvine/services/video_editor/render_audio_visualizer_energies.dart';
@@ -229,6 +230,7 @@ class VideoEditorRenderService {
       render: render,
       taskId: effectiveTaskId,
       cancelTask: cancelTask,
+      timeout: VideoEditorConstants.renderWatchdogTimeoutFor(maxOutputDuration),
     );
   }
 
@@ -290,6 +292,7 @@ class VideoEditorRenderService {
     final intermediateStopMotionPaths = <String>[];
 
     try {
+      await prepareLooksForRender(parameters, renderToken);
       await prepareAnimatedStickersForRender(parameters, renderToken);
       final renderClips = await StopMotionRenderService.materializeForRender(
         clips,
@@ -1014,16 +1017,18 @@ class VideoEditorRenderService {
     // effects on.
     final (:effects, :customEffects) = await withEffectMasksInRenderFrame(
       effects: timedEffects,
-      customEffects: customVideoEffectsOnOutput(
-        [
-          ...customVideoEffectsInRenderOrder(
-            parameters?.customVideoEffectsFromCompleteMeta ?? const [],
-          ),
-          ...adjustVideoEffectsOf(parameters?.tuneAdjustments ?? const []),
-        ],
-        timelineMap,
-        beats: beats,
-        soundLevels: soundLevels,
+      customEffects: await withLoadedLooks(
+        customVideoEffectsOnOutput(
+          [
+            ...customVideoEffectsInRenderOrder(
+              parameters?.customVideoEffectsFromCompleteMeta ?? const [],
+            ),
+            ...adjustVideoEffectsOf(parameters?.tuneAdjustments ?? const []),
+          ],
+          timelineMap,
+          beats: beats,
+          soundLevels: soundLevels,
+        ),
       ),
       segments: volumeSegments,
       frameSize: renderResolution,

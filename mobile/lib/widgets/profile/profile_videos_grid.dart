@@ -7,6 +7,7 @@ import 'dart:math' as math;
 import 'package:divine_ui/divine_ui.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:equatable/equatable.dart';
+import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -20,6 +21,8 @@ import 'package:openvine/blocs/profile_feed/profile_videos_grid_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/mixins/grid_prefetch_mixin.dart';
 import 'package:openvine/mixins/scroll_pagination_mixin.dart';
+import 'package:openvine/models/permalink_playback.dart';
+import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/creator_delete_enforcement_providers.dart';
 import 'package:openvine/repositories/private_videos_repository.dart';
@@ -348,6 +351,27 @@ class _ProfileVideosGridState extends ConsumerState<_ProfileVideosGridView>
     required List<VideoEvent> displayedVideos,
     VideoTileOrigin? origin,
   }) {
+    if (PermalinkPlayback.forVideo(tappedVideo) == PermalinkPlayback.divineHq) {
+      runDetached(
+        PooledFullscreenVideoFeedRouteData(
+          video: tappedVideo.id,
+          $extra: PooledFullscreenVideoFeedArgs(
+            source: SingleVideoViewSource(tappedVideo),
+            feedRepository: StaticFeedRepository(),
+            initialIndex: 0,
+            contextTitle:
+                tappedVideo.displayAuthorName ?? context.l10n.profileTitle,
+            trafficSource: ViewTrafficSource.profile,
+            tileOrigin: origin,
+          ),
+        ).push<void>(context),
+        'open full Divine HQ video',
+        logName: 'ProfileVideosGrid',
+        category: LogCategory.ui,
+      );
+      return;
+    }
+
     final currentFeedVideos = context.read<ProfileFeedCubit>().state.videos;
     final videos = currentFeedVideos.isNotEmpty
         ? currentFeedVideos

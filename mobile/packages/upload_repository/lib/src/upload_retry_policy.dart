@@ -26,6 +26,10 @@ class UploadRetryPolicy {
   final Map<String, Future<void>> _sessionPersistFutures = {};
   final Map<String, Completer<void>> _backoffWakeCompleters = {};
   final Set<String> _discardedUploadIds = <String>{};
+
+  // How often each upload was stopped. The mark for a stopped run is gone once
+  // that run ends, so a retry that waited for it compares this count instead.
+  final Map<String, int> _stopCounts = {};
   bool _isDisposed = false;
 
   // ---------------------------------------------------------------------------
@@ -36,9 +40,14 @@ class UploadRetryPolicy {
     PendingUpload upload,
     Future<void> Function() executeUpload, {
     required bool Function(dynamic) isRetriable,
+    bool Function()? isStopped,
   }) async {
-    if (_isDisposed) return;
-    if (_discardedUploadIds.contains(upload.id)) return;
+    bool stopped() =>
+        _isDisposed ||
+        _discardedUploadIds.contains(upload.id) ||
+        (isStopped?.call() ?? false);
+
+    if (stopped()) return;
 
     // Local-only counter for how many auto-attempts have been made in this
     // call. Must NOT be persisted to Hive: PendingUpload.retryCount is the
@@ -48,11 +57,10 @@ class UploadRetryPolicy {
     var autoAttempt = 0;
 
     try {
-      while (!_isDisposed && autoAttempt <= _retryConfig.maxRetries) {
-        if (_discardedUploadIds.contains(upload.id)) return;
+      while (autoAttempt <= _retryConfig.maxRetries) {
         try {
           await drainSessionPersist(upload.id);
-          if (_discardedUploadIds.contains(upload.id)) return;
+          if (stopped()) return;
           final currentUpload = _store.getUpload(upload.id) ?? upload;
 
           // autoAttempt is local to this performWithRetry invocation and is
@@ -64,7 +72,6 @@ class UploadRetryPolicy {
             category: LogCategory.video,
           );
 
-          if (_discardedUploadIds.contains(upload.id)) return;
           await _store.update(
             currentUpload.copyWith(
               status: autoAttempt == 1
@@ -75,6 +82,7 @@ class UploadRetryPolicy {
             ),
           );
 
+          if (stopped()) return;
           await executeUpload();
           if (autoAttempt > 1) {
             Log.warning(
@@ -85,6 +93,7 @@ class UploadRetryPolicy {
           }
           return;
         } catch (error) {
+          if (stopped()) return;
           if (!isRetriable(error)) {
             Log.error(
               'Upload retry policy not retrying error for ${upload.id}: $error',
@@ -111,7 +120,7 @@ class UploadRetryPolicy {
           );
 
           await _waitForBackoff(upload.id, delay);
-          if (_isDisposed || _discardedUploadIds.contains(upload.id)) return;
+          if (stopped()) return;
         }
       }
     } catch (e) {
@@ -156,6 +165,13 @@ class UploadRetryPolicy {
       completer.complete();
     }
     return true;
+  }
+
+  /// Ends [uploadId]'s backoff and drops its retries that still wait for a
+  /// stopped run.
+  void stopRetries(String uploadId) {
+    _stopCounts.update(uploadId, (count) => count + 1, ifAbsent: () => 1);
+    wakeBackoff(uploadId);
   }
 
   bool isWaitingForBackoff(String uploadId) =>
@@ -208,10 +224,22 @@ class UploadRetryPolicy {
     await (_sessionPersistFutures[uploadId] ?? Future<void>.value());
   }
 
+  /// Runs the failed upload [uploadId] again.
+  ///
+  /// A [stoppedRun] that has not ended yet uploads nothing more, so the retry
+  /// waits for it instead of joining it. A stop during that wait drops the
+  /// retry.
   Future<void> retryUpload(
     String uploadId, {
     required Future<void> Function(PendingUpload) performUpload,
+    Future<void>? stoppedRun,
   }) async {
+    if (stoppedRun != null) {
+      final stopCount = _stopCounts[uploadId];
+      await stoppedRun;
+      if (_stopCounts[uploadId] != stopCount) return;
+    }
+
     final upload = _store.getUpload(uploadId);
     if (upload == null) {
       Log.error(
@@ -385,6 +413,8 @@ class UploadRetryPolicy {
       if (code != null) {
         // 408 request timeout — retriable
         if (code == 408) return true;
+        // 416: a retry with a saved session asks for the stored offset.
+        if (code == 416) return true;
         // 429 rate limited — retriable after backoff
         if (code == 429) return true;
         // Transient server errors — retriable
@@ -439,6 +469,7 @@ class UploadRetryPolicy {
     _backoffWakeCompleters.clear();
     _sessionPersistFutures.clear();
     _discardedUploadIds.clear();
+    _stopCounts.clear();
   }
 
   // ---------------------------------------------------------------------------

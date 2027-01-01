@@ -35,7 +35,7 @@ This compositional layer composes one or more data clients and applies "business
 
 **Key Rules**:
 - Should not import any Flutter dependencies
-- Should not be dependent on other repositories
+- Should not be dependent on other repositories. Take a function or a small interface instead and wire it in the provider; `mobile/scripts/check_repository_dependencies.sh` enforces it (#12167), and [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md#when-a-repository-needs-another-one-issue-12167) shows the shapes
 - This layer can be considered the "product" layer - the business/product owner determines the rules for how to combine data from one or more data providers
 - **Fallback and composition logic belongs here** — when data can come from multiple sources (e.g., try API first, fall back to local cache or relay), the repository decides the strategy. BLoCs and UI should never implement source-selection or fallback logic
 

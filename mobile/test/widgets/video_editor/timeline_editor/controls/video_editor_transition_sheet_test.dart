@@ -523,6 +523,7 @@ void main() {
         DivineClipTransition.ink: l10n.videoEditorTransitionInk,
         DivineClipTransition.glass: l10n.videoEditorTransitionGlass,
         DivineClipTransition.wave: l10n.videoEditorTransitionWave,
+        DivineClipTransition.smoke: l10n.videoEditorTransitionSmoke,
       };
 
       testWidgets('each has a tile, last, that draws its shader, and none '

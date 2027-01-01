@@ -4831,6 +4831,10 @@ class AppLocalizationsRo extends AppLocalizations {
       'Parola trebuie să aibă cel puțin 8 caractere';
 
   @override
+  String get authPasswordTooWeak =>
+      'Parola asta e prea ușor de ghicit. Folosește cel puțin 8 caractere și evită parolele des folosite.';
+
+  @override
   String get authPasswordResetSuccess =>
       'Parola a fost resetată cu succes. Autentifică-te.';
 
@@ -6696,6 +6700,16 @@ class AppLocalizationsRo extends AppLocalizations {
       'Nu ți-am putut salva seria ca un singur videoclip. Încearcă din nou.';
 
   @override
+  String get seriesEditVideoAction => 'Editează înainte de salvare';
+
+  @override
+  String get seriesEditVideoPreparing => 'Se pregătesc episoadele tale';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'Nu ți-am putut deschide seria în editor. Încearcă din nou.';
+
+  @override
   String get seriesDeleteAction => 'Șterge seria';
 
   @override
@@ -8111,6 +8125,16 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get videoMetadataAnimatedStickersMissingUseStill =>
       'Folosește versiunea statică';
+
+  @override
+  String get videoMetadataLooksMissingTitle => 'Efectul nu s-a descărcat';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'Nu am putut descărca un efect din acest videoclip. Încearcă din nou sau continuă fără el.';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'Continuă fără efect';
 
   @override
   String get videoMetadataGenerationFailed => 'Generarea a eșuat';
@@ -10746,9 +10770,6 @@ class AppLocalizationsRo extends AppLocalizations {
       'Vezi primul cadru al videoclipului și termină pe el pentru o buclă fără cusur.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Grilă';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Cameră dublă';
 
   @override
@@ -10769,6 +10790,13 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Vizor';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Grilă';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Afișează linii care împart imaginea în treimi';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Nivelă';
@@ -11735,6 +11763,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => 'Mărimea norilor';
 
   @override
+  String get videoEditorEffectShapePetalSize => 'Mărimea petalelor';
+
+  @override
   String get videoEditorEffectFadeIn => 'Apariție treptată';
 
   @override
@@ -11861,6 +11892,21 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectGhosts => 'Fantome';
 
   @override
+  String get videoEditorEffectEndlessZoom => 'Zoom infinit';
+
+  @override
+  String get videoEditorEffectZoetrope => 'Zootrop';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => 'Caiet cu mâzgăleli';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'Bokeh cu inimi';
+
+  @override
+  String get videoEditorEffectConfettiCannon => 'Tun de confetti';
+
+  @override
   String get videoEditorEffectScratchOff => 'Răzuire';
 
   @override
@@ -11877,6 +11923,12 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => 'Norii se închid';
+
+  @override
+  String get videoEditorEffectPetalsAway => 'Petale în vânt';
+
+  @override
+  String get videoEditorEffectRosePetals => 'Petale de trandafir';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';
@@ -14270,6 +14322,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorTransitionWave => 'Val de apă';
 
   @override
+  String get videoEditorTransitionSmoke => 'Fum';
+
+  @override
   String get videoEditorTransitionButtonSemanticLabel => 'Editează tranziția';
 
   @override
@@ -14427,7 +14482,29 @@ class AppLocalizationsRo extends AppLocalizations {
       'Nu am putut verifica bucla. Încearcă din nou.';
 
   @override
-  String get videoEditorLoopNoMatch => 'Nu am putut îmbunătăți această buclă';
+  String get videoEditorLoopUnavailableTitle =>
+      'Bucla asta nu poate fi aliniată';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Aliniază bucla potrivește sfârșitul videoclipului tău cu începutul, ca să se repete fără un salt vizibil.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Aici, ultima imagine e prea diferită de prima. Merge cel mai bine când videoclipul se termină așa cum a început.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Are nevoie de clipuri video simple, fără tranziții, curbe de viteză, măști, cadre cheie, fotografii sau stop-motion.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Merge doar pentru videoclipuri de până la $seconds secunde.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Ultima ta modificare încă se procesează. Încearcă din nou imediat.';
 
   @override
   String get videoEditorKeyframeEffect => 'Efect';
@@ -14614,6 +14691,18 @@ class AppLocalizationsRo extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return 'Nu am putut descărca animația pentru $names.';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'Nu am putut descărca un efect din acest videoclip. Previzualizarea rulează fără el.';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'Un efect din acest videoclip nu mai este disponibil și nu va mai apărea.';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'Un efect din acest videoclip nu funcționează pe acest dispozitiv și nu va apărea.';
 
   @override
   String get videoEditorStickersStill => 'Statice';
@@ -17677,6 +17766,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks =>
+      'Susținătorii primesc pachete suplimentare de stickere pentru videoclipuri și chat.';
+
+  @override
   String get supporterJoinLabel => 'Susține Divine';
 
   @override
@@ -17939,6 +18032,9 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'Continuă la detaliile postării';
+
+  @override
+  String get videoEditorWatermarkLabel => 'Filigran';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {
@@ -20882,30 +20978,6 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get cameraTipsQuickTipEditorEffects =>
       'Combină efecte vizuale, filtre sau ajustări de culoare pentru un stil propriu.';
-
-  @override
-  String get videoRecorderModeHintCapture =>
-      'Filmare multi-clip cu sunete și efecte';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'Surprinde animație cadru cu cadru';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Filmează o buclă pe ecran împărțit cu prietenii';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Ține apăsat oriunde pentru bucle pătrate de 6s';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Filmează până la un minut, publicat ca serie';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'De ce videoclipurile Divine sunt filmate în aplicație';
 
   @override
   String get videoRecorderShutterHintCapture =>

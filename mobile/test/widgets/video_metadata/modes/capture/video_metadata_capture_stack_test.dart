@@ -16,14 +16,18 @@ import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
+import 'package:openvine/widgets/editor_metadata_flight/editor_metadata_arrival.dart';
+import 'package:openvine/widgets/editor_metadata_flight/editor_metadata_flight.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_app_bar.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_bottom_bar.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_clip_preview.dart';
+import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_preview_thumbnail.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_stack.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_form_fields.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_render_failure_banner.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 
+import '../../../../helpers/editor_metadata_flight.dart';
 import '../../../../helpers/test_provider_overrides.dart';
 
 void main() {
@@ -49,7 +53,9 @@ void main() {
       ClipManagerState? timeline,
       VoidCallback? onPost,
       Future<DivineVideoClip> Function()? render,
+      EditorMetadataFlight? flight,
     }) {
+      const stack = VideoMetadataCaptureStack();
       return ProviderScope(
         overrides: [
           authServiceProvider.overrideWithValue(createMockAuthService()),
@@ -84,7 +90,9 @@ void main() {
               child: child!,
             );
           },
-          home: const VideoMetadataCaptureStack(),
+          home: flight == null
+              ? stack
+              : EditorMetadataFlightScope(flight: flight, child: stack),
         ),
       );
     }
@@ -93,6 +101,83 @@ void main() {
       await tester.pumpWidget(buildWidget());
 
       expect(find.byType(VideoMetadataCaptureStack), findsOneWidget);
+    });
+
+    group('opened out of the editor', () {
+      const video = Rect.fromLTWH(200, 0, 400, 400);
+
+      double opacityOf(WidgetTester tester, Finder part) => tester
+          .widgetList<FadeTransition>(
+            find.ancestor(
+              of: part,
+              matching: find.descendant(
+                of: find.byType(VideoMetadataCaptureStack),
+                matching: find.byType(FadeTransition),
+              ),
+            ),
+          )
+          .fold(1, (product, fade) => product * fade.opacity.value);
+
+      testWidgets('lets the editor through until its video is the cover', (
+        tester,
+      ) async {
+        final route = AnimationController(vsync: tester);
+        addTearDown(route.dispose);
+        final flight = testEditorMetadataFlight(
+          route: route,
+          canvasFrame: video,
+        );
+        addTearDown(flight.dispose);
+        await tester.pumpWidget(buildWidget(flight: flight));
+        Color? background() => tester
+            .widget<Scaffold>(find.byType(Scaffold).first)
+            .backgroundColor;
+        final parts = [
+          find.byType(VideoMetadataCaptureAppBar),
+          find.byType(VideoMetadataCapturePreviewThumbnail),
+          find.byType(VideoMetadataFormFields),
+          find.byType(VideoMetadataCaptureBottomBar),
+        ];
+
+        expect(background()?.a, equals(0));
+        for (final part in parts) {
+          expect(opacityOf(tester, part), equals(0), reason: '$part');
+        }
+
+        route.value = 1;
+        flight.cover();
+        await tester.pump();
+
+        expect(background()?.a, equals(1));
+        for (final part in parts) {
+          expect(opacityOf(tester, part), equals(1), reason: '$part');
+        }
+      });
+
+      testWidgets('lands the video on the cover', (tester) async {
+        final route = AnimationController(vsync: tester);
+        addTearDown(route.dispose);
+        final flight = testEditorMetadataFlight(
+          route: route,
+          canvasFrame: video,
+        );
+        addTearDown(flight.dispose);
+        await tester.pumpWidget(buildWidget(flight: flight));
+        expect(flight.frame?.outerRect, equals(video));
+
+        route.value = 1;
+        flight.cover();
+        await tester.pump();
+
+        final cover = tester.getRect(
+          find.descendant(
+            of: find.byType(VideoMetadataCaptureClipPreview),
+            matching: find.byType(EditorMetadataCoverTarget),
+          ),
+        );
+        expect(cover.width, lessThan(video.width));
+        expect(flight.frame?.outerRect, equals(cover));
+      });
     });
 
     testWidgets('renders $VideoMetadataCaptureAppBar', (tester) async {

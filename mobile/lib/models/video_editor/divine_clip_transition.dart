@@ -15,7 +15,11 @@ enum DivineClipTransition {
 
   /// Water wave: a wave runs out from the middle and leaves the incoming clip
   /// behind it.
-  wave('divine.wave', 'shaders/transition_wave.frag');
+  wave('divine.wave', 'shaders/transition_wave.frag'),
+
+  /// Smoke: smoke rolls up over the outgoing clip and thins out over the
+  /// incoming one.
+  smoke('divine.smoke', 'shaders/transition_smoke.frag');
 
   const DivineClipTransition(this.id, this.previewShader);
 

@@ -7262,19 +7262,19 @@ abstract class AppLocalizations {
   /// **'Verify your email before signing in — check your inbox for the link.'**
   String get authSignInErrorEmailNotVerified;
 
-  /// Shown when the submitted email is malformed on sign-in.
+  /// Shown when the submitted email is malformed, on sign-in or Create account.
   ///
   /// In en, this message translates to:
   /// **'That doesn\'t look like a valid email address.'**
   String get authSignInErrorInvalidEmail;
 
-  /// Shown when a network/transport problem prevents a sign-in verdict.
+  /// Shown when a network/transport problem prevents a verdict, on sign-in or Create account.
   ///
   /// In en, this message translates to:
   /// **'Can\'t reach the server. Check your connection and try again.'**
   String get authSignInErrorNetwork;
 
-  /// Fallback shown for any other sign-in failure.
+  /// Fallback shown for any other failure, on sign-in or Create account.
   ///
   /// In en, this message translates to:
   /// **'Something went wrong. Please try again.'**
@@ -7790,6 +7790,12 @@ abstract class AppLocalizations {
   /// **'Password must be at least 8 characters'**
   String get authPasswordTooShort;
 
+  /// Shown on Create account and Change password when the server refuses a new password as weak. The server gives one code for both causes, too short and on its list of common passwords, so the copy has to cover both.
+  ///
+  /// In en, this message translates to:
+  /// **'That password is too easy to guess. Use at least 8 characters and avoid common passwords.'**
+  String get authPasswordTooWeak;
+
   /// No description provided for @authPasswordResetSuccess.
   ///
   /// In en, this message translates to:
@@ -8126,7 +8132,7 @@ abstract class AppLocalizations {
   /// **'Add a sticker'**
   String get dmAttachSticker;
 
-  /// Screen-reader label of a sticker sent in a direct message conversation or as a comment, and the preview of a sticker message in the conversation list. A sticker is one of Divine's photographic cutouts, such as a balloon dog, sent on its own.
+  /// Screen-reader label of a sticker sent in a direct message conversation or as a comment, and the preview of a sticker message in the conversation list. A sticker is one of Divine's pictures, such as a balloon dog or a cartoon cat, sent on its own.
   ///
   /// In en, this message translates to:
   /// **'Sticker'**
@@ -10880,6 +10886,24 @@ abstract class AppLocalizations {
   /// **'Couldn\'t save your series as one video. Try again.'**
   String get seriesSaveVideoFailed;
 
+  /// In the sheet that saves a series as one video, below the options that save it with or without the watermark: opens the whole series in the video editor first, for example to add music, before it is saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit before saving'**
+  String get seriesEditVideoAction;
+
+  /// Progress title after the episodes of a series are downloaded, while they are made ready for the video editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting your episodes ready'**
+  String get seriesEditVideoPreparing;
+
+  /// Shown when a series could not be opened in the video editor as one video. A Retry button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open your series in the editor. Try again.'**
+  String get seriesEditVideoFailed;
+
   /// Owner menu action that deletes a series.
   ///
   /// In en, this message translates to:
@@ -13297,6 +13321,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use still version'**
   String get videoMetadataAnimatedStickersMissingUseStill;
+
+  /// Title of the bottom sheet, and of the notice below the video preview, when a video could not be generated because one or more effects the user put on it, which are not part of the app, did not download.
+  ///
+  /// In en, this message translates to:
+  /// **'Effect didn\'t download'**
+  String get videoMetadataLooksMissingTitle;
+
+  /// Body of the bottom sheet titled videoMetadataLooksMissingTitle. Its buttons are commonRetry and videoMetadataLooksMissingLeaveOut.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t download an effect on this video. Try again, or continue without it.'**
+  String get videoMetadataLooksMissingBody;
+
+  /// Secondary button of the bottom sheet titled videoMetadataLooksMissingTitle: generates the video without the effects that did not download.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue without it'**
+  String get videoMetadataLooksMissingLeaveOut;
 
   /// Warning shown over the metadata screen preview when rendering (generating) the final video failed and no clip was produced. Sits above a retry icon button.
   ///
@@ -17496,12 +17538,6 @@ abstract class AppLocalizations {
   /// **'See your video\'s first frame, and end on it for a seamless loop.'**
   String get videoRecorderGhostFrameLoopStartDescription;
 
-  /// Short visible name of the rule-of-thirds grid control, shown next to its icon while the recorder's control rail is unfolded.
-  ///
-  /// In en, this message translates to:
-  /// **'Grid'**
-  String get videoRecorderRailGridLabel;
-
   /// Short visible name of the control that records with the front and the back camera at once, shown next to its icon while the recorder's control rail is unfolded.
   ///
   /// In en, this message translates to:
@@ -17538,11 +17574,23 @@ abstract class AppLocalizations {
   /// **'Camera settings'**
   String get videoRecorderCameraSettingsTitle;
 
-  /// Section header on the camera settings page above the level switch: what the camera picture on the screen shows while filming.
+  /// Section header on the camera settings page above the grid and level switches: what the camera picture on the screen shows while filming.
   ///
   /// In en, this message translates to:
   /// **'Viewfinder'**
   String get videoRecorderCameraSettingsViewfinderSection;
+
+  /// Switch on the camera settings page that shows a rule-of-thirds grid over the camera picture. Use the word a camera app uses for its grid lines.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid'**
+  String get videoRecorderCameraSettingsGridLabel;
+
+  /// Supporting line under the grid switch: two lines across and two down cut the camera picture into thirds.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows lines that split the picture into thirds'**
+  String get videoRecorderCameraSettingsGridHint;
 
   /// Switch on the camera settings page that shows a spirit level (horizon line) over the camera picture. Use the word for a spirit level or horizon level, as in a camera app.
   ///
@@ -19335,6 +19383,12 @@ abstract class AppLocalizations {
   /// **'Cloud size'**
   String get videoEditorEffectShapeCloudSize;
 
+  /// Screen reader label of the slider while the rose petal intro or outro is picked: it sets how large the petals are.
+  ///
+  /// In en, this message translates to:
+  /// **'Petal size'**
+  String get videoEditorEffectShapePetalSize;
+
   /// Name of an intro effect in the video effects picker: the picture fades up from black at the start of the video.
   ///
   /// In en, this message translates to:
@@ -19587,6 +19641,36 @@ abstract class AppLocalizations {
   /// **'Ghosts'**
   String get videoEditorEffectGhosts;
 
+  /// Name of a video effect in the video effects picker: the picture holds a small print of itself, which holds another, and the view flies into them for ever.
+  ///
+  /// In en, this message translates to:
+  /// **'Endless Zoom'**
+  String get videoEditorEffectEndlessZoom;
+
+  /// Name of a video effect in the video effects picker: a zoetrope, the old optical toy. A drum with slits turns in front of the picture, with a strip of pictures of the video inside. In languages where the word is hardly known, a plain name for a spinning drum with moving pictures is fine.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoetrope'**
+  String get videoEditorEffectZoetrope;
+
+  /// Name of a video effect in the video effects picker: the picture scribbled with a ballpoint pen on the squared paper of a school notebook.
+  ///
+  /// In en, this message translates to:
+  /// **'Doodle Notebook'**
+  String get videoEditorEffectDoodleNotebook;
+
+  /// Name of a video effect in the video effects picker: lights in the picture turn into soft hearts, like the blurred lights in the background of a photo.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart Bokeh'**
+  String get videoEditorEffectHeartBokeh;
+
+  /// Name of a video effect in the video effects picker: cannons in the bottom corners fire confetti over the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Confetti Cannon'**
+  String get videoEditorEffectConfettiCannon;
+
   /// Name of an intro effect in the video effects picker: the silver coat of a scratch card is scratched off with a coin and shows the picture.
   ///
   /// In en, this message translates to:
@@ -19622,6 +19706,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clouds Close'**
   String get videoEditorEffectCloudsClose;
+
+  /// Name of an intro effect in the video effects picker: rose petals lie on the picture, and the wind carries them off and shows it.
+  ///
+  /// In en, this message translates to:
+  /// **'Petals Away'**
+  String get videoEditorEffectPetalsAway;
+
+  /// Name of an outro effect in the video effects picker: the wind lays rose petals on the picture until they cover it.
+  ///
+  /// In en, this message translates to:
+  /// **'Rose Petals'**
+  String get videoEditorEffectRosePetals;
 
   /// Name of a group in the colour filter picker of the video editor: filters that lift the picture subtly and keep its colours true to life.
   ///
@@ -23955,6 +24051,12 @@ abstract class AppLocalizations {
   /// **'Water Wave'**
   String get videoEditorTransitionWave;
 
+  /// Transition option: a bank of smoke rolls over the picture and clears to show the next clip.
+  ///
+  /// In en, this message translates to:
+  /// **'Smoke'**
+  String get videoEditorTransitionSmoke;
+
   /// Accessibility label for the button between two clips that opens the transition picker.
   ///
   /// In en, this message translates to:
@@ -24225,11 +24327,41 @@ abstract class AppLocalizations {
   /// **'Couldn\'t check the loop. Try again.'**
   String get videoEditorLoopFailed;
 
-  /// No reliable improvement or unsupported composition. Nothing changed.
+  /// Title of the sheet that opens from the dimmed Align loop tool when it cannot help with the video.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t improve this loop'**
-  String get videoEditorLoopNoMatch;
+  /// **'Can\'t align this loop'**
+  String get videoEditorLoopUnavailableTitle;
+
+  /// Says what Align loop normally does, in the sheet that explains why it cannot help with this video. Align loop is the tool's name, as in videoEditorLoopLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Align loop matches the end of your video to its start, so it repeats without a visible jump.'**
+  String get videoEditorLoopUnavailableBody;
+
+  /// Why Align loop cannot help: the end of the video looks too different from its start. 'It' is Align loop.
+  ///
+  /// In en, this message translates to:
+  /// **'Here, the last picture is too different from the first. It works best when the video ends the way it started.'**
+  String get videoEditorLoopUnavailableNoMatch;
+
+  /// Why Align loop cannot help: the video uses something it cannot work with. 'It' is Align loop.
+  ///
+  /// In en, this message translates to:
+  /// **'It needs plain video clips, without transitions, speed curves, masks, keyframes, photos or stop motion.'**
+  String get videoEditorLoopUnavailableUnsupported;
+
+  /// Why Align loop cannot help: the video is longer than one post. seconds is locale-formatted, for example 6.3.
+  ///
+  /// In en, this message translates to:
+  /// **'It only works for videos of up to {seconds} seconds.'**
+  String videoEditorLoopUnavailableTooLong(String seconds);
+
+  /// Why Align loop cannot help right now: another change to a clip is still running.
+  ///
+  /// In en, this message translates to:
+  /// **'Your last edit is still being processed. Try again in a moment.'**
+  String get videoEditorLoopUnavailableBusy;
 
   /// Label above the effects in the keyframe sheet of a layer in the video editor: none, wiggle, bounce or pulse, played while the layer moves from one keyframe to the next.
   ///
@@ -24554,6 +24686,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'We couldn\'t download the animation for {names}.'**
   String videoEditorAnimatedStickerDownloadFailed(String names);
+
+  /// Snackbar in the video editor, with a Retry action, when an effect on the video that is not part of the app could not be downloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t download an effect on this video, so the preview plays without it.'**
+  String get videoEditorLookDownloadFailed;
+
+  /// Snackbar in the video editor when an effect on the video has been withdrawn by Divine, so neither the preview nor the finished video shows it any more.
+  ///
+  /// In en, this message translates to:
+  /// **'An effect on this video is no longer available, so it won\'t show.'**
+  String get videoEditorLookBlocked;
+
+  /// Snackbar in the video editor when an effect on the video cannot be drawn, or not fast enough, by this phone. The effect is left out of the preview and the export.
+  ///
+  /// In en, this message translates to:
+  /// **'An effect on this video doesn\'t work on this device, so it won\'t show.'**
+  String get videoEditorEffectUnsupported;
 
   /// Beside the Divine Originals heading of the sticker picker, the option that shows the stickers as still images. Paired with videoEditorStickersAnimated.
   ///
@@ -28078,7 +28228,7 @@ abstract class AppLocalizations {
   /// **'Visit website: {url}'**
   String profileWebsiteSemanticLabel(String url);
 
-  /// Snackbar message shown when url_launcher fails to open the profile website link.
+  /// Shown when a web link cannot be opened: as a snackbar for a profile website or verified account, and as a notice inside a sheet.
   ///
   /// In en, this message translates to:
   /// **'Could not open website'**
@@ -29266,6 +29416,12 @@ abstract class AppLocalizations {
   /// **'Supporter'**
   String get supporterBadgeLabel;
 
+  /// No description provided for @supporterStickerPacks.
+  ///
+  /// In en, this message translates to:
+  /// **'Supporters unlock extra sticker packs for videos and chat.'**
+  String get supporterStickerPacks;
+
   /// No description provided for @supporterJoinLabel.
   ///
   /// In en, this message translates to:
@@ -29715,6 +29871,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Continue to post details'**
   String get videoEditorContinueToPostDetailsSemanticLabel;
+
+  /// Name of the Divine watermark on its strip in the video editor's timeline. The creator can move, resize or delete it there.
+  ///
+  /// In en, this message translates to:
+  /// **'Watermark'**
+  String get videoEditorWatermarkLabel;
 
   /// Accessibility label for closing a named video-editor tool without applying its changes.
   ///
@@ -34417,42 +34579,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Stack visual effects, filters, or color tweaks to give your loop its own look.'**
   String get cameraTipsQuickTipEditorEffects;
-
-  /// Brief 1-line description shown above the camera mode wheel when switching to Capture mode.
-  ///
-  /// In en, this message translates to:
-  /// **'Multi-clip filming with sounds & effects'**
-  String get videoRecorderModeHintCapture;
-
-  /// Brief 1-line description shown above the camera mode wheel when switching to Stop Motion mode.
-  ///
-  /// In en, this message translates to:
-  /// **'Snap frame-by-frame animation'**
-  String get videoRecorderModeHintStopMotion;
-
-  /// Brief 1-line description shown above the camera mode wheel when switching to Together mode.
-  ///
-  /// In en, this message translates to:
-  /// **'Film a split-screen loop with friends'**
-  String get videoRecorderModeHintTogether;
-
-  /// Brief 1-line description shown above the camera mode wheel when switching to Classic mode.
-  ///
-  /// In en, this message translates to:
-  /// **'Hold anywhere to shoot square 6s loops'**
-  String get videoRecorderModeHintClassic;
-
-  /// Brief 1-line description shown above the camera mode wheel when switching to 60s Series mode, which records up to a minute and posts it as a series of parts.
-  ///
-  /// In en, this message translates to:
-  /// **'Film up to a minute, posted as a series'**
-  String get videoRecorderModeHintSixtySeconds;
-
-  /// Brief 1-line description shown above the camera mode wheel when switching to Upload mode.
-  ///
-  /// In en, this message translates to:
-  /// **'Why Divine videos are filmed in-app'**
-  String get videoRecorderModeHintUpload;
 
   /// First-time non-blocking hint pill shown above the Capture record button.
   ///

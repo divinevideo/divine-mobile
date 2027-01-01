@@ -25,6 +25,7 @@ environment:
   flutter: ^3.47.0
 
 workspace:
+  - packages/account_state
   - packages/account_state_repository
   - packages/analytics
   - packages/app_update_repository
@@ -58,6 +59,7 @@ workspace:
   - packages/divine_status_client
   - packages/divine_text_looks
   - packages/dm_repository
+  - packages/effect_catalog_repository
   - packages/challenge_protocol
   - packages/challenges_repository
   - packages/concord_protocol
@@ -289,6 +291,9 @@ dependencies:
   # Feed Tuning Repository - publishes swipe "more/less like this" signals
   feed_tuning_repository:
 
+  # Effect Catalog Repository - color looks published without an app release
+  effect_catalog_repository:
+
   # Creator Sync - cross-device sync for saved sounds, clips, and drafts
   creator_sync:
 
@@ -463,8 +468,8 @@ dependencies:
   # extra Flutter-specific native SQLite providers can make plain SQLite win.
   sqlite3: ^3.3.3
   audio_session: ^0.2.2
-  # 2.67.3: timeline thumbnails no longer fill the memory of an iPhone.
-  pro_video_editor: ^2.67.3
+  # 2.67.6: Android exports decode in software when no hardware decoder is left.
+  pro_video_editor: ^2.67.6
   # 14.38.2: an edited text flies exactly to its place, and the keyboard opens at once.
   pro_image_editor: ^14.39.0
   stream_transform: ^2.1.1
@@ -637,17 +642,20 @@ flutter:
     - shaders/clone_trail.frag
     - shaders/color_splash.frag
     - shaders/comic.frag
+    - shaders/confetti_cannon.frag
     - shaders/cross_stitch.frag
     - shaders/datamosh.frag
     - shaders/day_night.frag
     - shaders/deep_fried.frag
     - shaders/digital_rain.frag
     - shaders/disco.frag
+    - shaders/doodle_notebook.frag
     - shaders/drops.frag
     - shaders/eight_bit.frag
     - shaders/emboss.frag
     - shaders/emoji_mosaic.frag
     - shaders/emoji_rain.frag
+    - shaders/endless_zoom.frag
     - shaders/film_burn.frag
     - shaders/firelight.frag
     - shaders/fisheye.frag
@@ -661,6 +669,7 @@ flutter:
     - shaders/ghosts.frag
     - shaders/handheld.frag
     - shaders/handheld_sway.frag
+    - shaders/heart_bokeh.frag
     - shaders/heartbeat.frag
     - shaders/heat_haze.frag
     - shaders/hologram.frag
@@ -724,6 +733,7 @@ flutter:
     - shaders/tiny_planet.frag
     - shaders/transition_glass.frag
     - shaders/transition_ink.frag
+    - shaders/transition_smoke.frag
     - shaders/transition_wave.frag
     - shaders/tunnel.frag
     - shaders/underwater.frag
@@ -732,6 +742,7 @@ flutter:
     - shaders/webcam.frag
     - shaders/window_light.frag
     - shaders/x_ray.frag
+    - shaders/zoetrope.frag
     - shaders/zoom_blur.frag
 
   # An image asset can refer to one or more resolution-specific "variants", see

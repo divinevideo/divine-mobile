@@ -242,7 +242,6 @@ final class ProfileEditorState extends Equatable {
   const ProfileEditorState({
     this.status = ProfileEditorStatus.initial,
     this.error,
-    this.pendingEvent,
     this.displayName = '',
     this.initialDisplayName = '',
     this.about = '',
@@ -276,9 +275,6 @@ final class ProfileEditorState extends Equatable {
 
   /// Error type when [status] is [ProfileEditorStatus.failure].
   final ProfileEditorError? error;
-
-  /// Pending event awaiting confirmation (for blank profile overwrite warning).
-  final ProfileSaved? pendingEvent;
 
   /// Current display name being edited.
   final String displayName;
@@ -469,7 +465,6 @@ final class ProfileEditorState extends Equatable {
   ProfileEditorState copyWith({
     ProfileEditorStatus? status,
     ProfileEditorError? error,
-    ProfileSaved? pendingEvent,
     String? displayName,
     String? initialDisplayName,
     String? about,
@@ -500,7 +495,6 @@ final class ProfileEditorState extends Equatable {
     return ProfileEditorState(
       status: status ?? this.status,
       error: error,
-      pendingEvent: pendingEvent,
       displayName: displayName ?? this.displayName,
       initialDisplayName: initialDisplayName ?? this.initialDisplayName,
       about: about ?? this.about,
@@ -548,7 +542,6 @@ final class ProfileEditorState extends Equatable {
   List<Object?> get props => [
     status,
     error,
-    pendingEvent,
     displayName,
     initialDisplayName,
     about,

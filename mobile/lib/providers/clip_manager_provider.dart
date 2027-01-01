@@ -16,6 +16,7 @@ import 'package:openvine/collab_room/collab_room_providers.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/series_video_edit.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_recorder/capture_look.dart';
@@ -232,6 +233,20 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
       durationLimit:
           _partDurationLimit(ref.read(collabRoomPartProvider)) ??
           maxOutputDuration,
+    );
+  }
+
+  /// The published series this session makes one video of; see
+  /// [ClipManagerState.seriesVideoEdit].
+  SeriesVideoEdit? get seriesVideoEdit => state.seriesVideoEdit;
+
+  /// Sets the published series this session makes one video of, or `null`
+  /// for a session that makes a post.
+  void setSeriesVideoEdit(SeriesVideoEdit? edit) {
+    if (state.seriesVideoEdit == edit) return;
+    state = state.copyWith(
+      seriesVideoEdit: edit,
+      clearSeriesVideoEdit: edit == null,
     );
   }
 
@@ -1378,6 +1393,7 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
     state = ClipManagerState(
       durationLimit: state.durationLimit,
       maxOutputDuration: state.maxOutputDuration,
+      seriesVideoEdit: state.seriesVideoEdit,
     );
   }
 

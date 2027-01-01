@@ -242,7 +242,9 @@ class StickerPackData extends Equatable {
     );
   }
 
-  /// Fallback pack used when a sticker has no pack metadata.
+  /// The free Divine Originals, the pack of a catalog sticker that names none.
+  ///
+  /// The sticker pickers offer any other pack to supporters only.
   static const fallback = StickerPackData(
     packId: 'diVine',
     packName: 'Divine Originals',

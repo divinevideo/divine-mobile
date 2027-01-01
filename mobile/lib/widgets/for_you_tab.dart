@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/view_traffic_source.dart';
+import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/feed_repository_provider.dart';
 import 'package:openvine/providers/for_you_provider.dart';
@@ -32,8 +33,7 @@ import 'package:unified_logger/unified_logger.dart';
 class ForYouTab extends ConsumerStatefulWidget {
   const ForYouTab({super.key, this.feedTracker});
 
-  /// Analytics tracker. Null unless a caller supplies one — this tab does not
-  /// report feed-load timing in production (see #4743).
+  /// Optional analytics override; defaults to the app's shared tracker.
   final FeedPerformanceTracker? feedTracker;
 
   @override
@@ -41,14 +41,15 @@ class ForYouTab extends ConsumerStatefulWidget {
 }
 
 class _ForYouTabState extends ConsumerState<ForYouTab> {
-  late final FeedPerformanceTracker? _feedTracker;
+  late final FeedPerformanceTracker _feedTracker;
   DateTime? _feedLoadStartTime;
   FeedLoadHandle? _feedLoad;
 
   @override
   void initState() {
     super.initState();
-    _feedTracker = widget.feedTracker;
+    _feedTracker =
+        widget.feedTracker ?? ref.read(feedPerformanceTrackerProvider);
   }
 
   @override
@@ -76,24 +77,21 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
     // Track feed loading start
     if (forYouAsync.isLoading && _feedLoadStartTime == null) {
       _feedLoadStartTime = DateTime.now();
-      _feedLoad = _feedTracker?.startFeedLoad('for_you');
+      // A reload behind videos already on screen keeps nobody waiting.
+      final showsVideos = forYouAsync.value?.videos.isNotEmpty ?? false;
+      if (!showsVideos) _feedLoad = _feedTracker.startFeedLoad('for_you');
     }
 
     // Check hasValue FIRST before isLoading
     if (forYouAsync.hasValue && forYouAsync.value != null) {
-      return _buildDataState(forYouAsync.value!);
+      return _buildDataState(
+        forYouAsync.value!,
+        isLoading: forYouAsync.isLoading,
+      );
     }
 
     if (forYouAsync.hasError) {
-      _feedTracker?.trackFeedError(
-        'for_you',
-        errorType: 'load_failed',
-        errorMessage: forYouAsync.error.toString(),
-      );
-      final feedLoad = _feedLoad;
-      if (feedLoad != null) _feedTracker?.abandonFeedLoad(feedLoad);
-      _feedLoad = null;
-      _feedLoadStartTime = null;
+      _trackLoadFailure(forYouAsync.error);
       return RefreshableFeedStateView(
         onRefresh: _refreshForYou,
         child: const _ForYouErrorState(),
@@ -104,7 +102,33 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
     return const _ForYouLoadingState();
   }
 
-  Widget _buildDataState(VideoFeedState feedState) {
+  /// Reports a failed load. Only the app log gets the raw error, which can
+  /// name the request URL and the viewer's pubkey.
+  void _trackLoadFailure(Object? error) {
+    Log.error(
+      '❌ ForYouTab: Load failed - $error',
+      name: 'ForYouTab',
+      category: LogCategory.video,
+    );
+    _feedTracker.trackFeedError(
+      'for_you',
+      errorType: 'load_failed',
+      errorMessage: 'First page failed to load',
+    );
+    _abandonLoad();
+  }
+
+  void _abandonLoad() {
+    final feedLoad = _feedLoad;
+    if (feedLoad != null) _feedTracker.abandonFeedLoad(feedLoad);
+    _feedLoad = null;
+    _feedLoadStartTime = null;
+  }
+
+  Widget _buildDataState(
+    VideoFeedState feedState, {
+    required bool isLoading,
+  }) {
     final videos = feedState.videos;
 
     Log.info(
@@ -113,26 +137,32 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
       category: LogCategory.video,
     );
 
-    // Track feed loaded with videos
-    if (_feedLoadStartTime != null) {
+    // While loading, this is still the page from before.
+    final loadEnded = _feedLoadStartTime != null && !isLoading;
+    if (loadEnded && videos.isEmpty && feedState.error != null) {
+      // A failed first page arrives as data carrying the error.
+      _trackLoadFailure(feedState.error);
+    } else if (loadEnded && videos.isEmpty && feedState.lastUpdated == null) {
+      // A finished load has a time. This one was cut short: the app went
+      // inactive, or a refresh replaced it.
+      _abandonLoad();
+    } else if (loadEnded) {
+      // Track feed loaded with videos
       final feedLoad = _feedLoad;
       if (feedLoad != null) {
-        _feedTracker?.markFirstVideosReceived(feedLoad, videos.length);
+        _feedTracker.markFirstVideosReceived(feedLoad, videos.length);
         if (videos.isNotEmpty) {
-          _feedTracker?.markFirstVisibleContent(
+          _feedTracker.markFirstVisibleContent(
             feedLoad,
             videos.length,
             servedFromCache: false,
           );
         }
-        _feedTracker?.markFeedDisplayed(feedLoad, videos.length);
+        _feedTracker.markFeedDisplayed(feedLoad, videos.length);
       }
+      if (videos.isEmpty) _feedTracker.trackEmptyFeed('for_you');
       _feedLoad = null;
       _feedLoadStartTime = null;
-    }
-
-    if (videos.isEmpty) {
-      _feedTracker?.trackEmptyFeed('for_you');
     }
 
     return _ForYouContent(
@@ -164,7 +194,7 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
   @override
   void dispose() {
     final feedLoad = _feedLoad;
-    if (feedLoad != null) _feedTracker?.abandonFeedLoad(feedLoad);
+    if (feedLoad != null) _feedTracker.abandonFeedLoad(feedLoad);
     super.dispose();
   }
 }

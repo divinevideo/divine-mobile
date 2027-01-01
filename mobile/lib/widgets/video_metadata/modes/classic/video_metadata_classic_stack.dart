@@ -8,7 +8,6 @@ import 'package:openvine/widgets/video_metadata/modes/classic/video_metadata_cla
 import 'package:openvine/widgets/video_metadata/video_metadata_flashing_notice.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_form_fields.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_layout.dart';
-import 'package:openvine/widgets/video_metadata/video_metadata_recovery_notice.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_render_failure_banner.dart';
 
 class VideoMetadataClassicStack extends StatelessWidget {
@@ -33,9 +32,6 @@ class VideoMetadataClassicStack extends StatelessWidget {
           ),
           // The flashing lights warning the flash check added
           VideoMetadataFlashingNotice(
-            padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
-          ),
-          VideoMetadataRecoveryNotice(
             padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
           ),
           Padding(

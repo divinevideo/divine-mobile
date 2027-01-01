@@ -1,7 +1,8 @@
+import 'package:collection/collection.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:models/models.dart'
-    show LocalizedText, StickerCategory, StickerData;
+    show LocalizedText, StickerCategory, StickerData, StickerPackData;
 import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/repositories/recent_stickers_repository.dart';
 import 'package:openvine/repositories/sticker_repository.dart';
@@ -93,6 +94,7 @@ class VideoEditorStickerBloc
     VideoEditorStickerUsed event,
     Emitter<VideoEditorStickerState> emit,
   ) async {
+    if (event.sticker.packData != StickerPackData.fallback) return;
     final assetPath = event.sticker.assetPath;
     if (assetPath == null) return;
     try {
@@ -136,28 +138,35 @@ class VideoEditorStickerBloc
     );
   }
 
-  /// The stickers of [allStickers] that [query] finds, in the version [mode]
-  /// shows, and those used last.
+  /// The Divine Originals of [allStickers] that [query] finds, in the version
+  /// [mode] shows, and those used last.
   VideoEditorStickerLoaded _loaded(
     List<StickerData> allStickers, {
     String query = '',
     VideoEditorStickerMode mode = VideoEditorStickerMode.still,
-  }) => VideoEditorStickerLoaded(
-    stickers: [
-      for (final sticker
-          in query.isEmpty ? allStickers : _find(query, allStickers))
-        ?_inMode(sticker, mode),
-    ],
-    allStickers: allStickers,
-    recent: [
-      for (final assetPath
-          in recentStickersRepository?.assetPaths ?? const <String>[])
-        for (final sticker in allStickers)
-          if (sticker.assetPath == assetPath) ?_inMode(sticker, mode),
-    ],
-    searchQuery: query,
-    mode: mode,
-  );
+  }) {
+    // Supporter packs stay out of the grid, search and recents, where a tap
+    // picks a sticker without checking membership.
+    final originals = allStickers
+        .where((s) => s.packData == StickerPackData.fallback)
+        .toList();
+    return VideoEditorStickerLoaded(
+      stickers: [
+        for (final sticker
+            in query.isEmpty ? originals : _find(query, originals))
+          ?_inMode(sticker, mode),
+      ],
+      allStickers: allStickers,
+      recent: [
+        for (final assetPath
+            in recentStickersRepository?.assetPaths ?? const <String>[])
+          for (final sticker in originals)
+            if (sticker.assetPath == assetPath) ?_inMode(sticker, mode),
+      ],
+      searchQuery: query,
+      mode: mode,
+    );
+  }
 
   /// [sticker] in the version [mode] shows, or `null` when it has none.
   StickerData? _inMode(StickerData sticker, VideoEditorStickerMode mode) =>

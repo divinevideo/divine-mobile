@@ -1166,10 +1166,10 @@ class ProfileRepository implements ProfileReader {
   }
 
   @override
-  Future<FreshProfileRead> readProfileForEditing({
+  Stream<FreshProfileRead> readProfileForEditing({
     required String pubkey,
-  }) async {
-    final strict = await _readFreshProfile(
+  }) async* {
+    final strictRead = _readFreshProfile(
       pubkey: pubkey,
       requireRawKind0: true,
       // A profile absent on the previous editor load may have been created
@@ -1177,37 +1177,89 @@ class ProfileRepository implements ProfileReader {
       recheckMissingRawProfile: true,
       includeRestProjection: true,
     );
+    // One silent relay holds the strict read up for about 10 seconds. The form
+    // doesn't wait for it: the final answer refreshes what the user hasn't
+    // edited, and a save reads strictly again for the tags and unknown fields.
+    final early = await Future.any<UserProfile?>([
+      _readEarlyProfile(pubkey),
+      strictRead.then((_) => null),
+    ]);
+    if (early != null && !_vanished.containsKey(pubkey)) {
+      yield (profile: early, conclusive: false);
+    }
+
+    final strict = await strictRead;
     // A later save must re-read Kind 0 for its tags and custom metadata,
     // including when this editor found a profile already cached by ingestion.
-    if (_vanished.containsKey(pubkey)) return strict.asFreshRead;
-    _rawKind0ConfirmedMissing.remove(pubkey);
-    final read = strict.profile == null
-        ? await _readFreshProfile(pubkey: pubkey)
-        : strict;
-    if (read.profile case final profile?) {
-      // Relays can still be serving an older Kind 0 after a local publish.
-      // Do not refill untouched editor fields with that older metadata. A
-      // cached REST row has lost the proof that its timestamp is real, so it
-      // only wins while its fields differ from the raw copy's.
-      final cached = await getCachedProfile(pubkey: pubkey);
-      // Two raw copies signed in the same second are ordered by event ID.
-      if (cached != null &&
-          (cached.hasAuthoritativeTimestamp
-              ? _compareProfileVersions(cached, profile) > 0 ||
-                    !profile.hasAuthoritativeTimestamp
-              : cached.createdAt.isAfter(profile.createdAt) &&
-                    !_matchesRestFields(cached, profile))) {
-        return (profile: cached, conclusive: false);
-      }
-      return (
-        profile: profile,
-        conclusive: strict.profile != null && strict.conclusive,
-      );
+    if (_vanished.containsKey(pubkey)) {
+      yield strict.asFreshRead;
+      return;
     }
-    return (
-      profile: null,
-      conclusive: strict.conclusive || read.conclusive,
+    _rawKind0ConfirmedMissing.remove(pubkey);
+    final read = strict.profile != null
+        ? strict
+        : early != null
+        ? _ProfileRead(early, conclusive: false)
+        : await _readFreshProfile(pubkey: pubkey);
+    final profile = read.profile;
+    if (profile == null) {
+      yield (profile: null, conclusive: strict.conclusive || read.conclusive);
+      return;
+    }
+    final newest = await _newestForEditing(profile);
+    yield (
+      profile: newest,
+      conclusive:
+          identical(newest, profile) &&
+          strict.profile != null &&
+          strict.conclusive,
     );
+  }
+
+  /// The profile the API has or, failing that, the first relay to answer, for
+  /// an editor to open on while [readProfileForEditing] reads strictly.
+  ///
+  /// Skips the local event cache, which can hold an older copy than a relay
+  /// that is about to answer. Returns `null` when nothing is found or the read
+  /// fails: the strict read beside it reports those.
+  Future<UserProfile?> _readEarlyProfile(String pubkey) async {
+    if (_vanished.containsKey(pubkey)) return null;
+    try {
+      final read = await _doFetchFreshProfile(
+        pubkey,
+        requireRawKind0: false,
+        includeRestProjection: false,
+        includeDefaultRelay: false,
+        useEventCache: false,
+      );
+      final profile = read.profile;
+      return profile == null ? null : await _newestForEditing(profile);
+    } on Exception catch (e) {
+      Log.warning(
+        'The early read for the profile editor failed: $e',
+        name: 'ProfileRepository.readProfileForEditing',
+        category: LogCategory.relay,
+      );
+      return null;
+    }
+  }
+
+  /// [profile], or the cached copy when that one is newer.
+  ///
+  /// Relays can still be serving an older Kind 0 after a local publish, and
+  /// untouched editor fields must not be refilled with that older metadata. A
+  /// cached REST row has lost the proof that its timestamp is real, so it only
+  /// wins while its fields differ from the raw copy's.
+  Future<UserProfile> _newestForEditing(UserProfile profile) async {
+    final cached = await getCachedProfile(pubkey: profile.pubkey);
+    if (cached == null) return profile;
+    // Two raw copies signed in the same second are ordered by event ID.
+    final cachedWins = cached.hasAuthoritativeTimestamp
+        ? _compareProfileVersions(cached, profile) > 0 ||
+              !profile.hasAuthoritativeTimestamp
+        : cached.createdAt.isAfter(profile.createdAt) &&
+              !_matchesRestFields(cached, profile);
+    return cachedWins ? cached : profile;
   }
 
   /// What a settings-only save would publish from right now, for a settings
@@ -1484,6 +1536,7 @@ class ProfileRepository implements ProfileReader {
     required bool requireRawKind0,
     required bool includeRestProjection,
     required bool includeDefaultRelay,
+    bool useEventCache = true,
     DateTime? indexerWaitFor,
     _LegacyProfileSeedRead? legacySeedRead,
   }) async {
@@ -1633,6 +1686,7 @@ class ProfileRepository implements ProfileReader {
       pubkey,
       requireRawKind0: requireRawKind0,
       includeDefaultRelay: includeDefaultRelay,
+      useCache: useEventCache,
       indexerWaitFor: indexerWaitFor,
       legacySeedRead: legacySeedRead,
     );

@@ -27,12 +27,18 @@ class ClipEditorInitialized extends ClipEditorEvent {
 /// The session's export now stops at [maxOutputDuration]: a 60s recording
 /// edits a minute, posted as a series of parts.
 class ClipEditorMaxOutputDurationChanged extends ClipEditorEvent {
-  const ClipEditorMaxOutputDurationChanged(this.maxOutputDuration);
+  const ClipEditorMaxOutputDurationChanged(
+    this.maxOutputDuration, {
+    this.savesOnly = false,
+  });
 
   final Duration maxOutputDuration;
 
+  /// See [ClipEditorState.savesOnly].
+  final bool savesOnly;
+
   @override
-  List<Object?> get props => [maxOutputDuration];
+  List<Object?> get props => [maxOutputDuration, savesOnly];
 }
 
 /// The series of this session is now cut into parts at [cuts], positions

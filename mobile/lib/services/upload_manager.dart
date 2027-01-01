@@ -184,8 +184,9 @@ class UploadManager extends UploadRepository implements BackgroundAwareService {
 
   @override
   void onAppBackgrounded() {
-    // No-op: the OS owns an in-flight background transfer, and there is no
-    // Dart-side work to pause. The recovery sweep runs on [onAppResumed].
+    // No-op: the OS carries on a whole-file transfer. Chunks are sent from
+    // Dart, so a suspension can interrupt them; the recovery sweep in
+    // [onAppResumed] picks such an upload up from its saved session.
   }
 
   @override

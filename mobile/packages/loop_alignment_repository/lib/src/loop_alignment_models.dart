@@ -392,6 +392,22 @@ final class LoopInspection {
 
 enum LoopRepairStatus { repaired, alreadySmooth, noMatch, unsupported }
 
+/// What a repair can still achieve, judged from the pictures around the loop
+/// point alone.
+enum LoopRepairOutlook {
+  /// A repair may find something. It is not a promise.
+  possible,
+
+  /// A repair would certainly end as [LoopRepairStatus.alreadySmooth].
+  alreadySmooth,
+
+  /// A repair would certainly end as [LoopRepairStatus.noMatch].
+  noMatch,
+
+  /// A repair would certainly end as [LoopRepairStatus.unsupported].
+  unsupported,
+}
+
 final class LoopRepairResult {
   const LoopRepairResult({required this.status, this.output, this.plan});
   final LoopRepairStatus status;

@@ -37,14 +37,19 @@ class VideoEditorStickerLoaded extends VideoEditorStickerState {
     this.mode = VideoEditorStickerMode.still,
   });
 
-  /// The list of stickers to display, in the version [mode] shows: all of them
+  /// The Divine Originals to display, in the version [mode] shows: all of them
   /// in catalog order, or what [searchQuery] finds, the best match first.
   final List<StickerData> stickers;
 
-  /// The full, unfiltered catalog backing search; [stickers] is derived from
-  /// it whenever the query or the [mode] changes. A sticker that also comes
-  /// animated carries its `animation` here in either mode.
+  /// The full, unfiltered catalog, [supporterPacks] included; [stickers] is
+  /// derived from it whenever the query or the [mode] changes. A sticker that
+  /// also comes animated carries its `animation` here in either mode.
   final List<StickerData> allStickers;
+
+  /// The stickers only supporters can pick, by pack.
+  Map<StickerPackData, List<StickerData>> get supporterPacks => allStickers
+      .where((s) => s.packData != StickerPackData.fallback)
+      .groupListsBy((s) => s.packData);
 
   /// The stickers used last, newest first, in the version [mode] shows; empty
   /// where they are not kept.

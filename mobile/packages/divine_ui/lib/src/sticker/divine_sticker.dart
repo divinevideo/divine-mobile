@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// Sticker names from the Divine design system sticker set.
 ///
-/// Each value maps to a photographic cutout in `assets/divine_stickers/`: a
+/// Each value maps to a cutout in `assets/divine_stickers/`: a
 /// near-lossless WebP with transparency, at most 512 px on its long edge, in
 /// its original proportions. The artwork was generated from text prompts and
 /// is dedicated to the public domain. `assets/divine_stickers/PROVENANCE.md`
@@ -12,9 +12,10 @@ import 'package:material_ui/material_ui.dart';
 /// `tools/process_divine_sticker.dart` turns a generator original into the
 /// shipped file.
 ///
-/// The video editor's sticker picker offers every variant. The OpenMoji SVGs
-/// in `assets/stickers/` are the set it offered before; they stay bundled only
-/// so drafts made with them still show them, and no variant here uses them.
+/// The sticker pickers offer everyone the photographic variants, and supporters
+/// the packs at the end too. The OpenMoji SVGs in `assets/stickers/` are the
+/// set the video editor offered before; they stay bundled only so drafts made
+/// with them still show them, and no variant here uses them.
 enum DivineStickerName {
   acRemote('ac_remote'),
 
@@ -230,7 +231,91 @@ enum DivineStickerName {
   wetWipes('wet_wipes'),
   wheyProtein('whey_protein'),
   wirelessEarbuds('wireless_earbuds'),
-  x('x');
+  x('x'),
+
+  // Still reactions from the supporter packs.
+  misoLove('miso_love'),
+  misoLaugh('miso_laugh'),
+  misoShock('miso_shock'),
+  misoSleep('miso_sleep'),
+  misoCry('miso_cry'),
+  misoAngry('miso_angry'),
+  misoParty('miso_party'),
+  misoCool('miso_cool'),
+  pipLove('pip_love'),
+  pipLaugh('pip_laugh'),
+  pipShock('pip_shock'),
+  pipSleep('pip_sleep'),
+  pipCry('pip_cry'),
+  pipAngry('pip_angry'),
+  pipParty('pip_party'),
+  pipCool('pip_cool'),
+  booLove('boo_love'),
+  booLaugh('boo_laugh'),
+  booShock('boo_shock'),
+  booSleep('boo_sleep'),
+  booCry('boo_cry'),
+  booAngry('boo_angry'),
+  booParty('boo_party'),
+  booCool('boo_cool'),
+
+  // Themed supporter packs.
+  orbitSaucer('orbit_saucer'),
+  orbitPlanet('orbit_planet'),
+  orbitRocket('orbit_rocket'),
+  orbitHelmet('orbit_helmet'),
+  orbitMoon('orbit_moon'),
+  orbitStar('orbit_star'),
+  orbitSatellite('orbit_satellite'),
+  orbitGalaxy('orbit_galaxy'),
+  snackPizza('snack_pizza'),
+  snackTea('snack_tea'),
+  snackDonut('snack_donut'),
+  snackRice('snack_rice'),
+  snackIcecream('snack_icecream'),
+  snackFries('snack_fries'),
+  snackNoodles('snack_noodles'),
+  snackWatermelon('snack_watermelon'),
+  bloomDaisy('bloom_daisy'),
+  bloomButterfly('bloom_butterfly'),
+  bloomMushrooms('bloom_mushrooms'),
+  bloomLadybug('bloom_ladybug'),
+  bloomBee('bloom_bee'),
+  bloomTulip('bloom_tulip'),
+  bloomSnail('bloom_snail'),
+  bloomSunflower('bloom_sunflower'),
+  rewindCamcorder('rewind_camcorder'),
+  rewindTape('rewind_tape'),
+  rewindTelevision('rewind_television'),
+  rewindClapperboard('rewind_clapperboard'),
+  rewindBoombox('rewind_boombox'),
+  rewindCamera('rewind_camera'),
+  rewindPopcorn('rewind_popcorn'),
+  rewindFilm('rewind_film'),
+  pixelHeart('pixel_heart'),
+  pixelDiamond('pixel_diamond'),
+  pixelTrophy('pixel_trophy'),
+  pixelPotion('pixel_potion'),
+  pixelChest('pixel_chest'),
+  pixelLightning('pixel_lightning'),
+  pixelSword('pixel_sword'),
+  pixelCrown('pixel_crown'),
+  splashOctopus('splash_octopus'),
+  splashWhale('splash_whale'),
+  splashCrab('splash_crab'),
+  splashTurtle('splash_turtle'),
+  splashPufferfish('splash_pufferfish'),
+  splashJellyfish('splash_jellyfish'),
+  splashStarfish('splash_starfish'),
+  splashShark('splash_shark'),
+  hypeWow('hype_wow'),
+  hypeLol('hype_lol'),
+  hypeYes('hype_yes'),
+  hypeNope('hype_nope'),
+  hypeBrb('hype_brb'),
+  hypeOof('hype_oof'),
+  hypeYay('hype_yay'),
+  hypeOmg('hype_omg');
 
   const DivineStickerName(this.fileName);
 

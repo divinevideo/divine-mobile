@@ -41,6 +41,10 @@ const _effects = {
   'snow_cover': 'SnowCover',
   'sparkler': 'Sparkler',
   'ghosts': 'Ghosts',
+  'endless_zoom': 'EndlessZoom',
+  'doodle_notebook': 'DoodleNotebook',
+  'heart_bokeh': 'HeartBokeh',
+  'confetti_cannon': 'ConfettiCannon',
 };
 
 String _kotlin(String effect) {
@@ -253,9 +257,51 @@ void main() {
       expect(swift.split(_metalPixel)[1], body);
     });
 
+    test('draw the zoetrope alike', () {
+      // Each copy has a way of its own to the earlier frames, `earlier`, and
+      // the picker, which has none, shifts the picture by `uShift` instead.
+      String own(String glsl) =>
+          glsl.replaceFirst(_functionOf(glsl, 'earlier'), '');
+      const frames = 'earlier0, earlier1, earlier2, earlier3, earlier4, ';
+      final kotlin = own(
+        _plain(
+          File(
+                'android/app/src/main/kotlin/co/openvine/app/videoeffects/'
+                'ZoetropeVideoEffect.kt',
+              )
+              .readAsStringSync()
+              .split('EarlierFramesShaderEffect.prelude(5) + """')[1]
+              .split('"""')
+              .first,
+        ),
+      );
+      final picker = own(_fromFlutter(_picker('zoetrope')));
+      final swift = own(
+        _fromMetal(
+          _swift('Zoetrope').replaceAll('earlier(frame, $frames', 'earlier('),
+        ).replaceAll('earlier(f0, ', 'earlier('),
+      );
+
+      for (final helper in ['cylinder', 'slit']) {
+        final drawn = _functionOf(kotlin, helper);
+        expect(_functionOf(picker, helper), drawn, reason: helper);
+        expect(_functionOf(swift, helper), drawn, reason: helper);
+      }
+      final size = RegExp(r'const float (k\w+) = ([\d.]+);');
+      Map<String, String> sizes(String glsl) => {
+        for (final match in size.allMatches(glsl)) match[1]!: match[2]!,
+      };
+      expect(sizes(kotlin).keys, ['kHigh', 'kStrip', 'kSlit']);
+      expect(sizes(picker), sizes(kotlin));
+      expect(sizes(swift), sizes(kotlin));
+      final body = kotlin.split(_kotlinPixel)[1];
+      expect(picker.split(_pickerPixel)[1], body);
+      expect(swift.split(_metalPixel)[1], body);
+    });
+
     test('draw the opening eyes, the spreading ink, the zipper, the burning '
         'paper, the fogged up glass, the wiped snow, the scratch card, the '
-        'balloons and the clouds alike', () {
+        'balloons, the clouds and the rose petals alike', () {
       // These looks are the last branches before the colour is written.
       String looks(String glsl) => glsl
           .replaceAllMapped(
@@ -278,6 +324,7 @@ void main() {
       expect(drawn, contains('vec3 silver = '));
       expect(drawn, contains('float knot = '));
       expect(drawn, contains('vec3 puff = '));
+      expect(drawn, contains('vec3 skin = hue * cup'));
       expect(looks(_fromFlutter(_picker('intro_outro'))), drawn);
       expect(looks(_fromMetal(_swift('IntroOutro'))), drawn);
     });

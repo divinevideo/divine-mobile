@@ -82,11 +82,13 @@ Box<PendingUpload> _emptyBox() {
 }
 
 /// A repository whose storage is [box], or cannot be opened when it is null.
-_RecordingRepository _repository(Box<PendingUpload>? box) =>
-    _RecordingRepository(
-      blossomService: _MockBlossomUploadService(),
-      box: box,
-    );
+_RecordingRepository _repository(
+  Box<PendingUpload>? box, {
+  BlossomUploadService? blossomService,
+}) => _RecordingRepository(
+  blossomService: blossomService ?? _MockBlossomUploadService(),
+  box: box,
+);
 
 const _pubkey =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -299,17 +301,22 @@ void main() {
         expect(await repository.deleteAllForOwner('owner'), 0);
       });
 
-      test('stopAllForOwner returns the uploads and keeps them '
+      test('stopAllForOwner stops the uploads and keeps them '
           'stored', () async {
         final upload = _upload();
         final box = _emptyBox();
         when(() => box.values).thenReturn([upload]);
-        final repository = _repository(box);
+        final blossom = _MockBlossomUploadService();
+        when(
+          () => blossom.cancelBackgroundUpload(any()),
+        ).thenAnswer((_) async {});
+        final repository = _repository(box, blossomService: blossom);
         addTearDown(repository.dispose);
         await repository.initialize();
 
         expect(await repository.stopAllForOwner(upload.nostrPubkey), [upload]);
         verifyNever(() => box.delete(any()));
+        verify(() => blossom.cancelBackgroundUpload(upload.id)).called(1);
       });
 
       test('stopAllForOwner fails when the uploads cannot be read', () async {

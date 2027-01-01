@@ -40,7 +40,7 @@ navigation map below before dumping.
 |---|---|
 | App + backend running | After the trust check in step 0, which the script cannot make for you: `bash <skill-dir>/scripts/sim_up.sh <worktree-root> [device type]` → prints `UDID=`, `BUNDLE_ID=`, `STACK_STARTED=` and `MASTER_KEY_CREATED=` (keep the last two for cleanup). It creates (or reuses) a simulator named `pr-screenshots-<worktree>`, an iPhone 16 Pro unless you pass another type from `xcrun simctl list devicetypes` |
 | Signed-in user | `maestro --device <UDID> test -e APP_ID=<BUNDLE_ID> <skill-dir>/scripts/new_device_account.yaml` |
-| Someone to view or message | `bash <skill-dir>/scripts/make_account.sh "Sam Tester"` → npub |
+| Someone to view or message | `bash <skill-dir>/scripts/make_account.sh "Sam Tester"` → npub. It publishes to `ws://localhost:47777`, the relay a LOCAL build uses. If you moved your build to another port because another session holds that one (`localRelayPort` in `mobile/lib/models/environment_config.dart`, never committed), pass your relay too: `… "Sam Tester" ws://localhost:47797` |
 | Open a profile | Maestro `openLink: divine:///profile/<npub>` (three slashes), then `tapOn: {text: Open, optional: true}` |
 | See what's tappable | `maestro --device <UDID> hierarchy` and grep `accessibilityText` or `resource-id`. A row with a subtitle is labelled `"Title\nSubtitle"`, so `tapOn: "Title"` fails; tap the full label or an id |
 | Tap inside the system photo picker | `idb ui tap --udid <UDID> <x> <y>` in **points** (pixels ÷ the screen scale: 3 on an iPhone Pro) |

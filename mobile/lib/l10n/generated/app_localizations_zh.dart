@@ -4416,6 +4416,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get authPasswordTooShort => '密码至少 8 个字符';
 
   @override
+  String get authPasswordTooWeak => '这个密码太容易被猜到了。请至少使用 8 个字符，并避免使用常见密码。';
+
+  @override
   String get authPasswordResetSuccess => '密码重置成功，请登录。';
 
   @override
@@ -6117,6 +6120,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get seriesSaveVideoFailed => '无法将你的系列保存为一个视频。请重试。';
 
   @override
+  String get seriesEditVideoAction => '保存前先编辑';
+
+  @override
+  String get seriesEditVideoPreparing => '正在准备你的剧集';
+
+  @override
+  String get seriesEditVideoFailed => '无法在编辑器中打开你的系列。请重试。';
+
+  @override
   String get seriesDeleteAction => '删除系列';
 
   @override
@@ -7460,6 +7472,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoMetadataAnimatedStickersMissingUseStill => '使用静态版本';
+
+  @override
+  String get videoMetadataLooksMissingTitle => '特效未下载成功';
+
+  @override
+  String get videoMetadataLooksMissingBody => '无法下载此视频中的一个特效。请重试，或不带该特效继续。';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => '不带特效继续';
 
   @override
   String get videoMetadataGenerationFailed => '生成失败';
@@ -9897,9 +9918,6 @@ class AppLocalizationsZh extends AppLocalizations {
       '查看视频的第一帧，在这一帧结束，循环就能无缝衔接。';
 
   @override
-  String get videoRecorderRailGridLabel => '网格';
-
-  @override
   String get videoRecorderRailDualCameraLabel => '双摄像头';
 
   @override
@@ -9919,6 +9937,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => '取景器';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => '网格';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint => '显示将画面三等分的线条';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => '水平仪';
@@ -10855,6 +10879,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => '云朵大小';
 
   @override
+  String get videoEditorEffectShapePetalSize => '花瓣大小';
+
+  @override
   String get videoEditorEffectFadeIn => '淡入';
 
   @override
@@ -10981,6 +11008,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectGhosts => '小幽灵';
 
   @override
+  String get videoEditorEffectEndlessZoom => '无限变焦';
+
+  @override
+  String get videoEditorEffectZoetrope => '走马灯';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => '涂鸦本';
+
+  @override
+  String get videoEditorEffectHeartBokeh => '爱心光斑';
+
+  @override
+  String get videoEditorEffectConfettiCannon => '彩纸炮';
+
+  @override
   String get videoEditorEffectScratchOff => '刮开';
 
   @override
@@ -10997,6 +11039,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => '云合';
+
+  @override
+  String get videoEditorEffectPetalsAway => '花瓣飞散';
+
+  @override
+  String get videoEditorEffectRosePetals => '玫瑰花瓣';
 
   @override
   String get videoEditorFilterCategoryNatural => '自然';
@@ -13244,6 +13292,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorTransitionWave => '水波';
 
   @override
+  String get videoEditorTransitionSmoke => '烟雾';
+
+  @override
   String get videoEditorTransitionButtonSemanticLabel => '编辑转场';
 
   @override
@@ -13385,7 +13436,26 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorLoopFailed => '无法检查循环，请重试。';
 
   @override
-  String get videoEditorLoopNoMatch => '无法改善此循环';
+  String get videoEditorLoopUnavailableTitle => '无法对齐此循环';
+
+  @override
+  String get videoEditorLoopUnavailableBody => '“对齐循环”会让视频的结尾与开头吻合，重复播放时看不出跳跃。';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      '这里最后的画面和最初的画面相差太大。视频结尾和开头的画面相近时，效果最好。';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      '它需要普通的视频片段，不能有转场、速度曲线、蒙版、关键帧、照片或定格动画。';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return '仅适用于不超过 $seconds 秒的视频。';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy => '你的上一次编辑仍在处理中。请稍后再试。';
 
   @override
   String get videoEditorKeyframeEffect => '效果';
@@ -13559,6 +13629,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return '无法下载$names的动画。';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed => '无法下载此视频中的一个特效，预览将不显示它。';
+
+  @override
+  String get videoEditorLookBlocked => '此视频中的一个特效已不可用，因此不会显示。';
+
+  @override
+  String get videoEditorEffectUnsupported => '此视频中的一个特效无法在此设备上运行，因此不会显示。';
 
   @override
   String get videoEditorStickersStill => '静态';
@@ -16321,6 +16400,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks => '支持者可解锁更多用于视频和聊天的贴纸包。';
+
+  @override
   String get supporterJoinLabel => '成为支持者';
 
   @override
@@ -16560,6 +16642,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel => '继续前往帖子详情';
+
+  @override
+  String get videoEditorWatermarkLabel => '水印';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {
@@ -19308,24 +19393,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cameraTipsQuickTipEditorEffects => '叠加视觉特效、滤镜或调色，为循环打造专属风格。';
-
-  @override
-  String get videoRecorderModeHintCapture => '多片段拍摄，支持音效与特效';
-
-  @override
-  String get videoRecorderModeHintStopMotion => '逐帧拍摄定格动画';
-
-  @override
-  String get videoRecorderModeHintTogether => '与好友合拍分屏循环';
-
-  @override
-  String get videoRecorderModeHintClassic => '任意位置长按拍摄方形6秒循环';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds => '最长拍摄一分钟，作为系列发布';
-
-  @override
-  String get videoRecorderModeHintUpload => '为什么 Divine 视频都在应用内拍摄';
 
   @override
   String get videoRecorderShutterHintCapture => '轻点或长按即可拍摄';

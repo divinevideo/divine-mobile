@@ -704,9 +704,16 @@ class VideoRecorderBloc
     // error returns below too, which previously left the recorder locked until
     // a later successful init. The camera isn't usable yet (`canRecord` stays
     // false until initialize() completes), so clearing the lock here cannot let
-    // a racing trigger start a recording on a torn-down camera.
-    if (state.recordingLockedForNavigation) {
-      emit(state.copyWith(recordingLockedForNavigation: false));
+    // a racing trigger start a recording on a torn-down camera. The message of
+    // a failed start goes with it: this one has not failed yet.
+    if (state.recordingLockedForNavigation ||
+        state.initializationError != null) {
+      emit(
+        state.copyWith(
+          recordingLockedForNavigation: false,
+          clearInitializationError: true,
+        ),
+      );
     }
 
     final prefs = _readSharedPreferences();
@@ -872,9 +879,18 @@ class VideoRecorderBloc
     }
 
     if (!_cameraService.isInitialized) {
-      final error =
-          _cameraService.initializationError ??
-          CameraInitializationError.failed;
+      final error = _cameraService.initializationError;
+      if (error == null) {
+        // Nothing failed: the camera was released while it was starting, as
+        // when the recorder is left again right away. The next start reports
+        // for itself.
+        Log.info(
+          '📹 Camera released while it was starting',
+          name: 'VideoRecorderBloc',
+          category: LogCategory.video,
+        );
+        return;
+      }
       Log.warning(
         '⚠️ Camera failed to initialize: $error',
         name: 'VideoRecorderBloc',
@@ -3252,6 +3268,12 @@ class VideoRecorderBloc
     // Through the microphone queue, so a choice tapped before Reset cannot
     // land after it.
     add(const VideoRecorderAudioInputSelected(null));
+    if (state.isGridHidden) {
+      emit(state.copyWith(showGridLines: true));
+      await _readSharedPreferences().setBool(_kGridLinesEnabledKey, true);
+    }
+    // The shutter can start a take while each choice is saved.
+    if (_isTakeInProgress) return;
     if (state.showLevel) {
       emit(state.copyWith(showLevel: false));
       await _readSharedPreferences().setBool(levelEnabledPrefsKey, false);
@@ -4030,7 +4052,8 @@ class VideoRecorderBloc
   /// revision, the stop-motion session and interval loop, the chroma-key setup,
   /// the dual-camera choice and window placement, the look, (while
   /// initialized) the screen flash and (while released) the picture settings
-  /// carry over; flash resets to `off` and every other field to its default.
+  /// and the reason a start failed carry over; flash resets to `off` and every
+  /// other field to its default.
   ///
   /// A wall measurement survives a re-sync on the same side of the phone, but
   /// not a flip to the other one: its still shows the wall behind the lens it
@@ -4050,6 +4073,11 @@ class VideoRecorderBloc
         cameraSensorAspectRatio: _cameraService.cameraAspectRatio,
         canRecord: _cameraService.canRecord,
         isCameraInitialized: _cameraService.isInitialized,
+        // A failed start also reports through here, and must not take back the
+        // message that says so.
+        initializationError: _cameraService.isInitialized
+            ? null
+            : state.initializationError,
         hasFlash: _cameraService.hasFlash,
         // Only the native camera turns the screen flash on or off, so a
         // re-sync keeps its last report. A disposed camera has restored the

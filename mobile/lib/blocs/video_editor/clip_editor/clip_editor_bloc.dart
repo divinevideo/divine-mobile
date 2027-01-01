@@ -28,6 +28,7 @@ import 'package:openvine/models/video_editor/detached_clip_layer.dart'
 import 'package:openvine/models/video_editor/detached_clip_reattach.dart';
 import 'package:openvine/models/video_editor/editor_overlay_snapshot.dart';
 import 'package:openvine/models/video_editor/loop_repair_input.dart';
+import 'package:openvine/models/video_editor/loop_unavailable_reason.dart';
 import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/services/audio_extraction_service.dart';
 import 'package:openvine/services/video_editor/captured_chroma_key_baker.dart';
@@ -306,8 +307,12 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
     // Clip data
     on<ClipEditorInitialized>(_onInitialized);
     on<ClipEditorMaxOutputDurationChanged>(
-      (event, emit) =>
-          emit(state.copyWith(maxOutputDuration: event.maxOutputDuration)),
+      (event, emit) => emit(
+        state.copyWith(
+          maxOutputDuration: event.maxOutputDuration,
+          savesOnly: event.savesOnly,
+        ),
+      ),
     );
     on<ClipEditorSeriesCutsEdited>(
       (event, emit) => emit(

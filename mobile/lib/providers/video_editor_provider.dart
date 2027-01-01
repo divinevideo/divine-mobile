@@ -23,6 +23,7 @@ import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
 import 'package:openvine/extensions/edited_audio_tracks.dart';
+import 'package:openvine/features/creation_analytics/post_details_usage.dart';
 import 'package:openvine/l10n/current_app_l10n.dart';
 import 'package:openvine/mentions/mention_text_editing.dart';
 import 'package:openvine/models/audio_share_attribution.dart';
@@ -43,6 +44,7 @@ import 'package:openvine/models/video_metadata/video_metadata_expiration.dart';
 import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/observability/video_generation_trace.dart';
+import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/crash_reporting_provider.dart';
@@ -63,6 +65,7 @@ import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/file_cleanup_service.dart';
 import 'package:openvine/services/video_editor/captured_chroma_key_baker.dart';
 import 'package:openvine/services/video_editor/interrupted_render_monitor.dart';
+import 'package:openvine/services/video_editor/look_tables.dart';
 import 'package:openvine/services/video_editor/sticker_frames.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_render.dart';
 import 'package:openvine/services/video_editor/video_editor_merge_service.dart';
@@ -471,9 +474,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     final audioSharingEnabled = ref
         .read(audioSharingPreferenceServiceProvider)
         .isAudioSharingEnabled;
-    final stillStickerRender = state.stillStickers.isEmpty
-        ? null
-        : state.finalRenderedClip;
+    final fallbackRender = state.hasRenderFallback
+        ? state.finalRenderedClip
+        : null;
     state = VideoEditorProviderState(allowAudioReuse: audioSharingEnabled);
     _finalRenderAwaited = false;
     // A render still running belongs to the session this ends; its result
@@ -493,8 +496,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     }
     // The editor keeps this render only for the current export. The usual
     // reference check also protects it if an upload has taken ownership.
-    if (stillStickerRender != null) {
-      _deleteRenderedClipFiles(stillStickerRender);
+    if (fallbackRender != null) {
+      _deleteRenderedClipFiles(fallbackRender);
     }
     // Started last, not first: the cleanup reference-checks each path against
     // the drafts table, so it has to run against the state this reset leaves
@@ -997,8 +1000,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// single imported clip source when every provenance-bearing clip agrees.
   ///
   /// [forPublish] carries the render approved for the current post, including
-  /// any still sticker fallback. A draft saved for later renders its
-  /// animations again.
+  /// one with still stickers or without a look. A draft saved for later renders
+  /// them again.
   DivineVideoDraft getActiveDraft({
     bool isAutosave = false,
     bool forPublish = false,
@@ -1009,9 +1012,14 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     // sounds as timeline tracks, so fall back to the first attributable track
     // for the publish draft. Skipped for autosave to keep draft round-trips
     // from re-seeding an editor track as the recorder's selected sound.
+    //
+    // Only a single post carries these credits: a series works them out per
+    // episode, and a video that is only saved is never published.
+    final isSinglePost =
+        !_clipManager.postsAsSeries && _clipManager.seriesVideoEdit == null;
     final creditedSound =
         state.playedSelectedSound ??
-        (isAutosave || _clipManager.postsAsSeries
+        (isAutosave || !isSinglePost
             ? null
             : _attributionSoundFromEditorTracks());
 
@@ -1019,7 +1027,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     // Sound wins because the existing audio attribution flow already exposes
     // that credit in metadata and publish tags.
     var inspiredByVideo = state.inspiredByVideo;
-    if (!_clipManager.postsAsSeries &&
+    if (isSinglePost &&
         inspiredByVideo == null &&
         creditedSound?.sourceVideoReference != null) {
       inspiredByVideo = InspiredByInfo(
@@ -1029,10 +1037,10 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     }
     // A series derives clip inspiration per episode after cutting. Saving
     // it here would make it indistinguishable from an explicit choice.
-    if (!_clipManager.postsAsSeries) {
+    if (isSinglePost) {
       inspiredByVideo ??= _attributionSourceFromClips();
     }
-    final keepRender = forPublish || state.stillStickers.isEmpty;
+    final keepRender = forPublish || !state.hasRenderFallback;
 
     final id =
         draftId ??
@@ -1088,9 +1096,11 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       shareReplyToFeed: state.shareReplyToFeed,
       seriesSelection: state.seriesSelection,
       pendingSeries: state.pendingSeries,
-      maxOutputDuration: _clipManager.postsAsSeries
+      maxOutputDuration:
+          _clipManager.postsAsSeries || _clipManager.seriesVideoEdit != null
           ? _clipManager.maxOutputDuration
           : null,
+      seriesVideoEdit: _clipManager.seriesVideoEdit,
       seriesParts: _clipManager.postsAsSeries ? state.seriesParts : const {},
       seriesCuts: _clipManager.postsAsSeries
           ? _clipManager.seriesCuts
@@ -1132,10 +1142,10 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// This stores the serialized editing parameters from ProImageEditor,
   /// enabling restoration of all applied effects when reopening a draft.
   void updateEditorEditingParameters(CompleteParameters editingParameters) {
-    // The editor shows these stickers moving, so a visit to it takes back the
-    // choice to render them still.
-    if (state.stillStickers.isNotEmpty) {
-      state = state.copyWith(stillStickers: const {});
+    // The editor shows these stickers moving and the looks on the video, so a
+    // visit to it takes back the choice to render without.
+    if (state.hasRenderFallback) {
+      state = state.copyWith(stillStickers: const {}, leftOutLooks: const {});
       invalidateFinalRenderedClip();
     }
     final old = state.editorEditingParameters;
@@ -1259,6 +1269,13 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     timer.cancel();
     _autosaveTimer = null;
     return autosaveChanges();
+  }
+
+  /// Writes the autosave that is still due and waits for those under way, so
+  /// the draft on disk holds every edit of the session.
+  Future<void> settleAutosaves() async {
+    await flushPendingAutosave();
+    await Future.wait(_activeAutosaves.toList());
   }
 
   /// Automatically save the current video project state.
@@ -1498,7 +1515,13 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         state = state.copyWith(isSavingDraft: false);
       }
     }
-    return saveAsDraft(enforceCreateNewDraft: true);
+    final outcome = await saveAsDraft(enforceCreateNewDraft: true);
+    if (outcome == DraftSaveOutcome.saved &&
+        ref.mounted &&
+        _autosaveSession == session) {
+      _reportPostDetails(.saveDraft);
+    }
+    return outcome;
   }
 
   /// Save into the camera slot first. Even a write that outlives its timeout
@@ -1933,8 +1956,10 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     // freshly saved) and invalidate/delete the finalRenderedClip we just
     // restored above — mutating a draft the user only opened to view (#5956).
     // A 60s draft reopens with its minute, so the editor renders all of it
-    // and the post goes out as a series again.
+    // and the post goes out as a series again. A published series reopens as
+    // the one video it is made into.
     _clipManager
+      ..setSeriesVideoEdit(draft.seriesVideoEdit)
       ..setMaxOutputDuration(
         draft.maxOutputDuration ?? VideoEditorConstants.maxDuration,
       )
@@ -2309,6 +2334,15 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     return startRenderVideo();
   }
 
+  /// Renders the video again without the looks that did not download, as the
+  /// user chose.
+  Future<void> renderWithoutLooks() {
+    state = state.copyWith(
+      leftOutLooks: {...state.leftOutLooks, ...state.unavailableLooks},
+    );
+    return startRenderVideo();
+  }
+
   Future<void> _runRenderVideo(int generation) async {
     // Capture the monitor and render inputs up front: a final render can settle
     // well after the user backs out (dispose cancels via cancelRenderVideo, but
@@ -2328,6 +2362,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     );
     final editRevision = _editRevision;
     final stillStickers = state.stillStickers;
+    final leftOutLooks = state.leftOutLooks;
     final editorStateHistory = state.editorStateHistory;
     final renderDraftId = draftId;
     final maxOutputDuration = clipManager.maxOutputDuration;
@@ -2337,7 +2372,10 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         : null;
 
     try {
-      final renderParameters = _buildRenderParameters();
+      final renderParameters = withoutLooks(
+        _buildRenderParameters(),
+        leftOutLooks,
+      );
       trace.recordFeatures(
         () => VideoGenerationFeatures.of(
           clips: clips,
@@ -2469,6 +2507,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         unavailableStickers: error is StickersUnavailableException
             ? error.stickers
             : const [],
+        unavailableLooks: error is LooksUnavailableException
+            ? error.tableHashes
+            : const {},
       );
     } catch (error, stackTrace) {
       // A newer render owns the processing flag now — leave it alone.
@@ -2625,6 +2666,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     final render = state.finalRenderedClip;
     final video = render?.video;
     if (render == null || video == null) return;
+    // The check is for viewers of a post, which this never becomes.
+    if (_clipManager.seriesVideoEdit != null) return;
     if (render.flashCheck?.isCurrent ?? false) return;
     if (identical(_flashCheckVideo, video)) return;
 
@@ -2806,6 +2849,13 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       category: .video,
     );
 
+    final isMembershipRetryOnly =
+        timeline.postsAsSeries &&
+        state.seriesEpisodeNotAdded != null &&
+        state.seriesPlanFor(timeline).windows.isEmpty;
+    if (!isMembershipRetryOnly) {
+      _reportPostDetails(.post);
+    }
     final publish = ref.read(videoPublishProvider.notifier);
     if (!timeline.postsAsSeries) {
       await publish.publishVideo(context, getActiveDraft(forPublish: true));
@@ -2952,6 +3002,34 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   }
 
   // === PRIVATE HELPERS ===
+
+  /// Reports which fields of the post details screen the creator set.
+  ///
+  /// Detached, so a failure here never holds back the post or the save.
+  void _reportPostDetails(PostDetailsAction action) => runProviderDetached(
+    Future.sync(
+      () => ref
+          .read(creationAnalyticsTrackerProvider)
+          .postDetailsSubmitted(
+            action: action,
+            usage: postDetailsUsage(
+              state,
+              isReply: ref.read(videoReplyContextProvider) != null,
+              isCollabRoomPost: ref.read(collabRoomPostProvider) != null,
+              postsAsSeries: _clipManager.postsAsSeries,
+              canPostIntoSeries: ref.read(canPostIntoSeriesProvider),
+              audioReuseByDefault: ref
+                  .read(audioSharingPreferenceServiceProvider)
+                  .isAudioSharingEnabled,
+              accountContentWarnings: ref
+                  .read(accountLabelServiceProvider)
+                  .defaultVideoLabels,
+            ),
+          ),
+    ),
+    'report the post details the creator set',
+    logName: 'VideoEditorNotifier',
+  );
 
   /// Why the series of a 60s recording is not ready: its draft could not be
   /// saved, or, without a failed save, the series was not created.

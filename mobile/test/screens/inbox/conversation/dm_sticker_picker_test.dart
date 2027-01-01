@@ -4,6 +4,7 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -11,6 +12,7 @@ import 'package:models/models.dart'
     show LocalizedText, StickerAnimation, StickerData, StickerPackData;
 import 'package:openvine/blocs/video_editor/sticker/video_editor_sticker_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/supporter_providers.dart';
 import 'package:openvine/screens/inbox/conversation/dm_sticker_picker.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker_sheet.dart';
 import 'package:visibility_detector/visibility_detector.dart';
@@ -128,20 +130,23 @@ void main() {
     Future<List<StickerData?>> pumpOpener(WidgetTester tester) async {
       final results = <StickerData?>[];
       await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          // A still spinner, so the sheet settles while the stickers load.
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(disableAnimations: true),
-            child: child!,
-          ),
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => TextButton(
-                onPressed: () async =>
-                    results.add(await showDmStickerPicker(context)),
-                child: const Text('open'),
+        ProviderScope(
+          overrides: [supporterApiConfiguredProvider.overrideWithValue(false)],
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            // A still spinner, so the sheet settles while the stickers load.
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () async =>
+                      results.add(await showDmStickerPicker(context)),
+                  child: const Text('open'),
+                ),
               ),
             ),
           ),

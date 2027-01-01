@@ -750,7 +750,15 @@ class CameraController(
             try {
                 cameraProvider = cameraProviderFuture.get()
                 DivineCameraLog.d(TAG, "Camera provider obtained")
-                startCamera(callback)
+                startCamera { state, error ->
+                    if (state == null) {
+                        callback(null, error)
+                    } else {
+                        // The preview texture is black until the camera's
+                        // first pictures are on it.
+                        completeOnSettledFrames(callback)
+                    }
+                }
             } catch (e: Exception) {
                 DivineCameraLog.e(TAG, "Failed to get camera provider", e)
                 mainHandler.post {

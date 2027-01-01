@@ -101,9 +101,9 @@ void main() {
     );
     repository = CreatorWeekRepository(
       client: client,
-      consent: consent,
+      consentForVideo: consent.consentForVideo,
       preferences: await SharedPreferences.getInstance(),
-      responses: responses,
+      fetchRemixesOf: responses.fetchRemixesOf,
       filter: filter,
     );
     cubit = CreatorWeekCubit(

@@ -13,6 +13,7 @@ Seamless multi-clip video player using native platform APIs.
 - An equalizer per clip and per overlay track (`AudioEqualizer`): shelf and peak bands, the same filters `pro_video_editor` exports with
 - Optional texture rendering for Flutter widget compositing (e.g. `ColorFiltered`)
 - Placeholder widget support to hide black frames before first frame renders
+- Reuse of an initialized player for the next video (see [Reusing a player](#reusing-a-player))
 - Native video caching (Android)
 - App lifecycle handling: pauses in the background and resumes in the foreground (Android, iOS and Windows); on a Mac, paused videos wait for an explicit Play (see [App lifecycle](#app-lifecycle))
 
@@ -144,6 +145,38 @@ await controller.firstFrameRendered;
 await controller.dispose();
 ```
 
+For a clip that should loop from the start, call `setLooping` before
+`setSource` or `setClips`. On iOS and macOS, turning looping on after the load
+rebuilds the player's queue and seeks a second time.
+
+### Reusing a player
+
+`prepareForReuse()` empties an initialized controller so that it can play
+another video without creating a new native player and texture:
+
+```dart
+await controller.prepareForReuse();
+await controller.setSource(VideoClip(uri: nextUrl));
+```
+
+- State updates that still arrive from the old video are dropped, on Linux only
+  once the reset has finished, and a pending `firstFrameRendered` completes with
+  `false`. A `setSource` made before the reset has finished waits for it.
+- On Android, iOS and macOS volume, playback speed and looping stay as they
+  were. Overlay tracks and frame effects are not removed, so remove them
+  first.
+- Until `state.isFirstFrameRendered` is true again, cover the texture or leave
+  it out: Flutter can keep drawing the old video's last picture. Do not rely
+  on the `placeholder` of a `DivineVideoPlayer` that stays mounted: it does not
+  always come back for the next video.
+- If the reset fails, dispose the controller and create a new one.
+- On Windows, Linux and web the player itself is only stopped, as by `stop()`.
+  On Windows that also removes the overlay tracks, and on Linux the next load
+  still creates a new player.
+
+On Android, iOS and macOS the feed uses this while the viewer swipes. It keeps
+at most one emptied player for the next video.
+
 ### Preloading & caching
 
 Configure the Android disk cache and warm upcoming videos before they play:
@@ -199,15 +232,22 @@ through the plugin's own `CachingAssetLoader`, which sends the clip's
 into a temporary `divine-loop-*.mp4`, so the looping audio can be decoded
 without fetching the clip a second time; a larger file, or one with no
 length, is fetched range by range instead, and so is every clip from
-`media-bunny.divine.video` or with a `Cache-Control: no-store` header. A
-player with the `feed` profile downloads only what AVFoundation asks for until
-it plays, then the rest of the file. The loader sends the headers itself, so a
+`media-bunny.divine.video` or with a `Cache-Control: no-store` header. When
+AVFoundation asks for bytes more than 128 KB past what has arrived, such as the
+index at the end of an MP4, the loader does not wait for the download to get
+there. It fetches them with a separate Range request, at most 32 KB at first
+and the rest if AVFoundation still wants it. If the server does not honour the
+range, or the request fails with a network or 5xx error, the loader waits for
+the download after all. A player with the `feed` profile downloads only what
+AVFoundation asks for until it starts to play, then the rest of the file. The
+loader sends the headers itself, so a
 viewer-authenticated clip is written there too. The file is deleted when the
 player moves to other clips, stops or is disposed; one left behind by an app
-that was killed is deleted when the plugin registers in the next run. And an equalized overlay track plays from `divine_eq_*` files in the
-temporary directory: a download of a remote track (up to 50 MB) and the
-rendered copy. Those left by an earlier run are deleted when the next run
-creates its first player.
+that was killed is deleted when the plugin registers in the next run. And an
+equalized overlay track plays from `divine_eq_*` files in the temporary
+directory: a download of a remote track (up to 50 MB) and the rendered copy.
+Those left by an earlier run are deleted when the next run creates its first
+player.
 
 Divine sizes the Android cache to the free disk space at launch, and the feed
 keeps whole files in a second cache of its own. `mobile/docs/VIDEO_CACHE.md`
@@ -229,10 +269,11 @@ DivineVideoPlayerController(
 - `bufferProfile`: `VideoBufferProfile.feed` bounds how much each player
   buffers, for surfaces with many players such as the feed; `full` keeps the
   platform defaults. On Android `feed` caps the buffer at 10 seconds and
-  8 MiB, and only `full` applies a clip's equalizer (with the exception above)
-  and retries after a decoder error. On iOS and macOS `feed` asks AVFoundation
-  to read 2 seconds ahead. On Windows the profile only decides whether a
-  clip's equalizer applies, which needs `full`. Linux and web ignore it.
+  8 MiB and starts to play once half a second is buffered, and only `full`
+  applies a clip's equalizer (with the exception above) and retries after a
+  decoder error. On iOS and macOS `feed` asks AVFoundation to read 2 seconds
+  ahead. On Windows the profile only decides whether a clip's equalizer
+  applies, which needs `full`. Linux and web ignore it.
 - `exclusivePlayback`: starting one exclusive player pauses the others.
   Pass `false` only for a companion player that is part of another
   player's picture, such as a chroma-key backdrop.
@@ -253,7 +294,9 @@ DivineVideoPlayerController(
 - On Android, iOS, macOS and Windows, errors arrive in
   `DivineVideoPlayerState.errorCode` as a `NativePlayerErrorCode`, with
   `shouldFailover` and `isTransient` to decide whether to try another
-  source or retry. The Linux and web backends leave `errorCode` unset.
+  source or retry. The Linux and web backends leave `errorCode` unset. On iOS
+  and macOS a player in the `error` status ignores `play()` until it gets new
+  media.
 
 ### Reading the state
 
@@ -280,7 +323,8 @@ and completes with its first frame, so check that the load you waited for is
 still the current one; on Linux it completes with `false` instead. On
 Windows and Linux it completes with `false` when the media fails or is stopped
 before it shows a frame; on Android, iOS, macOS and web it then stays pending
-until the next load.
+until the next load. `prepareForReuse` completes a pending wait with `false` on
+every platform.
 
 ### App lifecycle
 
@@ -411,8 +455,8 @@ The Windows backend supports:
   plugin's own audio effect with the same filters and -1 dBFS limiter as
   Android (see below)
 - Overlay audio tracks with their timeline window, fades, volume curve and
-  speed, kept in step with the video as on Android (moved back when they drift
-  more than 250 ms)
+  speed, kept in step with the video (moved back when they drift more than
+  250 ms)
 - Playback telemetry: a clip's `X-Playback-Load-Id` correlates its requests,
   each reported as `playback_network` events like Android's, until
   `clearPlaybackTelemetryContext` revokes it

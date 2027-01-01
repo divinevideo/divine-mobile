@@ -5,7 +5,69 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "mobile/scripts"))
+REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "mobile/scripts"))
+
+FLAG_MODEL = """
+enum FeatureFlagAudience { user, internal }
+
+enum FeatureFlag {
+  videoSeries('Video Series', 'Post a video into a series.'),
+  // Off until (the picker, ships) to everyone.
+  seriesEpisodeTags(
+    'Series Episode Tags',
+    'Choose the tags that new episodes '
+        'of a series start with (#12196).',
+    audience: FeatureFlagAudience.internal,
+  ),
+  communityChat('Community Chat', "Talk in the community's rooms."),
+  songCatalog('Song Catalog', 'Pick a song.'),
+  playbackCanary('Playback Canary', 'Try a player.'),
+  otherCanary('Other Canary', 'Try another player.');
+
+  const FeatureFlag(this.displayName, this.description);
+}
+"""
+FLAG_DEFAULTS = """
+class BuildConfiguration {
+  bool getDefault(FeatureFlag flag) {
+    switch (flag) {
+      case FeatureFlag.videoSeries:
+        // On, unless seriesPlayer is off; then nobody can post into one.
+        return const bool.fromEnvironment(
+          'FF_VIDEO_SERIES',
+          defaultValue: true,
+        );
+      case FeatureFlag.seriesEpisodeTags:
+        // Default OFF || on later. defaultValue: true once it ships.
+        return const bool.fromEnvironment('FF_SERIES_EPISODE_TAGS');
+      case FeatureFlag.communityChat:
+        return const String.fromEnvironment('INVITE_URL').isNotEmpty ||
+            const bool.fromEnvironment('FF_COMMUNITY_CHAT');
+      case FeatureFlag.songCatalog:
+        return songCatalogConfigured &&
+            const bool.fromEnvironment('FF_SONG_CATALOG');
+      case FeatureFlag.playbackCanary:
+      case FeatureFlag.otherCanary:
+        return false;
+    }
+  }
+
+  String getEnvironmentKey(FeatureFlag flag) {
+    switch (flag) {
+      case FeatureFlag.seriesEpisodeTags:
+        return 'true';
+    }
+  }
+}
+"""
+
+
+def flag_source(args):
+    """Answer `git show` for the two feature-flag files, or None."""
+    if args[0] != "show":
+        return None
+    return FLAG_MODEL if args[1].endswith("feature_flag.dart") else FLAG_DEFAULTS
 
 
 class ReleaseNotesTests(unittest.TestCase):
@@ -345,6 +407,9 @@ class ReleaseNotesTests(unittest.TestCase):
             {"sha": "c" * 40, "subject": "fix(search): load people and videos together"}
         ]
         with (
+            patch.object(
+                self.notes, "_git", side_effect=lambda *args: flag_source(args) or ""
+            ),
             patch.object(self.notes, "source_inventory", return_value=inventory),
             patch.object(
                 self.notes,
@@ -363,6 +428,90 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertEqual(model.call_args.args[2]["changes"], inventory)
         self.assertEqual(result["changes"], inventory)
         self.assertEqual(result["google_play"], self.bundle["google_play"])
+
+    def test_off_features_are_the_flags_the_source_ships_switched_off(self):
+        off = self.notes.parse_off_features(FLAG_MODEL, FLAG_DEFAULTS)
+        self.assertEqual(
+            [feature["flag"] for feature in off],
+            ["seriesEpisodeTags", "songCatalog", "playbackCanary", "otherCanary"],
+        )
+        self.assertEqual(
+            off[0],
+            {
+                "flag": "seriesEpisodeTags",
+                "name": "Series Episode Tags",
+                "description": "Choose the tags that new episodes of a series "
+                "start with (#12196).",
+            },
+        )
+
+    def test_a_flag_default_it_cannot_read_counts_as_off(self):
+        defaults = FLAG_DEFAULTS.replace(
+            "return false;", "return _canaryDefault(flag);"
+        )
+        off = self.notes.parse_off_features(FLAG_MODEL, defaults)
+        self.assertIn("playbackCanary", [feature["flag"] for feature in off])
+
+    def test_unreadable_flag_files_stop_generation(self):
+        for model, defaults in [
+            ("", FLAG_DEFAULTS),
+            (FLAG_MODEL, ""),
+            (FLAG_MODEL, FLAG_DEFAULTS.replace("case FeatureFlag.songCatalog:", "")),
+        ]:
+            with self.subTest(model=len(model), defaults=len(defaults)):
+                with self.assertRaisesRegex(ValueError, "feature-flag defaults"):
+                    self.notes.parse_off_features(model, defaults)
+
+    def test_the_apps_own_flag_files_are_readable(self):
+        # Fails when someone reshapes the Dart files the release reads, instead
+        # of letting the next release stop on it.
+        off = self.notes.parse_off_features(
+            (REPO / self.notes.FLAG_MODEL).read_text(),
+            (REPO / self.notes.FLAG_DEFAULTS).read_text(),
+        )
+        for feature in off:
+            self.assertTrue(feature["name"] and feature["description"], feature)
+
+    def test_generation_marks_changes_behind_a_switched_off_feature(self):
+        # Divine 1.0.52's App Store notes offered the episode tags of a series,
+        # which shipped switched off: the model only saw the commit title.
+        tags, series, removal = "c" * 40, "d" * 40, "e" * 40
+        inventory = [
+            {"sha": tags, "subject": "feat(series): let a series set its tags"},
+            {"sha": series, "subject": "feat(series): post into a series"},
+            {"sha": removal, "subject": "fix(series): keep the saved tags"},
+        ]
+        log = (
+            f"\0{tags}\n\ndiff --git a/a.dart b/a.dart\n--- a/a.dart\n+++ b/a.dart\n"
+            "+    if (enabled(FeatureFlag.seriesEpisodeTags)) {\n"
+            f"\0{series}\n\n+    if (enabled(FeatureFlag.videoSeries)) {{\n"
+            f"\0{removal}\n\n-    if (enabled(FeatureFlag.seriesEpisodeTags)) {{\n"
+        )
+        with (
+            patch.object(
+                self.notes, "_git", side_effect=lambda *args: flag_source(args) or log
+            ) as git,
+            patch.object(self.notes, "source_inventory", return_value=inventory),
+            patch.object(
+                self.notes,
+                "model_json",
+                return_value={"google_play": self.bundle["google_play"]},
+            ) as model,
+        ):
+            self.notes._generate(
+                "android", "b" * 40, self.bundle["baseline"], [],
+                {"RELEASE_NOTES_LUNAROUTE_API_KEY": "lr_synthetic"},
+            )
+        git.assert_any_call("show", f"{'b' * 40}:{self.notes.FLAG_DEFAULTS}")
+        _, instructions, context, _ = model.call_args.args
+        self.assertEqual(
+            context["changes"],
+            [inventory[0] | {"off_features": ["seriesEpisodeTags"]}, *inventory[1:]],
+        )
+        self.assertIn(
+            "Series Episode Tags", [f["name"] for f in context["off_features"]]
+        )
+        self.assertIn("off_features", instructions)
 
     def test_testflight_covers_both_betas_since_the_shipped_version(self):
         shipped_sha, first_beta_sha, candidate_sha = "a" * 40, "b" * 40, "c" * 40
@@ -399,10 +548,13 @@ class ReleaseNotesTests(unittest.TestCase):
                 self.notes,
                 "_git",
                 side_effect=[
+                    FLAG_MODEL,
+                    FLAG_DEFAULTS,
                     "mobile/lib/editor.dart\nmobile/lib/camera.dart\n",
                     "\n".join(f"{entry['sha']}\t{entry['subject']}" for entry in subjects),
                     "mobile/lib/editor.dart\n",
                     "mobile/lib/camera.dart\n",
+                    "",
                 ],
             ) as git,
             patch.object(self.notes, "model_json", return_value=generated) as model,
@@ -457,6 +609,9 @@ class ReleaseNotesTests(unittest.TestCase):
         bad[1]["text"] = "x" * 501
         inventory = [{"sha": "c" * 40, "subject": "fix(search): load results together"}]
         with (
+            patch.object(
+                self.notes, "_git", side_effect=lambda *args: flag_source(args) or ""
+            ),
             patch.object(self.notes, "source_inventory", return_value=inventory),
             patch.object(
                 self.notes,

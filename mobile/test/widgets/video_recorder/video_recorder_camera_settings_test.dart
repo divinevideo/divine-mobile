@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_camera/divine_camera.dart'
     show
@@ -92,6 +94,7 @@ void main() {
       bool isOpen = true,
       CameraPictureSettings settings = const CameraPictureSettings(),
       CameraPictureCapabilities capabilities = _allCapabilities,
+      bool showGridLines = true,
       bool isLevelSupported = false,
       bool showLevel = false,
       List<CameraAudioInput> audioInputs = const [],
@@ -111,6 +114,7 @@ void main() {
           isCameraSettingsOpen: isOpen,
           pictureSettings: settings,
           pictureCapabilities: capabilities,
+          showGridLines: showGridLines,
           isLevelSupported: isLevelSupported,
           showLevel: showLevel,
           audioInputs: audioInputs,
@@ -394,6 +398,72 @@ void main() {
         );
       });
 
+      for (final mode in [
+        VideoRecorderMode.capture,
+        VideoRecorderMode.sixtySeconds,
+        VideoRecorderMode.stopMotion,
+      ]) {
+        testWidgets('offers the grid in ${mode.name} mode', (tester) async {
+          await tester.pumpWidget(buildWidget(recorderMode: mode));
+          await tester.pumpAndSettle();
+
+          expect(
+            find.text(l10n.videoRecorderCameraSettingsGridLabel),
+            findsOneWidget,
+          );
+        });
+      }
+
+      testWidgets('leaves the grid out of a mode without one', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            recorderMode: VideoRecorderMode.together,
+            isLevelSupported: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(l10n.videoRecorderCameraSettingsGridLabel),
+          findsNothing,
+        );
+        expect(
+          find.text(l10n.videoRecorderCameraSettingsLevelLabel),
+          findsOneWidget,
+        );
+      });
+
+      // The Maestro flows find the switch by this identifier and read its
+      // state from the same node.
+      for (final isOn in [true, false]) {
+        testWidgets('announces the grid as ${isOn ? 'on' : 'off'}', (
+          tester,
+        ) async {
+          final handle = tester.ensureSemantics();
+          await tester.pumpWidget(buildWidget(showGridLines: isOn));
+          await tester.pumpAndSettle();
+
+          final data = tester
+              .getSemantics(
+                find.bySemanticsIdentifier(
+                  SemanticIds.cameraSettingsGridSwitch,
+                ),
+              )
+              .getSemanticsData();
+          expect(data.identifier, SemanticIds.cameraSettingsGridSwitch);
+          expect(
+            data.label,
+            contains(l10n.videoRecorderCameraSettingsGridLabel),
+          );
+          expect(
+            data.flagsCollection.isToggled,
+            isOn ? Tristate.isTrue : Tristate.isFalse,
+          );
+
+          handle.dispose();
+        });
+      }
+
       testWidgets('offers the level where the device can show it', (
         tester,
       ) async {
@@ -630,9 +700,11 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(
-          find.text(l10n.videoRecorderCameraSettingsWhiteBalanceLockLabel),
+        final lock = find.text(
+          l10n.videoRecorderCameraSettingsWhiteBalanceLockLabel,
         );
+        await scrollUntilTappable(tester, lock, 100);
+        await tester.tap(lock);
         await tester.pump();
 
         verifyNever(() => recorderBloc.add(any()));
@@ -661,14 +733,42 @@ void main() {
           isTrue,
         );
 
-        await tester.tap(
-          find.text(l10n.videoRecorderCameraSettingsWhiteBalanceLockLabel),
+        final lock = find.text(
+          l10n.videoRecorderCameraSettingsWhiteBalanceLockLabel,
         );
+        await scrollUntilTappable(tester, lock, 100);
+        await tester.tap(lock);
         await tester.pump();
 
         expect(appliedSettings(), [
           const CameraPictureSettings(isWhiteBalanceLocked: true),
         ]);
+      });
+
+      testWidgets('the grid switch toggles the grid', (tester) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text(l10n.videoRecorderCameraSettingsGridLabel));
+        await tester.pump();
+
+        verify(
+          () => recorderBloc.add(const VideoRecorderGridLinesToggled()),
+        ).called(1);
+      });
+
+      testWidgets('reset is offered once the grid is off', (tester) async {
+        await tester.pumpWidget(buildWidget(showGridLines: false));
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.bySemanticsLabel(l10n.videoRecorderCameraSettingsResetLabel),
+        );
+        await tester.pump();
+
+        verify(
+          () => recorderBloc.add(const VideoRecorderCameraSettingsReset()),
+        ).called(1);
       });
 
       testWidgets('the level switch turns the level on', (tester) async {
@@ -790,7 +890,9 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text(l10n.videoRecorderWhiteBalanceDaylight));
+        final daylight = find.text(l10n.videoRecorderWhiteBalanceDaylight);
+        await scrollUntilTappable(tester, daylight, 100);
+        await tester.tap(daylight);
         await tester.pump();
 
         expect(appliedSettings(), [
@@ -804,7 +906,9 @@ void main() {
         await tester.pumpWidget(buildWidget());
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text(l10n.videoRecorderWhiteBalanceAuto));
+        final auto = find.text(l10n.videoRecorderWhiteBalanceAuto);
+        await scrollUntilTappable(tester, auto, 100);
+        await tester.tap(auto);
         await tester.pump();
 
         verifyNever(() => recorderBloc.add(any()));

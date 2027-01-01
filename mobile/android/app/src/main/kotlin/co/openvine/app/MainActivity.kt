@@ -34,12 +34,14 @@ import co.openvine.app.videoeffects.CctvVideoEffect
 import co.openvine.app.videoeffects.ChalkboardVideoEffect
 import co.openvine.app.videoeffects.ColorSplashVideoEffect
 import co.openvine.app.videoeffects.ComicVideoEffect
+import co.openvine.app.videoeffects.ConfettiCannonVideoEffect
 import co.openvine.app.videoeffects.CrossStitchVideoEffect
 import co.openvine.app.videoeffects.DayNightVideoEffect
 import co.openvine.app.videoeffects.DeepFriedVideoEffect
 import co.openvine.app.videoeffects.DigitalRainVideoEffect
 import co.openvine.app.videoeffects.DiscoVideoEffect
 import co.openvine.app.videoeffects.DivineClipTransitions
+import co.openvine.app.videoeffects.DoodleNotebookVideoEffect
 import co.openvine.app.videoeffects.DropsVideoEffect
 import co.openvine.app.videoeffects.EchoVideoEffect
 import co.openvine.app.videoeffects.EffectShapeMasks
@@ -47,6 +49,7 @@ import co.openvine.app.videoeffects.EightBitVideoEffect
 import co.openvine.app.videoeffects.EmbossVideoEffect
 import co.openvine.app.videoeffects.EmojiMosaicVideoEffect
 import co.openvine.app.videoeffects.EmojiRainVideoEffect
+import co.openvine.app.videoeffects.EndlessZoomVideoEffect
 import co.openvine.app.videoeffects.FilmBurnVideoEffect
 import co.openvine.app.videoeffects.FirelightVideoEffect
 import co.openvine.app.videoeffects.FisheyeVideoEffect
@@ -59,6 +62,7 @@ import co.openvine.app.videoeffects.FunhouseMirrorVideoEffect
 import co.openvine.app.videoeffects.GhostsVideoEffect
 import co.openvine.app.videoeffects.HandheldSwayVideoEffect
 import co.openvine.app.videoeffects.HandheldVideoEffect
+import co.openvine.app.videoeffects.HeartBokehVideoEffect
 import co.openvine.app.videoeffects.HeartbeatVideoEffect
 import co.openvine.app.videoeffects.HeatHazeVideoEffect
 import co.openvine.app.videoeffects.HologramVideoEffect
@@ -97,6 +101,8 @@ import co.openvine.app.videoeffects.RobotVisionVideoEffect
 import co.openvine.app.videoeffects.SandDrawingVideoEffect
 import co.openvine.app.videoeffects.SandstormVideoEffect
 import co.openvine.app.videoeffects.ScratchArtVideoEffect
+import co.openvine.app.videoeffects.ShaderEffectCheckChannel
+import co.openvine.app.videoeffects.ShaderFileVideoEffect
 import co.openvine.app.videoeffects.ShatteredGlassVideoEffect
 import co.openvine.app.videoeffects.SlowZoomVideoEffect
 import co.openvine.app.videoeffects.SnowCoverVideoEffect
@@ -120,6 +126,7 @@ import co.openvine.app.videoeffects.VinylVideoEffect
 import co.openvine.app.videoeffects.WebcamVideoEffect
 import co.openvine.app.videoeffects.WindowLightVideoEffect
 import co.openvine.app.videoeffects.XRayVideoEffect
+import co.openvine.app.videoeffects.ZoetropeVideoEffect
 import co.openvine.app.videoeffects.ZoomBlurVideoEffect
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -182,6 +189,8 @@ class MainActivity : FlutterFragmentActivity() {
     // Nostr bridge per-frame origin attestation plugin (#4105)
     private var nostrBridgeAttestationPlugin: NostrBridgeAttestationPlugin? = null
 
+    private var shaderEffectCheckChannel: ShaderEffectCheckChannel? = null
+
     // Google Play in-app updates, resumed in onResume.
     private var playAppUpdatePlugin: PlayAppUpdatePlugin? = null
 
@@ -235,6 +244,10 @@ class MainActivity : FlutterFragmentActivity() {
 
         // Library backups, streamed to and from the document the user picks (#11841).
         flutterEngine.plugins.add(LibraryBackupFilesPlugin())
+
+        // Tries a shader effect out before the editor offers it (#12856).
+        shaderEffectCheckChannel =
+            ShaderEffectCheckChannel(flutterEngine.dartExecutor.binaryMessenger)
 
         // Hands a video to Instagram's story composer.
         flutterEngine.plugins.add(InstagramStorySharePlugin())
@@ -315,6 +328,7 @@ class MainActivity : FlutterFragmentActivity() {
         BricksVideoEffect.register()
         IntroOutroVideoEffect.register()
         LookVideoEffect.register(applicationContext.assets)
+        ShaderFileVideoEffect.register()
         ColorSplashVideoEffect.register()
         StylizedLookVideoEffect.register()
         RainbowCycleVideoEffect.register()
@@ -352,6 +366,11 @@ class MainActivity : FlutterFragmentActivity() {
         SnowCoverVideoEffect.register()
         SparklerVideoEffect.register()
         GhostsVideoEffect.register()
+        EndlessZoomVideoEffect.register()
+        ZoetropeVideoEffect.register()
+        DoodleNotebookVideoEffect.register()
+        HeartBokehVideoEffect.register()
+        ConfettiCannonVideoEffect.register()
         DivineClipTransitions.register()
 
         // Set up Nostr bridge frame attestation channel. Must run after
@@ -541,6 +560,8 @@ class MainActivity : FlutterFragmentActivity() {
         nostrSignerPlugin = null
         nostrBridgeAttestationPlugin = null
         playAppUpdatePlugin = null
+        shaderEffectCheckChannel?.dispose()
+        shaderEffectCheckChannel = null
         // Unregister callback when activity is destroyed
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backCallback != null) {
             onBackInvokedDispatcher.unregisterOnBackInvokedCallback(backCallback!!)

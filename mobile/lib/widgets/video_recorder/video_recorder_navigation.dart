@@ -17,10 +17,10 @@ import 'package:openvine/collab_room/call/collab_room_call_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
-import 'package:openvine/observability/editor_ready_trace.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/providers/recorder_start_frame_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/providers/video_reply_context_provider.dart';
@@ -30,6 +30,8 @@ import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
 import 'package:openvine/utils/await_push_transition.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/recorder_editor_flight/recorder_clip_origin.dart';
+import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_opening.dart';
 import 'package:openvine/widgets/video_recorder/remote_record_pause.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -111,12 +113,17 @@ Future<void> openVideoEditorFromRecorder(
   // handles the event within this tap's microtasks, before the next tap is
   // delivered.
   if (bloc.isClosed || bloc.state.editorNavigationInProgress) return;
-  // Started at the tap, so the editor's `editor_ready` trace also covers the
+  // Made at the tap, so the editor's `editor_ready` trace also covers the
   // awaits below.
-  final openRequest = EditorOpenRequest();
+  final opening = RecorderEditorOpening(
+    firstClip: bloc.state.recorderMode.hasVideoEditor
+        ? ref.read(clipManagerProvider).firstClipOrNull
+        : null,
+    startFrame: ref.read(recorderStartFrameProvider),
+  );
   bloc.add(const VideoRecorderEditorNavigationStarted());
   try {
-    await _openVideoEditorFromRecorder(context, ref, bloc, openRequest);
+    await _openVideoEditorFromRecorder(context, ref, bloc, opening);
   } finally {
     bloc.addIfOpen(const VideoRecorderEditorNavigationEnded());
   }
@@ -126,7 +133,7 @@ Future<void> _openVideoEditorFromRecorder(
   BuildContext context,
   WidgetRef ref,
   VideoRecorderBloc bloc,
-  EditorOpenRequest openRequest,
+  RecorderEditorOpening opening,
 ) async {
   if (!await _ensureAuthenticatedForRecorderExit(context, ref)) return;
   if (!context.mounted) return;
@@ -189,8 +196,11 @@ Future<void> _openVideoEditorFromRecorder(
   if (bloc.isClosed) return;
   bloc.add(const VideoRecorderRecordingLockedForNavigation());
 
+  if (opening.firstClip != null) {
+    opening.origin = RecorderClipOrigin.find(context);
+  }
   final navigation = recorderMode.hasVideoEditor
-      ? VideoEditorRouteData($extra: openRequest).push<void>(context)
+      ? VideoEditorRouteData($extra: opening).push<void>(context)
       : const VideoMetadataRouteData().push<void>(context);
 
   // A route popped during its entrance animation never covers the recorder, so
@@ -248,7 +258,9 @@ Future<void> openRecorderLibrary(BuildContext context, WidgetRef ref) async {
     type: clipTypeFilter.queryValue,
   ).push<void>(context);
 
-  await awaitPushTransition(context);
+  // A library closed during its entrance animation never covers the recorder;
+  // see [_openVideoEditorFromRecorder].
+  await Future.any<void>([awaitPushTransition(context), navigation]);
   if (bloc.isClosed) return;
   await _pauseCameraForNavigation(bloc);
   await ref.read(audioSessionServiceProvider).resetAudioSession();

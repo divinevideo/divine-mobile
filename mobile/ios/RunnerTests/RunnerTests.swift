@@ -2473,19 +2473,21 @@ final class DivineVideoPlayerPlaybackEndTests: XCTestCase {
     let manager = try XCTUnwrap(
       Mirror(reflecting: instance).descendant("audioOverlayManager") as? AudioOverlayManager
     )
-    let entries = try XCTUnwrap(
-      Mirror(reflecting: manager).descendant("overlays") as? [AudioOverlayEntry]
+    let tracks = try XCTUnwrap(
+      Mirror(reflecting: manager).descendant("tracks") as? [AudioOverlayTrack]
     )
-    let overlay = try XCTUnwrap(entries.first?.player)
+    let track = try XCTUnwrap(tracks.first)
+    // Its two players take turns, as it sounds on through the loop.
+    func overlayRate() -> Float { track.entries.map(\.player.rate).max() ?? 0 }
     let video = try playLooping()
     try pollUntil("the real audio overlay clock is playing") {
-      overlay.rate > 0 && overlay.currentTime().seconds > 0.02
+      track.entries.contains { $0.player.rate > 0 && $0.player.currentTime().seconds > 0.02 }
     }
 
     _ = try invoke("setLooping", ["looping": false])
-    XCTAssertEqual(overlay.rate, 0, "the overlay must pause with the rebuilding picture")
+    XCTAssertEqual(overlayRate(), 0, "the overlay must pause with the rebuilding picture")
     _ = try invoke("setPlaybackSpeed", ["speed": 2.0])
-    XCTAssertEqual(overlay.rate, 0, "a pending speed change must not restart the overlay")
+    XCTAssertEqual(overlayRate(), 0, "a pending speed change must not restart the overlay")
     let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
     let sought = expectation(description: "the winning seek answers after restoring transport")
     var videoRateWhenAnswered: Float = 0
@@ -2494,7 +2496,7 @@ final class DivineVideoPlayerPlaybackEndTests: XCTestCase {
       methodName: "seekTo", arguments: ["positionMs": 400]
     ))) { _ in
       videoRateWhenAnswered = video.rate
-      overlayRateWhenAnswered = overlay.rate
+      overlayRateWhenAnswered = overlayRate()
       sought.fulfill()
     }
     wait(for: [sought], timeout: Self.mediaTimeout)
@@ -4114,7 +4116,7 @@ final class ShaderVideoEffectTests: XCTestCase {
     // their kernel to the Android shader's source instead.
     for style in IntroOutroVideoEffect.Style.allCases
     where ![
-      .eyes, .ink, .zipper, .burn, .fog, .wiper, .scratchCard, .balloons, .clouds,
+      .eyes, .ink, .zipper, .burn, .fog, .wiper, .scratchCard, .balloons, .clouds, .petals,
     ].contains(style) {
       let shapes: [Double] = style == .circle ? [0, 1, 2, 3, 4, 5] : [0]
       let moments = style == .countdown ? countdownCases : style == .tv ? tvCases : cases
@@ -6163,6 +6165,62 @@ final class ShaderVideoEffectTests: XCTestCase {
     XCTAssertEqual(SparklerVideoEffect.readFigure(["figure": 9]), 2)
   }
 
+  func testEndlessZoomFliesAsTheKotlinOneDoes() throws {
+    // Worked out independently of both; the Kotlin test pins the same numbers.
+    XCTAssertEqual(ZoomFlight(params: [:]).at(1_000_000), 0.3174603, accuracy: 1e-6)
+    let fast: [String: Any] = ["speed": 1.7, "durationUs": 5_000_000]
+    XCTAssertEqual(ZoomFlight(params: fast).at(4_000_000), 0.4, accuracy: 1e-9)
+    let out = ZoomFlight(params: fast.merging(["direction": -1]) { $1 })
+    XCTAssertEqual(out.at(4_000_000), 0.6, accuracy: 1e-9)
+    XCTAssertEqual(out.at(0), 0)
+    XCTAssertEqual(out.at(5_000_000), 0, "It ends where it began")
+    let slow = ZoomFlight(params: ["speed": 0.1, "durationUs": 1_000_000])
+    XCTAssertEqual(slow.at(250_000), 0.25, accuracy: 1e-9, "At least one step")
+    XCTAssertEqual(ZoomFlight(params: ["speed": 0]).at(1_300_000), 0)
+    // A print moved into a corner still lies inside the picture.
+    let corner = EndlessZoomVideoEffect(params: ["intensity": 1, "centerX": 0, "centerY": 1])
+    let values = try XCTUnwrap(corner.values(effectTimeUs: 0))
+    for (value, expected) in zip(values, [1, 0.6, 0, 0, 0.3, 0.7]) {
+      XCTAssertEqual(value, expected, accuracy: 1e-9)
+    }
+  }
+
+  func testZoetropeTurnsAsTheKotlinOneDoes() {
+    // Worked out independently of both; the Kotlin test pins the same numbers.
+    XCTAssertEqual(DrumTurn(params: [:]).at(1_000_000), -0.9973310, accuracy: 1e-6)
+    let left = DrumTurn(params: ["speed": 1.5, "direction": -1, "durationUs": 5_000_000])
+    XCTAssertEqual(left.at(4_000_000), 6.0318579, accuracy: 1e-6)
+    let slow = DrumTurn(params: ["speed": 0.1, "durationUs": 1_000_000])
+    XCTAssertEqual(slow.at(500_000), -.pi / 10, accuracy: 1e-9, "At least one picture")
+    XCTAssertEqual(DrumTurn(params: ["speed": 0]).at(1_300_000), 0)
+  }
+
+  func testConfettiCannonFiresAsTheKotlinOneDoes() {
+    func check(
+      _ shown: (ages: [Double], lives: [Double], number: Int), _ ages: [Double],
+      _ lives: [Double], _ number: Int
+    ) {
+      for k in 0..<2 {
+        XCTAssertEqual(shown.ages[k], ages[k], accuracy: 1e-9)
+        XCTAssertEqual(shown.lives[k], lives[k], accuracy: 1e-9)
+      }
+      XCTAssertEqual(shown.number, number)
+    }
+    let shots = ConfettiShots(params: [:])
+    check(shots.at(1_000_000), [1, -1], [4, 0], 0)
+    check(shots.at(4_000_000), [0.85, 4], [3.15, 4], 1)
+    let short = ConfettiShots(params: ["durationUs": 1_000_000])
+    check(short.at(900_000), [0.9, -1], [1, 0], 0)
+    let beats = ConfettiShots(params: ["beatsUs": [3_000_000, 500_000], "durationUs": 4_000_000])
+    check(beats.at(400_000), [-1, -1], [0, 0], -1)
+    check(beats.at(3_200_000), [0.2, 2.7], [1, 3.5], 1)
+    // The notebook is drawn anew eight times a second.
+    XCTAssertEqual(DoodleNotebookVideoEffect.stroke(124_999), 0)
+    XCTAssertEqual(DoodleNotebookVideoEffect.stroke(125_000), 1)
+    XCTAssertEqual(DoodleNotebookVideoEffect.stroke(2_000_000), 0)
+    XCTAssertEqual(DoodleNotebookVideoEffect.stroke(-1), 15)
+  }
+
   func testCubeMovesAsTheKotlinOneDoes() {
     // Worked out independently of both; the Kotlin test pins the same numbers.
     func check(_ at: (turn: Double, tip: Double, back: Double), _ expected: [Double]) {
@@ -6403,6 +6461,11 @@ final class ShaderVideoEffectTests: XCTestCase {
       SnowCoverVideoEffect(params: ["intensity": 0]),
       SparklerVideoEffect(params: ["intensity": 0]),
       GhostsVideoEffect(params: ["intensity": 0]),
+      EndlessZoomVideoEffect(params: ["intensity": 0]),
+      ZoetropeVideoEffect(params: ["intensity": 0]),
+      DoodleNotebookVideoEffect(params: ["intensity": 0]),
+      HeartBokehVideoEffect(params: ["intensity": 0]),
+      ConfettiCannonVideoEffect(params: ["intensity": 0]),
     ]
     for effect in effects {
       let output = effect.render(frame, history: [], timeUs: 0, effectTimeUs: 1_000_000)
@@ -11330,34 +11393,10 @@ final class LookVideoEffectTests: XCTestCase {
   }
 
   func testReadsATableAsTheGeneratorLaysItOut() throws {
-    // The identity: pixel (b * 33 + r, g) holds (r, g, b) / 32.
-    let width = points * points
-    var bytes = [UInt8](repeating: 255, count: width * points * 4)
     func level(_ index: Int) -> UInt8 { UInt8((Double(index) * 255 / 32).rounded()) }
-    for b in 0..<points {
-      for g in 0..<points {
-        for r in 0..<points {
-          let i = (g * width + b * points + r) * 4
-          bytes[i] = level(r)
-          bytes[i + 1] = level(g)
-          bytes[i + 2] = level(b)
-        }
-      }
-    }
-    let image = try XCTUnwrap(
-      CGImage(
-        width: width, height: points, bitsPerComponent: 8, bitsPerPixel: 32,
-        bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
-        provider: CGDataProvider(data: Data(bytes) as CFData)!, decode: nil,
-        shouldInterpolate: false, intent: .defaultIntent))
-    let url = FileManager.default.temporaryDirectory
-      .appendingPathComponent("identity_look_\(UUID().uuidString).png")
+    // The identity: pixel (b * 33 + r, g) holds (r, g, b) / 32.
+    let url = try writeTable { r, g, b in [level(r), level(g), level(b)] }
     defer { try? FileManager.default.removeItem(at: url) }
-    let destination = try XCTUnwrap(
-      CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil))
-    CGImageDestinationAddImage(destination, image, nil)
-    XCTAssertTrue(CGImageDestinationFinalize(destination))
 
     let cube = try XCTUnwrap(LookVideoEffect.cubeData(fromTableAt: url))
     let table: [Float] = cube.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
@@ -11435,6 +11474,91 @@ final class LookVideoEffectTests: XCTestCase {
     XCTAssertTrue(output === frame)
   }
 
+  func testDrawsALookFromATableFile() throws {
+    let url = try writeTable { r, g, b in
+      [r, g, b].map { UInt8(((1 - Double($0) / 32) * 255).rounded()) }
+    }
+    defer { try? FileManager.default.removeItem(at: url) }
+
+    let half = try draw(["tablePath": url.path, "intensity": 0.5])
+    let full = try draw(["tablePath": url.path, "intensity": 1])
+    // The frame is 0.2, 0.5, 0.7, and the table inverts it.
+    for (channel, expected) in [0.8, 0.5, 0.3].enumerated() {
+      XCTAssertEqual(Double(full[channel]), expected, accuracy: 0.003)
+    }
+    XCTAssertEqual(Double(half[0]), 0.5, accuracy: 0.003)
+  }
+
+  func testLeavesTheFrameAloneWithoutAReadableTableFile() throws {
+    let missing = FileManager.default.temporaryDirectory
+      .appendingPathComponent("missing_look_\(UUID().uuidString).png")
+    for params in [["intensity": 1.0], ["intensity": 1.0, "tablePath": missing.path]] {
+      let drawn = try draw(params)
+      for (channel, expected) in [0.2, 0.5, 0.7].enumerated() {
+        XCTAssertEqual(Double(drawn[channel]), expected, accuracy: 0.001)
+      }
+    }
+  }
+
+  func testKeepsOnlyTheTableFilesUsedLast() throws {
+    let urls = try (0..<3).map { level in try writeTable { _, _, _ in [UInt8(level), 0, 0] } }
+    defer { urls.forEach { try? FileManager.default.removeItem(at: $0) } }
+    let cache = LookTableFileCache(capacity: 2)
+
+    XCTAssertNotNil(cache.cube(at: urls[0].path))
+    XCTAssertNotNil(cache.cube(at: urls[1].path))
+    XCTAssertNotNil(cache.cube(at: urls[0].path))
+    XCTAssertNotNil(cache.cube(at: urls[2].path))
+
+    XCTAssertEqual(cache.paths, [urls[0].path, urls[2].path])
+  }
+
+  /// The colour a look from a table file, with `params`, draws a frame of
+  /// 0.2, 0.5, 0.7 in.
+  private func draw(_ params: [String: Any]) throws -> [Float] {
+    let frame = CIImage(color: CIColor(red: 0.2, green: 0.5, blue: 0.7))
+      .cropped(to: CGRect(x: 0, y: 0, width: 4, height: 4))
+    let output = LookVideoEffect(tableFileParams: params)
+      .render(frame, history: [], timeUs: 0, effectTimeUs: 0)
+    XCTAssertEqual(output.extent, frame.extent)
+    var pixel = [Float](repeating: 0, count: 4)
+    pixel.withUnsafeMutableBytes {
+      CIContext(options: [.workingColorSpace: NSNull()]).render(
+        output, toBitmap: $0.baseAddress!, rowBytes: 16,
+        bounds: CGRect(x: 1, y: 1, width: 1, height: 1), format: .RGBAf, colorSpace: nil)
+    }
+    return pixel
+  }
+
+  /// Writes the table that maps each point's red, green and blue index to
+  /// `color`, laid out as the generator lays it out, and returns its file.
+  private func writeTable(_ color: (Int, Int, Int) -> [UInt8]) throws -> URL {
+    let width = points * points
+    var bytes = [UInt8](repeating: 255, count: width * points * 4)
+    for b in 0..<points {
+      for g in 0..<points {
+        for r in 0..<points {
+          let i = (g * width + b * points + r) * 4
+          for (channel, value) in color(r, g, b).enumerated() { bytes[i + channel] = value }
+        }
+      }
+    }
+    let image = try XCTUnwrap(
+      CGImage(
+        width: width, height: points, bitsPerComponent: 8, bitsPerPixel: 32,
+        bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+        provider: CGDataProvider(data: Data(bytes) as CFData)!, decode: nil,
+        shouldInterpolate: false, intent: .defaultIntent))
+    let url = FileManager.default.temporaryDirectory
+      .appendingPathComponent("look_table_\(UUID().uuidString).png")
+    let destination = try XCTUnwrap(
+      CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil))
+    CGImageDestinationAddImage(destination, image, nil)
+    XCTAssertTrue(CGImageDestinationFinalize(destination))
+    return url
+  }
+
   /// `color` looked up in `table`, `CIColorCube` data with red changing
   /// fastest: red and green interpolated within the two nearest blue slices,
   /// then blue between them, as the Android shader does.
@@ -11454,6 +11578,238 @@ final class LookVideoEffectTests: XCTestCase {
       for k in 0..<3 { out[k] += wr * wg * wb * Double(table[index + k]) }
     }
     return out
+  }
+}
+
+/// The shader effects the effect catalog loads: drawn from a text in a file,
+/// which must never stop a preview or an export, whatever it holds.
+final class ShaderFileVideoEffectTests: XCTestCase {
+  private let size = 40
+  private let gray = 0.4
+  private var file: URL!
+
+  override func setUp() {
+    super.setUp()
+    file = FileManager.default.temporaryDirectory
+      .appendingPathComponent("shader_file_\(UUID().uuidString).metal")
+  }
+
+  override func tearDown() {
+    try? FileManager.default.removeItem(at: file)
+    super.tearDown()
+  }
+
+  func testIsDrawnUnderTheIdTheEditorHandsItOver() {
+    // `shaderFileRendererId` in the Dart model.
+    XCTAssertEqual(ShaderFileVideoEffect.id, "divine.shaderFile")
+  }
+
+  func testDrawsWhatTheTextInTheFileSays() throws {
+    // The left half in the tint, the lower quarter of the rest darker, and
+    // nothing above the middle: y runs up.
+    let effect = try effect(
+      """
+      const float LOW = 0.25;
+      vec3 shade(vec2 p) { return p.y < LOW * uSize.y ? tap(p) * pSize : tap(p); }
+      vec3 effect(vec2 p) { return p.x < uCenter.x ? pTint : shade(p); }
+      """,
+      [
+        "centerX": 0.5,
+        "shaderInputs": [
+          ["name": "pSize", "values": [0.5]],
+          ["name": "pTint", "values": [1.0, 0.0, 0.25]],
+        ],
+      ])
+
+    let drawn = draw(effect)
+
+    assertColor(drawn, x: 10, up: 20, [1, 0, 0.25])
+    assertColor(drawn, x: 30, up: 5, [gray / 2, gray / 2, gray / 2])
+    assertColor(drawn, x: 30, up: 35, [gray, gray, gray])
+  }
+
+  func testKnowsHowStrongItIsAndHowLongItRuns() throws {
+    let effect = try effect(
+      "vec3 effect(vec2 p) { return vec3(uIntensity, mod(uTime, 2.0) / 2.0, 0.0); }",
+      ["intensity": 0.6])
+
+    assertColor(draw(effect, at: 3_000_000), x: 20, up: 20, [0.6, 0.5, 0])
+  }
+
+  func testLeavesTheFrameAloneAtNoIntensity() throws {
+    let effect = try effect(
+      "vec3 effect(vec2 p) { return vec3(1.0, 0.0, 0.0); }", ["intensity": 0.0])
+
+    assertColor(draw(effect), x: 20, up: 20, [gray, gray, gray])
+  }
+
+  func testLeavesTheFrameAloneWhenItsTextCannotBeDrawn() throws {
+    for text in ["", "vec3 effect(vec2 p) { return undeclared; }", "not a shader"] {
+      let effect = try effect(text)
+      XCTAssertNil(effect.text, text)
+      assertColor(draw(effect), x: 20, up: 20, [gray, gray, gray])
+    }
+    for params: [String: Any] in [[:], ["shaderPath": "/no/such/file.metal"]] {
+      let effect = ShaderFileVideoEffect(params: params)
+      XCTAssertNil(effect.text)
+      assertColor(draw(effect), x: 20, up: 20, [gray, gray, gray])
+    }
+  }
+
+  func testTheCheckTimesAShaderThatCompiles() throws {
+    try "vec3 effect(vec2 p) { return tap(p).bgr; }"
+      .write(to: file, atomically: true, encoding: .utf8)
+
+    let answer = try ShaderEffectCheck.run(params: ["shaderPath": file.path, "intensity": 1.0])
+
+    XCTAssertEqual(answer["compiled"] as? Bool, true)
+    XCTAssertGreaterThan(try XCTUnwrap(answer["frameUs"] as? Int), 0)
+  }
+
+  func testTheCheckRefusesAShaderThatDoesNotCompile() throws {
+    try "vec3 effect(vec2 p) { return undeclared; }"
+      .write(to: file, atomically: true, encoding: .utf8)
+
+    let answer = try ShaderEffectCheck.run(params: ["shaderPath": file.path, "intensity": 1.0])
+
+    XCTAssertEqual(answer["compiled"] as? Bool, false)
+    XCTAssertNil(answer["frameUs"])
+    XCTAssertTrue(try XCTUnwrap(answer["reason"] as? String).contains("undeclared"))
+  }
+
+  func testTheCheckHasNoAnswerForAFileItCannotRead() {
+    XCTAssertThrowsError(
+      try ShaderEffectCheck.run(params: ["shaderPath": "/no/such/file.metal", "intensity": 1.0]))
+  }
+
+  func testRefusesAnInputWhoseNameIsMoreThanAName() {
+    let long = "p" + String(repeating: "A", count: 32)
+    for name in ["", "size", "psize", "pSize;", "pSize\n", "pSize = 1.0", long] {
+      XCTAssertThrowsError(
+        try ShaderFileInput.list([["name": name, "values": [1.0]]]), name)
+    }
+    XCTAssertNoThrow(try ShaderFileInput.list([["name": "pSize", "values": [1.0]]]))
+  }
+
+  func testTheTileShowsTheMiddleOfThePictureWithTheEffectOnIt() throws {
+    // White at the ends, which the tile cuts off; between them red over blue.
+    let picture = try writePicture(width: 100, height: 200) { context in
+      context.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
+      context.fill(CGRect(x: 0, y: 0, width: 100, height: 200))
+      context.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))
+      context.fill(CGRect(x: 0, y: 50, width: 100, height: 50))
+      context.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
+      context.fill(CGRect(x: 0, y: 100, width: 100, height: 50))
+    }
+    defer { try? FileManager.default.removeItem(at: picture) }
+    try "vec3 effect(vec2 p) { return p.x < uCenter.x ? tap(p) : tap(p).bgr; }"
+      .write(to: file, atomically: true, encoding: .utf8)
+
+    let jpeg = try ShaderEffectTile.jpeg([
+      "effect": ["shaderPath": file.path, "intensity": 1.0],
+      "picturePath": picture.path,
+    ])
+
+    let tile = try XCTUnwrap(UIImage(data: jpeg)?.cgImage)
+    XCTAssertEqual(tile.width, ShaderEffectTile.size)
+    XCTAssertEqual(tile.height, ShaderEffectTile.size)
+    let red = [1.0, 0, 0]
+    let blue = [0, 0, 1.0]
+    assertColor(tile, x: 0.25, down: 0.05, red)
+    assertColor(tile, x: 0.25, down: 0.95, blue)
+    assertColor(tile, x: 0.75, down: 0.05, blue)
+    assertColor(tile, x: 0.75, down: 0.95, red)
+  }
+
+  func testDrawsNoTileWithoutAPictureOrWithATextThatDoesNotCompile() throws {
+    let picture = try writePicture(width: 10, height: 10) { _ in }
+    defer { try? FileManager.default.removeItem(at: picture) }
+    try "vec3 effect(vec2 p) { return tap(p); }"
+      .write(to: file, atomically: true, encoding: .utf8)
+    let effect: [String: Any] = ["shaderPath": file.path, "intensity": 1.0]
+
+    XCTAssertThrowsError(
+      try ShaderEffectTile.jpeg(["effect": effect, "picturePath": "/no/such/picture.jpg"]))
+    XCTAssertNoThrow(
+      try ShaderEffectTile.jpeg(["effect": effect, "picturePath": picture.path]))
+    try "not a shader".write(to: file, atomically: true, encoding: .utf8)
+    XCTAssertThrowsError(
+      try ShaderEffectTile.jpeg(["effect": effect, "picturePath": picture.path]))
+  }
+
+  private func writePicture(
+    width: Int, height: Int, draw: (CGContext) -> Void
+  ) throws -> URL {
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    format.preferredRange = .standard
+    let size = CGSize(width: width, height: height)
+    let image = UIGraphicsImageRenderer(size: size, format: format).image { renderer in
+      // As Core Graphics draws: y runs up.
+      renderer.cgContext.translateBy(x: 0, y: size.height)
+      renderer.cgContext.scaleBy(x: 1, y: -1)
+      draw(renderer.cgContext)
+    }
+    let url = FileManager.default.temporaryDirectory
+      .appendingPathComponent("shader_tile_\(UUID().uuidString).png")
+    try XCTUnwrap(image.pngData()).write(to: url)
+    return url
+  }
+
+  /// The colour of `image` at shares of its width and height from the top left.
+  private func assertColor(
+    _ image: CGImage, x: Double, down y: Double, _ color: [Double],
+    file: StaticString = #filePath, line: UInt = #line
+  ) {
+    var pixel = [UInt8](repeating: 0, count: 4)
+    pixel.withUnsafeMutableBytes { buffer in
+      let context = CGContext(
+        data: buffer.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+        space: CGColorSpace(name: CGColorSpace.sRGB)!,
+        bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+      let width = Double(image.width)
+      let height = Double(image.height)
+      context?.draw(
+        image, in: CGRect(x: -x * width, y: -(1 - y) * height, width: width, height: height))
+    }
+    for (channel, value) in color.enumerated() {
+      XCTAssertEqual(
+        Double(pixel[channel]) / 255, value, accuracy: 0.05, file: file, line: line)
+    }
+  }
+
+  private func effect(
+    _ text: String, _ params: [String: Any] = [:]
+  ) throws -> ShaderFileVideoEffect {
+    try text.write(to: file, atomically: true, encoding: .utf8)
+    return ShaderFileVideoEffect(
+      params: ["intensity": 1.0, "shaderPath": file.path].merging(params) { $1 })
+  }
+
+  /// A gray frame with `effect` over it, as RGBA from the top row down.
+  private func draw(_ effect: ShaderFileVideoEffect, at timeUs: Int64 = 0) -> [Float] {
+    let bounds = CGRect(x: 0, y: 0, width: size, height: size)
+    let context = CIContext(options: [.workingColorSpace: NSNull()])
+    let frame = CIImage(color: CIColor(red: gray, green: gray, blue: gray)).cropped(to: bounds)
+    let output = effect.render(frame, history: [], timeUs: timeUs, effectTimeUs: timeUs)
+    var pixels = [Float](repeating: 0, count: size * size * 4)
+    pixels.withUnsafeMutableBytes {
+      context.render(
+        output, toBitmap: $0.baseAddress!, rowBytes: size * 16, bounds: bounds,
+        format: .RGBAf, colorSpace: nil)
+    }
+    return pixels
+  }
+
+  private func assertColor(
+    _ pixels: [Float], x: Int, up y: Int, _ color: [Double],
+    file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let start = ((size - 1 - y) * size + x) * 4
+    for (channel, value) in color.enumerated() {
+      XCTAssertEqual(
+        Double(pixels[start + channel]), value, accuracy: 0.01, file: file, line: line)
+    }
   }
 }
 
@@ -11633,6 +11989,29 @@ final class TimeVideoEffectsTests: XCTestCase {
     // frame, which is no movement.
     XCTAssertLessThan(furthest([grey, nil, nil]), 0.003)
     XCTAssertLessThan(furthest([]), 0.003)
+  }
+
+  func testZoetropeShowsEarlierFramesOnItsStrip() {
+    let effect = ZoetropeVideoEffect(params: ["intensity": 1, "speed": 0])
+    XCTAssertEqual(
+      effect.historyOffsetsUs, [100_000, 200_000, 300_000, 400_000, 500_000])
+    let now = image(frameColor)
+    func drawn(_ history: [CIImage?]) -> CIImage {
+      effect.render(now, history: history, timeUs: 0, effectTimeUs: 0)
+    }
+    let start = drawn([])
+    func change(_ history: [CIImage?]) -> Double {
+      let difference = drawn(history).applyingFilter(
+        "CIDifferenceBlendMode", parameters: [kCIInputBackgroundImageKey: start])
+      return worst(difference) { _, _ in [0, 0, 0] }
+    }
+    // A clip that has not played far enough back shows the current frame.
+    XCTAssertLessThan(change([nil, nil, nil, nil, nil]), 0.003)
+    XCTAssertGreaterThan(worst(start, frameColor), 0.2, "The drum covers the picture")
+    // The two pictures beside the current one are in view on the strip.
+    let white = image { _, _ in [1, 1, 1] }
+    XCTAssertGreaterThan(change([white, nil, nil, nil, nil]), 0.2)
+    XCTAssertGreaterThan(change([nil, white, nil, nil, nil]), 0.2)
   }
 
   func testEarlierFramesTheClipHasNotReachedAreTheCurrentOneOrTheNextNewerOne() {
@@ -12608,10 +12987,16 @@ final class MetalPreviewEffectTests: XCTestCase {
   func testEveryEffectLooksTheSameDrawnSmaller() throws {
     let ids = VideoFrameEffects.registeredIds.sorted()
     XCTAssertGreaterThan(ids.count, 40, "The app registered its effects")
-    // Effects that need more than an intensity to draw: an emoji's picture,
-    // and a strike or hit shortly before 1.5 s.
+    let shader = FileManager.default.temporaryDirectory
+      .appendingPathComponent("drawn_smaller_\(UUID().uuidString).metal")
+    defer { try? FileManager.default.removeItem(at: shader) }
+    try "vec3 effect(vec2 p) { return tap(p + 24.0 * sin(p.yx / 60.0)).brg; }"
+      .write(to: shader, atomically: true, encoding: .utf8)
+    // Effects that need more than an intensity to draw: an emoji's picture, a
+    // loaded effect's shader, and a strike or hit shortly before 1.5 s.
     let params: [String: Any] = [
       "intensity": 1.0, "emoji": ["text": "🍕", "image": emojiPng()],
+      "shaderPath": shader.path,
       "strikesUs": [1_400_000],
       "bolts": [Double](repeating: 0.5, count: LightningStrikes.boltValues),
     ]

@@ -339,6 +339,14 @@ class SupporterCubit extends Cubit<SupporterState> {
     }
   }
 
+  /// Recheck time-limited access when acting on an unlocked control.
+  /// Crossing the expiry date alone produces no repository event.
+  bool checkSupporterAccess() {
+    if (state.isSupporter) return true;
+    _emit(state.copyWith(entitlement: SupporterEntitlement.inactive));
+    return false;
+  }
+
   /// Dismiss the current failure banner.
   void dismissError() {
     _emit(state.copyWith(clearFailure: true));

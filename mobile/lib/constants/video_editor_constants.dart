@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:divine_camera/divine_camera.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/services.dart';
@@ -152,6 +154,10 @@ class VideoEditorConstants {
   /// placed the cuts or every [seriesPartDuration] by default.
   static const seriesMaxDuration = Duration(seconds: 60);
 
+  /// How much longer than its episodes the one video of a published series
+  /// may become in the editor, for a clip or still added to it.
+  static const seriesVideoEditHeadroom = Duration(minutes: 1);
+
   /// How often a 60s recording is cut by default: a full minute makes ten
   /// parts of the same length, where cutting at [maxDuration] would leave a
   /// short tenth part. The last part takes the rest, up to [maxDuration].
@@ -230,6 +236,10 @@ class VideoEditorConstants {
   /// as a loop and starts reading as a stutter.
   static const Duration loopPointMinLoop = Duration(seconds: 1);
 
+  /// How long the quick look at the loop's first and last pictures may take.
+  /// Past that Align loop is offered, and its repair finds out.
+  static const Duration loopOutlookTimeout = Duration(seconds: 5);
+
   /// How much of the video the loop preview plays on each side of the seam.
   static const Duration loopSeamPreviewSide = Duration(milliseconds: 1200);
 
@@ -265,6 +275,17 @@ class VideoEditorConstants {
   /// [maxDuration] ceiling finishes in seconds, so this only has to sit above
   /// "slow" and below "forever" (#8488).
   static const Duration renderWatchdogTimeout = Duration(minutes: 5);
+
+  /// How long the export of a video of up to [maxOutputDuration] may run:
+  /// [renderWatchdogTimeout] for up to [seriesMaxDuration], and as much again
+  /// for every further minute a published series is long.
+  static Duration renderWatchdogTimeoutFor(Duration maxOutputDuration) =>
+      renderWatchdogTimeout *
+      math.max(
+        1,
+        (maxOutputDuration.inMilliseconds / seriesMaxDuration.inMilliseconds)
+            .ceil(),
+      );
 
   /// How long a render waits for an earlier render under its task id to let
   /// go of the id before it starts anyway.
@@ -373,6 +394,10 @@ class VideoEditorConstants {
   /// never stall the export — the decoder is released (and the render proceeds)
   /// at the latest after this.
   static const coverTransitionTimeout = Duration(milliseconds: 1500);
+
+  /// Longest the picture of the video stays over the canvas for a preview
+  /// player rebuilt after the metadata screen to draw its first frame.
+  static const previewFirstFrameTimeout = Duration(milliseconds: 1500);
 
   /// Maximum time the export waits for the preview and detached-clip players
   /// to release their decoders. A release normally takes well under a second;

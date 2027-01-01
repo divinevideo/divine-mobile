@@ -21,6 +21,7 @@ import 'package:openvine/notifications/view/announcement_detail_screen.dart';
 import 'package:openvine/notifications/widgets/widgets.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/router/navigation/link_navigation.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/lists_routes.dart';
 import 'package:openvine/router/routes/profile_routes.dart';
@@ -391,8 +392,9 @@ class _NotificationsViewState extends ConsumerState<NotificationsView> {
 
   /// Resolves the video route and pushes [VideoDetailScreen].
   ///
-  /// Returns `true` if a navigation was pushed, `false` if resolution failed
-  /// (resolver returned null) and no navigation occurred. The caller decides
+  /// Returns `true` if a navigation was pushed, or dropped because another page
+  /// opened during the lookup, and `false` if resolution failed (resolver
+  /// returned null) and no navigation occurred. The caller decides
   /// what to do on `false`, such as falling back to the actor profile for
   /// unresolvable comment-opening notifications.
   ///
@@ -445,6 +447,8 @@ class _NotificationsViewState extends ConsumerState<NotificationsView> {
       ).resolveVideoEventIdFromNotificationTarget(videoEventId);
 
       if (!context.mounted) return false;
+      // The row kept taking taps during the lookup.
+      if (!claimLinkNavigation(context)) return true;
       if (routeId == null) {
         // Resolution failed — caller decides the fallback (e.g. profile).
         return false;

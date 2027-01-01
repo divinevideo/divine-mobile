@@ -15,12 +15,14 @@ import 'package:openvine/blocs/video_editor/audio_visualizer/video_editor_audio_
 import 'package:openvine/blocs/video_editor/captions_editor/captions_editor_cubit.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/draw_editor/video_editor_draw_bloc.dart';
+import 'package:openvine/blocs/video_editor/effect_catalog/effect_catalog_cubit.dart';
 import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/blocs/video_editor/filter_editor/video_editor_filter_bloc.dart';
 import 'package:openvine/blocs/video_editor/filter_favorites/filter_favorites_cubit.dart';
 import 'package:openvine/blocs/video_editor/last_editor_tool/last_editor_tool_cubit.dart';
 import 'package:openvine/blocs/video_editor/layer_tracking/layer_tracking_cubit.dart';
+import 'package:openvine/blocs/video_editor/loop_availability/loop_availability_cubit.dart';
 import 'package:openvine/blocs/video_editor/loop_suggestion/loop_suggestion_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/blocs/video_editor/social_sticker/social_sticker_cubit.dart';
@@ -63,6 +65,7 @@ import 'package:openvine/models/video_editor/live_equalizer.dart';
 import 'package:openvine/models/video_editor/live_volume.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/split_screen_layout.dart';
+import 'package:openvine/models/video_editor/watermark_layer.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/observability/editor_ready_trace.dart';
 import 'package:openvine/providers/add_yours_context_provider.dart';
@@ -94,9 +97,11 @@ import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/await_push_transition.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/editor_text_fonts.dart';
+import 'package:openvine/utils/effect_catalog.dart';
 import 'package:openvine/utils/emoji_picture.dart';
 import 'package:openvine/utils/mounted_post_frame.dart';
 import 'package:openvine/utils/path_resolver.dart';
+import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_opening.dart';
 import 'package:openvine/widgets/screen_frame_trace_scope.dart';
 import 'package:openvine/widgets/video_editor/audio_editor/audio_selection_bottom_sheet.dart';
 import 'package:openvine/widgets/video_editor/audio_visualizer/audio_visualizer_layer_actions.dart';
@@ -106,6 +111,7 @@ import 'package:openvine/widgets/video_editor/captions_editor/video_editor_capti
 import 'package:openvine/widgets/video_editor/effects_editor/open_effects_editor.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_layer_actions.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_sheet.dart';
+import 'package:openvine/widgets/video_editor/main_editor/editor_preview_decoders.dart';
 import 'package:openvine/widgets/video_editor/main_editor/pause_preview_while.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas_fit.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_clip_mask_preview.dart';
@@ -114,11 +120,13 @@ import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_inpu
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_layer_actions.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_sheet.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/sticker_samples.dart';
+import 'package:openvine/widgets/video_editor/sticker_editor/supporter_sticker_picker.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker_sheet.dart';
 import 'package:openvine/widgets/video_editor/text_editor/open_video_text_editor.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/utils/cancel_live_volume_preview.dart';
 import 'package:openvine/widgets/video_editor/video_editor_scaffold.dart';
+import 'package:openvine/widgets/video_editor/watermark/watermark_layer_view.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -277,6 +285,9 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   /// Whether an export holds the preview decoders, set by the canvas.
   final _previewReleasedNotifier = ValueNotifier<bool>(false);
 
+  /// Hands the canvas' preview decoders to the split-screen layout's render.
+  final _previewDecoders = EditorPreviewDecoders();
+
   /// Whether the canvas' layers are being captured for the export, set by
   /// the canvas and the save-clip capture.
   final _layerCaptureNotifier = ValueNotifier<bool>(false);
@@ -423,9 +434,17 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     // edits a minute. Followed for the session, since a draft restore and a
     // trip back to the camera both set it after the editor opens.
     ref.listenManual(
-      clipManagerProvider.select((state) => state.maxOutputDuration),
-      (_, maxOutputDuration) => _clipEditorBloc.add(
-        ClipEditorMaxOutputDurationChanged(maxOutputDuration),
+      clipManagerProvider.select(
+        (state) => (
+          maxOutputDuration: state.maxOutputDuration,
+          savesOnly: state.savesOnly,
+        ),
+      ),
+      (_, session) => _clipEditorBloc.add(
+        ClipEditorMaxOutputDurationChanged(
+          session.maxOutputDuration,
+          savesOnly: session.savesOnly,
+        ),
       ),
       fireImmediately: true,
     );
@@ -774,7 +793,8 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   /// timeline after the clip under the playhead.
   ///
   /// The layout screen renders the clip; nothing changes here until the user
-  /// confirms, so closing it costs nothing.
+  /// confirms, so closing it costs nothing. Its render takes the preview's
+  /// decoders, so a preview it closed comes back only once that is over.
   Future<void> _openSplitScreenLayout({
     required VideoEditorMainBloc mainBloc,
     required ClipEditorBloc clipEditorBloc,
@@ -788,32 +808,46 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     mainBloc
       ..add(const VideoEditorMainOpenSubEditor(.layout))
       ..add(const VideoEditorExternalPauseRequested(isPaused: true));
-    final layoutClip = await VideoEditorSplitScreenLayoutScreen.push(
-      context,
-      aspectRatio: clips.first.targetAspectRatio,
-      pickFromLibrary: _pickLayoutCellClips,
-      recordWithCamera: _recordLayoutCellClips,
-      bakeCapturedChromaKey: clipManager.bakeCapturedChromaKey,
-      deferFileCleanup: videoEditor.deferFileCleanup,
-    );
-    // The editor can be torn down while the layout screen is up; a bare add
-    // would throw before the rendered clip below is handed to cleanup.
-    mainBloc.addIfOpen(const VideoEditorMainSubEditorClosed());
-    if (layoutClip == null) return;
-    if (!mounted || clipEditorBloc.isClosed) {
-      videoEditor.deferFileCleanup(layoutClip.ownedFilePaths);
-      return;
-    }
+    try {
+      final layoutClip = await VideoEditorSplitScreenLayoutScreen.push(
+        context,
+        aspectRatio: clips.first.targetAspectRatio,
+        pickFromLibrary: _pickLayoutCellClips,
+        recordWithCamera: _recordLayoutCellClips,
+        bakeCapturedChromaKey: clipManager.bakeCapturedChromaKey,
+        deferFileCleanup: videoEditor.deferFileCleanup,
+        releasePreviewDecoders: _previewDecoders.release,
+      );
+      // The editor can be torn down while the layout screen is up; a bare add
+      // would throw before the rendered clip below is handed to cleanup.
+      mainBloc.addIfOpen(const VideoEditorMainSubEditorClosed());
+      if (layoutClip == null) return;
+      if (!mounted || clipEditorBloc.isClosed) {
+        videoEditor.deferFileCleanup(layoutClip.ownedFilePaths);
+        return;
+      }
 
-    Log.info(
-      '🔲 Placing split-screen layout clip ${layoutClip.id} at '
-      '${playhead.inMilliseconds}ms',
-      name: 'VideoEditorScreen',
-      category: LogCategory.video,
-    );
-    clipEditorBloc.add(
-      ClipEditorSplitScreenLayoutInserted(clip: layoutClip, playhead: playhead),
-    );
+      Log.info(
+        '🔲 Placing split-screen layout clip ${layoutClip.id} at '
+        '${playhead.inMilliseconds}ms',
+        name: 'VideoEditorScreen',
+        category: LogCategory.video,
+      );
+      // The preview below opens with the clip in place: one that lands while
+      // its player is being created would find none to go to.
+      final placed = clipEditorBloc.stream.any(
+        (state) => state.clips.any((clip) => clip.id == layoutClip.id),
+      );
+      clipEditorBloc.add(
+        ClipEditorSplitScreenLayoutInserted(
+          clip: layoutClip,
+          playhead: playhead,
+        ),
+      );
+      await placed;
+    } finally {
+      await _previewDecoders.reopen();
+    }
   }
 
   /// The library, for picking clips to fill a split-screen cell.
@@ -914,24 +948,27 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       minChildSize: VineTheme.bottomSheetDismissFloor,
       buildScrollBody: (scrollController) => BlocProvider.value(
         value: _stickerBloc,
-        child: VideoEditorStickerSheet(
+        child: SupporterStickerPicker(
           scrollController: scrollController,
-          sampleOptions: StickerSampleOptions(
-            soundCredit: soundCredits.firstOrNull,
-            challenge: challenge,
-            reply: _replySticker,
-            hasInteractiveCard: _hasInteractiveCard,
-            // A protected minor messages Divine alone, so answers could never
-            // reach them.
-            canAskQuestion: !ref.read(isDmRestrictedProvider),
-            // Protected minors are kept out of events, as out of messages.
-            canPlanEvent: !ref.read(isDmRestrictedProvider),
-          ),
-          setUpInfoSticker: _setUpInfoSticker,
-          setUpSocialSticker: (kind) => _setUpSocialSticker(
-            kind,
-            soundCredits: soundCredits,
-            challenge: challenge,
+          originals: VideoEditorStickerSheet(
+            scrollController: scrollController,
+            sampleOptions: StickerSampleOptions(
+              soundCredit: soundCredits.firstOrNull,
+              challenge: challenge,
+              reply: _replySticker,
+              hasInteractiveCard: _hasInteractiveCard,
+              // A protected minor messages Divine alone, so answers could never
+              // reach them.
+              canAskQuestion: !ref.read(isDmRestrictedProvider),
+              // Protected minors are kept out of events, as out of messages.
+              canPlanEvent: !ref.read(isDmRestrictedProvider),
+            ),
+            setUpInfoSticker: _setUpInfoSticker,
+            setUpSocialSticker: (kind) => _setUpSocialSticker(
+              kind,
+              soundCredits: soundCredits,
+              challenge: challenge,
+            ),
           ),
         ),
       ),
@@ -1158,6 +1195,28 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   void _placeContextStickers() {
     _placeReplySticker();
     _placeAddYoursSticker();
+    _placeSeriesWatermark();
+  }
+
+  /// Places the Divine watermark on a published series made into one video,
+  /// where a series saved without the editor has it. Unlike the stickers it
+  /// is part of what the session starts with, so a series that was only
+  /// looked at does not count as edited.
+  void _placeSeriesWatermark() {
+    final edit = ref.read(clipManagerProvider).seriesVideoEdit;
+    final editor = _editor;
+    if (edit == null || editor == null || !mounted) return;
+    Log.debug(
+      'Placing the watermark on the series video',
+      name: 'VideoEditorScreen',
+      category: LogCategory.video,
+    );
+    editor.placeStartingLayers([
+      watermarkWidgetLayer(
+        WatermarkLayerData(text: edit.watermarkText),
+        frameSize: _keptFrameSize,
+      ),
+    ]);
   }
 
   void _placeReplySticker() {
@@ -1720,6 +1779,11 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
           lazy: widget.draftId != null || !_startsOnVideo,
           create: (_) => LoopStartFrameCubit(
             clip: ref.read(clipManagerProvider).clips.first,
+            // The recorder extracts it ahead of time.
+            frameExtractor: switch (widget.openRequest) {
+              final RecorderEditorOpening opening => opening.startFrameOf,
+              _ => null,
+            },
           ),
         ),
         BlocProvider.value(value: _stickerBloc),
@@ -1758,8 +1822,25 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         BlocProvider(create: (_) => TextWrapHintCubit()),
         BlocProvider(create: (_) => AnimatedStickersCubit()),
         BlocProvider(
+          // Read right away: a draft's effects show their names on the timeline.
+          lazy: false,
+          create: (_) {
+            final cubit = EffectCatalogCubit(
+              repository: openVineEffectCatalog,
+              shaderCheck: openVineShaderCheck,
+            );
+            _runDetached(cubit.loadStored(), 'read the effect catalog');
+            return cubit;
+          },
+        ),
+        BlocProvider(
           create: (_) =>
               LoopSuggestionCubit(repository: createLoopAlignmentRepository()),
+        ),
+        BlocProvider(
+          create: (_) => LoopAvailabilityCubit(
+            repository: createLoopAlignmentRepository(),
+          ),
         ),
       ],
       child: BlocListener<TimelineOverlayBloc, TimelineOverlayState>(
@@ -1809,6 +1890,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
               canvasToolPanelHeightNotifier: _canvasToolPanelHeightNotifier,
               clipFrameTracker: _clipFrameTracker,
               previewReleasedNotifier: _previewReleasedNotifier,
+              previewDecoders: _previewDecoders,
               layerCaptureNotifier: _layerCaptureNotifier,
               secondaryCameraPlacementNotifier:
                   _secondaryCameraPlacementNotifier,

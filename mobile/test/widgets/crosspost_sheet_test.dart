@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -18,7 +19,10 @@ import 'package:openvine/services/crossposting_api_client.dart';
 import 'package:openvine/services/nip98_auth_service.dart';
 import 'package:openvine/widgets/crosspost_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'package:visibility_detector/visibility_detector.dart';
+
+import '../helpers/url_launcher_test_double.dart';
 
 class _MockVideoCrosspostCubit extends MockCubit<VideoCrosspostState>
     implements VideoCrosspostCubit {}
@@ -915,6 +919,35 @@ void main() {
 
       expect(find.text(l10n.crosspostStatusPosted), findsOneWidget);
       expect(find.text(l10n.crosspostViewPost), findsOneWidget);
+    });
+
+    testWidgets('says so when no app can open the posted permalink', (
+      tester,
+    ) async {
+      final originalPlatform = UrlLauncherPlatform.instance;
+      addTearDown(() => UrlLauncherPlatform.instance = originalPlatform);
+      UrlLauncherPlatform.instance = UrlLauncherTestDouble(
+        launchError: PlatformException(code: 'ACTIVITY_NOT_FOUND'),
+      );
+      when(() => cubit.state).thenReturn(
+        const VideoCrosspostState(
+          status: VideoCrosspostStatus.finished,
+          jobs: [
+            CrosspostJob(
+              id: 'job-1',
+              platform: 'instagram',
+              status: CrosspostJobStatus.posted,
+              externalPostUrl: 'https://www.instagram.com/reel/abc/',
+            ),
+          ],
+        ),
+      );
+      await pumpSheet(tester);
+
+      await tester.tap(find.text(l10n.crosspostViewPost));
+      await tester.pump();
+
+      expect(find.text(l10n.profileCouldNotOpenWebsite), findsOneWidget);
     });
 
     testWidgets('shows localized generic text for an unmapped failed job', (

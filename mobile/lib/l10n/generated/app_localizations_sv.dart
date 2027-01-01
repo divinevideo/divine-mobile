@@ -4699,6 +4699,10 @@ class AppLocalizationsSv extends AppLocalizations {
   String get authPasswordTooShort => 'Lösenordet måste vara minst 8 tecken';
 
   @override
+  String get authPasswordTooWeak =>
+      'Det lösenordet är för lätt att gissa. Använd minst 8 tecken och undvik vanliga lösenord.';
+
+  @override
   String get authPasswordResetSuccess => 'Lösenordet återställdes. Logga in.';
 
   @override
@@ -6523,6 +6527,16 @@ class AppLocalizationsSv extends AppLocalizations {
       'Det gick inte att spara din serie som en video. Försök igen.';
 
   @override
+  String get seriesEditVideoAction => 'Redigera innan du sparar';
+
+  @override
+  String get seriesEditVideoPreparing => 'Förbereder dina avsnitt';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'Det gick inte att öppna din serie i redigeraren. Försök igen.';
+
+  @override
   String get seriesDeleteAction => 'Ta bort serie';
 
   @override
@@ -7921,6 +7935,16 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get videoMetadataAnimatedStickersMissingUseStill =>
       'Använd stilla version';
+
+  @override
+  String get videoMetadataLooksMissingTitle => 'Effekten laddades inte ner';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'Vi kunde inte ladda ner en effekt i den här videon. Försök igen eller fortsätt utan den.';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'Fortsätt utan effekten';
 
   @override
   String get videoMetadataGenerationFailed => 'Genereringen misslyckades';
@@ -10523,9 +10547,6 @@ class AppLocalizationsSv extends AppLocalizations {
       'Se videons första bildruta och sluta på den för en sömlös loop.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Rutnät';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Dubbelkamera';
 
   @override
@@ -10546,6 +10567,13 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Sökare';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Rutnät';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Visar linjer som delar bilden i tredjedelar';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Vattenpass';
@@ -11501,6 +11529,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => 'Molnens storlek';
 
   @override
+  String get videoEditorEffectShapePetalSize => 'Kronbladens storlek';
+
+  @override
   String get videoEditorEffectFadeIn => 'Tona in';
 
   @override
@@ -11627,6 +11658,21 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectGhosts => 'Spöken';
 
   @override
+  String get videoEditorEffectEndlessZoom => 'Oändlig zoom';
+
+  @override
+  String get videoEditorEffectZoetrope => 'Zoetrop';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => 'Klotterblock';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'Hjärtbokeh';
+
+  @override
+  String get videoEditorEffectConfettiCannon => 'Konfettikanon';
+
+  @override
   String get videoEditorEffectScratchOff => 'Skrapa fram';
 
   @override
@@ -11643,6 +11689,12 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => 'Molnen sluts';
+
+  @override
+  String get videoEditorEffectPetalsAway => 'Bortblåsta kronblad';
+
+  @override
+  String get videoEditorEffectRosePetals => 'Rosenblad';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Naturlig';
@@ -14024,6 +14076,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorTransitionWave => 'Vattenvåg';
 
   @override
+  String get videoEditorTransitionSmoke => 'Rök';
+
+  @override
   String get videoEditorTransitionButtonSemanticLabel => 'Redigera övergång';
 
   @override
@@ -14180,8 +14235,29 @@ class AppLocalizationsSv extends AppLocalizations {
       'Det gick inte att kolla loopen. Försök igen.';
 
   @override
-  String get videoEditorLoopNoMatch =>
-      'Det gick inte att förbättra den här loopen';
+  String get videoEditorLoopUnavailableTitle =>
+      'Den här loopen går inte att justera';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Justera loop matchar slutet av din video med början, så att den upprepas utan ett synligt hopp.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Här skiljer sig den sista bilden för mycket från den första. Det fungerar bäst när videon slutar som den började.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Det behövs vanliga videoklipp, utan övergångar, hastighetskurvor, masker, nyckelbildrutor, foton eller stop motion.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Det fungerar bara för videor på upp till $seconds sekunder.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Din senaste ändring bearbetas fortfarande. Försök igen om en stund.';
 
   @override
   String get videoEditorKeyframeEffect => 'Effekt';
@@ -14366,6 +14442,18 @@ class AppLocalizationsSv extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return 'Vi kunde inte ladda ner animationen för $names.';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'Vi kunde inte ladda ner en effekt i den här videon. Förhandsvisningen spelas utan den.';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'En effekt i den här videon finns inte längre och visas inte.';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'En effekt i den här videon fungerar inte på den här enheten och visas inte.';
 
   @override
   String get videoEditorStickersStill => 'Stilla';
@@ -17371,6 +17459,10 @@ class AppLocalizationsSv extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks =>
+      'Supportrar får extra klistermärkespaket för videor och chattar.';
+
+  @override
   String get supporterJoinLabel => 'Bli supporter';
 
   @override
@@ -17629,6 +17721,9 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'Fortsätt till inläggsinformation';
+
+  @override
+  String get videoEditorWatermarkLabel => 'Vattenmärke';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {
@@ -20549,29 +20644,6 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get cameraTipsQuickTipEditorEffects =>
       'Kombinera visuella effekter, filter eller färgjusteringar för en egen stil på din loop.';
-
-  @override
-  String get videoRecorderModeHintCapture =>
-      'Flera klipp med ljud och effekter';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'Fånga animation bildruta för bildruta';
-
-  @override
-  String get videoRecorderModeHintTogether => 'Filma en delad loop med vänner';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Håll var som helst för kvadratiska 6s-loopar';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Filma upp till en minut, publiceras som serie';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Varför Divine-videor filmas i appen';
 
   @override
   String get videoRecorderShutterHintCapture =>

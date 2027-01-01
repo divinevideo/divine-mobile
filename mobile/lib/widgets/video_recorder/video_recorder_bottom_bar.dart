@@ -14,7 +14,6 @@ import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/video_reply_context_provider.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_library_button.dart';
-import 'package:openvine/widgets/video_recorder/video_recorder_mode_hint.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_mode_selector.dart';
 
 /// The modes the wheel offers.
@@ -37,21 +36,11 @@ List<VideoRecorderMode> _offeredModes({
 ];
 
 /// Bottom bar with the recorder mode selector wheel and library button.
-class VideoRecorderBottomBar extends ConsumerStatefulWidget {
+class VideoRecorderBottomBar extends ConsumerWidget {
   /// Creates a video recorder bottom bar widget.
   const VideoRecorderBottomBar({super.key, this.allowSeries = true});
 
   final bool allowSeries;
-
-  @override
-  ConsumerState<VideoRecorderBottomBar> createState() =>
-      _VideoRecorderBottomBarState();
-}
-
-class _VideoRecorderBottomBarState
-    extends ConsumerState<VideoRecorderBottomBar> {
-  VideoRecorderMode? _pendingWheelSelection;
-  int _selectionRevision = 0;
 
   void _moveToCapture(BuildContext context, {bool keepAutosavedDraft = false}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -66,7 +55,7 @@ class _VideoRecorderBottomBarState
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final state = context.select(
       (VideoRecorderBloc b) => (
         isShutterActive: b.state.isShutterActive,
@@ -81,7 +70,7 @@ class _VideoRecorderBottomBarState
     // A 60s recording begun before 60s series were turned off keeps its
     // mode until it is posted or discarded, so it can still be finished.
     final sixtySecondsOn =
-        widget.allowSeries &&
+        allowSeries &&
         !isReply &&
         ((ref.watch(canPostIntoSeriesProvider) &&
                 ref.watch(
@@ -99,72 +88,38 @@ class _VideoRecorderBottomBarState
       _moveToCapture(context, keepAutosavedDraft: true);
     }
 
-    return BlocListener<VideoRecorderBloc, VideoRecorderBlocState>(
-      listenWhen: (previous, next) =>
-          previous.recorderMode != next.recorderMode,
-      listener: (context, state) {
-        final fromWheel = state.recorderMode == _pendingWheelSelection;
-        _pendingWheelSelection = null;
-        if (fromWheel) setState(() => _selectionRevision++);
-      },
-      child: SafeArea(
-        top: false,
-        // The bar fades out while recording or capturing on an interval — a mode
-        // switch there would discard work the user can't get back. Opacity alone
-        // still hit-tests, so the gate has to ignore pointers rather than just
-        // fade.
-        child: IgnorePointer(
-          ignoring: state.isShutterActive,
-          child: AnimatedOpacity(
-            duration: const Duration(milliseconds: 220),
-            opacity: state.isShutterActive ? 0 : 1,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Stack(
-                clipBehavior: .none,
-                children: [
-                  Stack(
-                    alignment: .center,
-                    children: [
-                      VideoRecorderModeSelectorWheel(
-                        modes: _offeredModes(
-                          together: !dmRestricted,
-                          sixtySeconds: sixtySecondsOn,
-                        ),
-                        selectedMode: state.recorderMode,
-                        onModeChanged: (mode) {
-                          _pendingWheelSelection = mode == state.recorderMode
-                              ? null
-                              : mode;
-                          context.read<VideoRecorderBloc>().add(
-                            VideoRecorderRecorderModeSet(mode),
-                          );
-                        },
-                      ),
-                      const Align(
-                        alignment: .centerLeft,
-                        heightFactor: 1,
-                        child: VideoRecorderLibraryButton(),
-                      ),
-                    ],
+    return SafeArea(
+      top: false,
+      // The bar fades out while recording or capturing on an interval — a mode
+      // switch there would discard work the user can't get back. Opacity alone
+      // still hit-tests, so the gate has to ignore pointers rather than just
+      // fade.
+      child: IgnorePointer(
+        ignoring: state.isShutterActive,
+        child: AnimatedOpacity(
+          duration: const Duration(milliseconds: 220),
+          opacity: state.isShutterActive ? 0 : 1,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Stack(
+              alignment: .center,
+              children: [
+                VideoRecorderModeSelectorWheel(
+                  modes: _offeredModes(
+                    together: !dmRestricted,
+                    sixtySeconds: sixtySecondsOn,
                   ),
-                  // Floats above the wheel as a tooltip instead of taking a
-                  // row: the bar's height is what the viewfinder gives up.
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: FractionalTranslation(
-                      translation: const Offset(0, -1),
-                      child: VideoRecorderModeHint(
-                        selectedMode: state.recorderMode,
-                        selectionRevision: _selectionRevision,
-                        isHidden: state.isShutterActive,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                  selectedMode: state.recorderMode,
+                  onModeChanged: (mode) => context
+                      .read<VideoRecorderBloc>()
+                      .add(VideoRecorderRecorderModeSet(mode)),
+                ),
+                const Align(
+                  alignment: .centerLeft,
+                  heightFactor: 1,
+                  child: VideoRecorderLibraryButton(),
+                ),
+              ],
             ),
           ),
         ),

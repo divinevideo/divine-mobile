@@ -4,6 +4,7 @@
 
 import 'dart:async';
 
+import 'package:account_state_repository/account_state_repository.dart';
 import 'package:badge_repository/badge_repository.dart';
 import 'package:bookmarks_repository/bookmarks_repository.dart';
 import 'package:categories_repository/categories_repository.dart';
@@ -114,6 +115,7 @@ final badgeRepositoryProvider = Provider<BadgeRepository>((ref) {
     currentPubkey: () => authService.currentPublicKeyHex,
     signEvent: authService.createAndSignEvent,
     signer: () => authService.requireIdentity,
+    createAccountState: AccountStateRepository.new,
     onAccountCreated: (owner, close) {
       accountClosers.add(accountWrites.register(owner, close));
     },
@@ -1692,7 +1694,7 @@ DmRepository dmRepository(Ref ref) {
     removedMessageIdsDao: db.removedMessageIdsDao,
     syncState: DmSyncState(prefs),
     onReadOwnerCreated: accountWrites.register,
-    accountStateRepository: ref.watch(accountDmStateProvider),
+    accountState: ref.watch(accountDmStateProvider),
     reactionsRepository: reactionsRepository,
     // Identity is sufficient to scope local storage. Signing, publishing, and
     // relay work remain gated below on the stronger nostrReady contract.

@@ -24,6 +24,18 @@ abstract final class ChatMentionLimits {
   static const maxRows = 50;
 }
 
+/// One chat room that [ChatMentionRepository] observes by itself.
+abstract interface class ChatMentionRoom {
+  /// Emits when [timeline] changed, and errors when the room stopped.
+  Stream<void> get changes;
+
+  /// The messages of the room as of [now], in Unix seconds.
+  FoldedThread timeline({required int now});
+
+  /// Stops the room and waits for its writes.
+  Future<void> close();
+}
+
 /// Turns trusted mentions of [owner] in rooms the owner has opened into
 /// in-app notification rows, with read state kept in [store].
 class ChatMentionRepository implements LocalNotificationSource {
@@ -48,14 +60,13 @@ class ChatMentionRepository implements LocalNotificationSource {
   final Future<List<ActorInfo>> Function(Set<String> authors)? loadActors;
   final _actors = <String, ActorInfo>{};
   final _loadingActors = <String>{};
-  final ConcordRepository Function(String channel)? createRoom;
-  final Future<void> Function(String channel, ConcordRepository repository)?
-  startRoom;
+  final ChatMentionRoom Function(String channel)? createRoom;
+  final Future<void> Function(String channel, ChatMentionRoom room)? startRoom;
   static const _stateKey = 'mention-state';
   final _rooms = <String, int>{};
   final _seen = <String, String>{};
   final _messages = <String, List<ChatMessage>>{};
-  final _repositories = <String, ConcordRepository>{};
+  final _observed = <String, ChatMentionRoom>{};
   final _subscriptions = <String, StreamSubscription<void>>{};
   final _failedRooms = <String>{};
   final _stopping = <Future<void>>{};
@@ -113,12 +124,12 @@ class ChatMentionRepository implements LocalNotificationSource {
   Future<void> _stopObserving(String channel) {
     _failedRooms.remove(channel);
     final subscription = _subscriptions.remove(channel);
-    final repository = _repositories.remove(channel);
-    if (subscription == null && repository == null) return Future.value();
+    final room = _observed.remove(channel);
+    if (subscription == null && room == null) return Future.value();
     late final Future<void> stopping;
     stopping = () async {
       await subscription?.cancel();
-      await repository?.close();
+      await room?.close();
     }().whenComplete(() => _stopping.remove(stopping));
     _stopping.add(stopping);
     runDetached(
@@ -174,18 +185,17 @@ class ChatMentionRepository implements LocalNotificationSource {
   }
 
   Future<void> _observe(String channel) async {
-    if (createRoom == null || _closed || _repositories.containsKey(channel)) {
+    if (createRoom == null || _closed || _observed.containsKey(channel)) {
       return;
     }
-    final repository = createRoom!(channel);
-    _repositories[channel] = repository;
+    final room = createRoom!(channel);
+    _observed[channel] = room;
     try {
-      await startRoom!(channel, repository);
+      await startRoom!(channel, room);
       // A refused enrollment may have stopped this observer meanwhile.
-      if (_closed || !identical(_repositories[channel], repository)) return;
-      void refresh() =>
-          updateRoom(channel, repository.timeline(now: now()).messages);
-      _subscriptions[channel] = repository.changes.listen(
+      if (_closed || !identical(_observed[channel], room)) return;
+      void refresh() => updateRoom(channel, room.timeline(now: now()).messages);
+      _subscriptions[channel] = room.changes.listen(
         (_) => refresh(),
         onError: (Object error, StackTrace stack) {
           // The relay gave up or a write failed: keep the last snapshot until
@@ -202,9 +212,9 @@ class ChatMentionRepository implements LocalNotificationSource {
       refresh();
     } on Object {
       // Once stopped, the observer is already closing; never evict a retry's.
-      if (!identical(_repositories[channel], repository)) return;
-      _repositories.remove(channel);
-      await repository.close();
+      if (!identical(_observed[channel], room)) return;
+      _observed.remove(channel);
+      await room.close();
       rethrow;
     }
   }
@@ -399,7 +409,7 @@ class ChatMentionRepository implements LocalNotificationSource {
       for (final subscription in _subscriptions.values) subscription.cancel(),
     ]);
     await Future.wait([
-      for (final repository in _repositories.values) repository.close(),
+      for (final room in _observed.values) room.close(),
     ]);
     // Account erasure waits on close, so wait for stopped rooms' writes too;
     // runDetached already reported any failure.

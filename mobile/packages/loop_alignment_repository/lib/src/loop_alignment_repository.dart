@@ -24,6 +24,27 @@ class LoopAlignmentRepository {
     if (output != null) await client.discard(output);
   }
 
+  /// Tells within a moment whether [repair] is worth starting, from the
+  /// pictures at the start and the end of the video alone.
+  Future<LoopRepairOutlook> outlook(
+    LoopRepairInput input, {
+    required String taskId,
+  }) async {
+    _cancelled.remove(taskId);
+    try {
+      if (input.capability != LoopRepairCapability.supported ||
+          input.clips.isEmpty) {
+        return LoopRepairOutlook.unsupported;
+      }
+      final outlook = await client.outlook(input, limits, taskId);
+      _check(taskId);
+      return outlook;
+    } finally {
+      _cancelled.remove(taskId);
+      await client.finish(taskId);
+    }
+  }
+
   Future<LoopRepairResult> repair(
     LoopRepairInput input, {
     required String taskId,

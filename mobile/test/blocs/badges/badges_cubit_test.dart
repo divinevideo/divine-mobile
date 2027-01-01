@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:account_state_repository/account_state_repository.dart';
 import 'package:badge_repository/badge_repository.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -448,6 +449,7 @@ void main() {
                   (events: <Event>[], timedOut: false, noRelays: false),
             );
             badgeRepository = BadgeRepository(
+              createAccountState: AccountStateRepository.new,
               nostrClient: nostrClient,
               sharedPreferences: await SharedPreferences.getInstance(),
               currentPubkey: () => currentPubkey,
@@ -530,6 +532,7 @@ void main() {
             (_) async => (events: <Event>[], timedOut: false, noRelays: false),
           );
           badgeRepository = BadgeRepository(
+            createAccountState: AccountStateRepository.new,
             nostrClient: nostrClient,
             sharedPreferences: await SharedPreferences.getInstance(),
             currentPubkey: () => _pubkey(1),

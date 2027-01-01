@@ -99,6 +99,13 @@ class AuthorVideoHistoryLoader {
     required int? until,
     required int limit,
   }) => [
+    // First: a relay answers in this order, so a page cut short still has them.
+    Filter(
+      kinds: const [EventKind.eventDeletion],
+      authors: [pubkey],
+      until: until,
+      limit: limit,
+    ),
     Filter(
       kinds: NIP71VideoKinds.getAllVideoKinds(),
       authors: [pubkey],
@@ -110,12 +117,6 @@ class AuthorVideoHistoryLoader {
       authors: [pubkey],
       until: until,
       limit: (limit * _repostShare).round(),
-    ),
-    Filter(
-      kinds: const [EventKind.eventDeletion],
-      authors: [pubkey],
-      until: until,
-      limit: limit,
     ),
   ];
 }

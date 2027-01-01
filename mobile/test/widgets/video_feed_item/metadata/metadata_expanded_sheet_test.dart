@@ -10,6 +10,7 @@ import 'package:bookmarks_repository/bookmarks_repository.dart';
 import 'package:collaborator_repository/collaborator_repository.dart';
 import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -4122,6 +4123,31 @@ void main() {
         expect(stage.state.tab, equals(DesktopStageTab.about));
         expect(find.byType(MetadataStatsRow), findsNothing);
         expect(find.text('On stage'), findsNothing);
+      },
+    );
+
+    testWidgetsWithSurfaceSize(
+      'closes and says so when no app can open a link in the title',
+      (tester) async {
+        UrlLauncherPlatform.instance = UrlLauncherTestDouble(
+          launchError: PlatformException(code: 'ACTIVITY_NOT_FOUND'),
+        );
+        await openSheet(
+          tester,
+          video: _makeVideo(title: 'see https://example.com now'),
+          viewerPubkey: _thirdPartyViewer,
+        );
+
+        await tester.tapOnText(
+          find.textRange.ofSubstring('https://example.com'),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VineBottomSheet), findsNothing);
+        expect(
+          find.text(_l10n(tester).relaySettingsFailedToOpenLink).hitTestable(),
+          findsOneWidget,
+        );
       },
     );
   });

@@ -4686,6 +4686,10 @@ class AppLocalizationsMs extends AppLocalizations {
       'Kata laluan mestilah sekurang-kurangnya 8 aksara';
 
   @override
+  String get authPasswordTooWeak =>
+      'Kata laluan itu terlalu mudah diteka. Gunakan sekurang-kurangnya 8 aksara dan elakkan kata laluan yang lazim.';
+
+  @override
   String get authPasswordResetSuccess =>
       'Kata laluan berjaya ditetapkan semula. Sila log masuk.';
 
@@ -6520,6 +6524,16 @@ class AppLocalizationsMs extends AppLocalizations {
       'Tidak dapat menyimpan siri anda sebagai satu video. Cuba lagi.';
 
   @override
+  String get seriesEditVideoAction => 'Edit sebelum menyimpan';
+
+  @override
+  String get seriesEditVideoPreparing => 'Menyediakan episod anda';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'Tidak dapat membuka siri anda dalam penyunting. Cuba lagi.';
+
+  @override
   String get seriesDeleteAction => 'Padam siri';
 
   @override
@@ -7920,6 +7934,16 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoMetadataAnimatedStickersMissingUseStill =>
       'Guna versi statik';
+
+  @override
+  String get videoMetadataLooksMissingTitle => 'Kesan tidak dimuat turun';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'Kami tidak dapat memuat turun satu kesan dalam video ini. Cuba lagi, atau teruskan tanpanya.';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'Teruskan tanpa kesan';
 
   @override
   String get videoMetadataGenerationFailed => 'Penjanaan gagal';
@@ -10512,9 +10536,6 @@ class AppLocalizationsMs extends AppLocalizations {
       'Lihat bingkai pertama video anda dan tamatkan di situ untuk loop yang lancar.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Grid';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Dwi kamera';
 
   @override
@@ -10534,6 +10555,13 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Pemidang tilik';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Grid';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Menunjukkan garisan yang membahagikan gambar kepada tiga bahagian';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Pengukur aras';
@@ -11490,6 +11518,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => 'Saiz awan';
 
   @override
+  String get videoEditorEffectShapePetalSize => 'Saiz kelopak';
+
+  @override
   String get videoEditorEffectFadeIn => 'Muncul Perlahan';
 
   @override
@@ -11616,6 +11647,21 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectGhosts => 'Hantu';
 
   @override
+  String get videoEditorEffectEndlessZoom => 'Zum Tanpa Henti';
+
+  @override
+  String get videoEditorEffectZoetrope => 'Zoetrop';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => 'Buku Contengan';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'Bokeh Hati';
+
+  @override
+  String get videoEditorEffectConfettiCannon => 'Meriam Konfeti';
+
+  @override
   String get videoEditorEffectScratchOff => 'Gores Buka';
 
   @override
@@ -11632,6 +11678,12 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => 'Awan Tutup';
+
+  @override
+  String get videoEditorEffectPetalsAway => 'Kelopak Berterbangan';
+
+  @override
+  String get videoEditorEffectRosePetals => 'Kelopak Mawar';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Semula jadi';
@@ -14014,6 +14066,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorTransitionWave => 'Gelombang Air';
 
   @override
+  String get videoEditorTransitionSmoke => 'Asap';
+
+  @override
   String get videoEditorTransitionButtonSemanticLabel => 'Sunting peralihan';
 
   @override
@@ -14168,7 +14223,29 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorLoopFailed => 'Tidak dapat menyemak loop. Cuba lagi.';
 
   @override
-  String get videoEditorLoopNoMatch => 'Gelung ini tidak dapat diperbaiki';
+  String get videoEditorLoopUnavailableTitle =>
+      'Gelung ini tidak dapat dijajarkan';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Jajarkan gelung memadankan akhir video anda dengan permulaannya, supaya ia berulang tanpa lompatan yang ketara.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Di sini, gambar terakhir terlalu berbeza daripada yang pertama. Hasilnya paling baik apabila video berakhir seperti ia bermula.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Ia memerlukan klip video biasa, tanpa peralihan, lengkung kelajuan, topeng, bingkai kunci, foto atau stop-motion.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Ia hanya berfungsi untuk video sehingga $seconds saat.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Suntingan terakhir anda masih diproses. Cuba lagi sebentar lagi.';
 
   @override
   String get videoEditorKeyframeEffect => 'Kesan';
@@ -14349,6 +14426,18 @@ class AppLocalizationsMs extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return 'Kami tidak dapat memuat turun animasi untuk $names.';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'Kami tidak dapat memuat turun satu kesan dalam video ini. Pratonton dimainkan tanpanya.';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'Satu kesan dalam video ini tidak lagi tersedia, jadi ia tidak dipaparkan.';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'Satu kesan dalam video ini tidak berfungsi pada peranti ini, jadi ia tidak dipaparkan.';
 
   @override
   String get videoEditorStickersStill => 'Statik';
@@ -17310,6 +17399,10 @@ class AppLocalizationsMs extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
+  String get supporterStickerPacks =>
+      'Penyokong mendapat pek pelekat tambahan untuk video dan sembang.';
+
+  @override
   String get supporterJoinLabel => 'Jadi penyokong';
 
   @override
@@ -17572,6 +17665,9 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'Teruskan ke butiran siaran';
+
+  @override
+  String get videoEditorWatermarkLabel => 'Tera air';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {
@@ -20489,30 +20585,6 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get cameraTipsQuickTipEditorEffects =>
       'Gabungkan kesan visual, penapis, atau pelarasan warna untuk gaya gelung tersendiri.';
-
-  @override
-  String get videoRecorderModeHintCapture =>
-      'Rakaman berbilang klip dengan bunyi & kesan';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'Rakam animasi bingkai demi bingkai';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Rakam gelung skrin belah bersama rakan';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Tahan di mana-mana untuk gelung segi empat 6s';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Rakam sehingga satu minit, disiarkan sebagai siri';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Mengapa video Divine dirakam dalam aplikasi';
 
   @override
   String get videoRecorderShutterHintCapture =>

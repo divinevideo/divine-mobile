@@ -77,6 +77,9 @@ class _ProfileSetupScreenViewState
       bioController: _bioController,
       websiteController: _websiteController,
       nip05Controller: _nip05Controller,
+      onSaveConfirmed: pubkey == null
+          ? null
+          : () => _saveProfile(context, pubkey: pubkey, isConfirmed: true),
       child: BlocBuilder<ProfileEditorBloc, ProfileEditorState>(
         builder: (context, profileEditorState) {
           return PopScope(
@@ -310,7 +313,11 @@ class _ProfileSetupScreenViewState
     );
   }
 
-  void _saveProfile(BuildContext context, {required String pubkey}) {
+  void _saveProfile(
+    BuildContext context, {
+    required String pubkey,
+    bool isConfirmed = false,
+  }) {
     if (_nameController.text.trim().isEmpty) {
       _nameFocusNode.requestFocus();
       ScaffoldMessenger.of(context).showSnackBar(
@@ -328,6 +335,7 @@ class _ProfileSetupScreenViewState
         about: _bioController.text,
         website: _websiteController.text,
         username: _nip05Controller.text,
+        isConfirmed: isConfirmed,
         // Picture and banner are owned by bloc state. The bloc reads
         // pendingPictureUrl / pendingBannerUrl / pendingBannerColor /
         // persistedBanner directly via `effectiveBanner`, so we don't pass

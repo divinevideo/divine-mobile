@@ -14,9 +14,11 @@ import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_editor/animated_stickers_missing_choice.dart';
 import 'package:openvine/models/video_editor/editor_overlay_snapshot.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/looks_missing_choice.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/services/video_editor/captured_chroma_key_baker.dart';
 import 'package:openvine/services/video_editor/draft_render_parameters_service.dart';
+import 'package:openvine/services/video_editor/look_tables.dart';
 import 'package:openvine/services/video_editor/sticker_frames.dart';
 import 'package:openvine/services/video_editor/video_editor_merge_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
@@ -171,7 +173,8 @@ class VideoEditorClipLibrarySaveService {
   /// [renderId] keys the native progress/cancel stream. Pending recorded
   /// chroma keys are baked through [bakeCapturedChromaKey] first.
   /// [chooseMissingStickers] can retry or produce the new clip with stills
-  /// if an animation is unavailable.
+  /// if an animation is unavailable, and [chooseMissingLooks] without the look
+  /// if a look is.
   ///
   /// Throws:
   ///
@@ -190,6 +193,7 @@ class VideoEditorClipLibrarySaveService {
     bakeCapturedChromaKey,
     Future<AnimatedStickersMissingChoice?> Function(List<StickerData> missing)?
     chooseMissingStickers,
+    Future<LooksMissingChoice?> Function()? chooseMissingLooks,
   }) async {
     Log.info(
       '💾 Rendering draft ${draft.id} (${draft.clips.length} clip(s)) '
@@ -223,13 +227,15 @@ class VideoEditorClipLibrarySaveService {
           maxLoudness: null,
         );
 
-    final (rendered, proofJson) = chooseMissingStickers == null
-        ? await render(parameters)
-        : await renderWithStickerFallback(
-            parameters: parameters,
-            render: render,
-            choose: chooseMissingStickers,
-          );
+    final (rendered, proofJson) = await renderWithLookFallback(
+      parameters: parameters,
+      render: (parameters) => renderWithStickerFallback(
+        parameters: parameters,
+        render: render,
+        choose: chooseMissingStickers ?? (_) async => null,
+      ),
+      choose: chooseMissingLooks ?? () async => null,
+    );
 
     final proof = proofJson == null
         ? null
@@ -271,7 +277,7 @@ class VideoEditorClipLibrarySaveService {
   }
 
   /// Whether [parameters] carry a flashing effect (see
-  /// [isFlashingVideoEffect] and [isFlashingCustomVideoEffect]) the render
+  /// [isFlashingVideoEffect] and [flashesCustomVideoEffect]) the render
   /// reads from its meta.
   static bool _hasFlashingEffects(CompleteParameters? parameters) {
     final raw = parameters?.meta[VideoEditorConstants.effectsStateHistoryKey];
@@ -285,7 +291,7 @@ class VideoEditorClipLibrarySaveService {
         return true;
       }
       if (effect.custom case final custom?
-          when isFlashingCustomVideoEffect(custom.id)) {
+          when flashesCustomVideoEffect(custom)) {
         return true;
       }
     }

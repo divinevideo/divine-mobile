@@ -1,8 +1,8 @@
 appId: co.openvine.app.staging
 ---
 #Utility: toggle the grid overlay off and back on, leaving it on its default.
-#Rendered by every mode that declares `supportGridLines` — stop-motion on the
-#capture rail, classic in its own action row.
+#Drives classic's grid button. The capture stack has the grid on its camera
+#settings page instead; driveGridSetting.yaml drives it there.
 #
 # The control carries a Semantics `toggled` flag rather than a `value`, which
 # Flutter maps to the accessibility node's checked state, so it is driven with

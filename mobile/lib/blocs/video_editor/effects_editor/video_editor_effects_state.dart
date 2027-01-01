@@ -62,6 +62,7 @@ class VideoEditorEffectsState extends Equatable {
     this.isEditing = false,
     this.editingId,
     this.selectedType,
+    this.remoteLook,
     this.intensity = VideoEditorEffectsCubit.defaultIntensity,
     this.leftIntensities = const {},
     this.settingValues = const {},
@@ -93,6 +94,10 @@ class VideoEditorEffectsState extends Equatable {
 
   /// The effect picked in the open editor, or `null` for none.
   final EditorEffectType? selectedType;
+
+  /// Which version of its look [selectedType] shows, when it is one the app
+  /// loads (see [EditorEffectType.isRemoteLook]); `null` for any other.
+  final RemoteLook? remoteLook;
 
   /// The intensity of [selectedType], from 0 to 1.
   final double intensity;
@@ -231,6 +236,7 @@ class VideoEditorEffectsState extends Equatable {
       onBeat: selectionOnBeat,
       soundBand: selectionSoundBand,
       settings: settingsFor(type),
+      remoteLook: remoteLook,
     ).withShapeMask(mask).withCenterPath(selectionCenterPath?.shiftedBy(shift));
   }
 
@@ -392,6 +398,8 @@ class VideoEditorEffectsState extends Equatable {
     bool clearEditingId = false,
     EditorEffectType? selectedType,
     bool clearSelectedType = false,
+    RemoteLook? remoteLook,
+    bool clearRemoteLook = false,
     double? intensity,
     Map<IntroOutroLook?, double>? leftIntensities,
     EffectSettingValues? settingValues,
@@ -417,6 +425,7 @@ class VideoEditorEffectsState extends Equatable {
       selectedType: clearSelectedType
           ? null
           : (selectedType ?? this.selectedType),
+      remoteLook: clearRemoteLook ? null : (remoteLook ?? this.remoteLook),
       intensity: intensity ?? this.intensity,
       leftIntensities: leftIntensities ?? this.leftIntensities,
       settingValues: settingValues ?? this.settingValues,
@@ -442,6 +451,9 @@ class VideoEditorEffectsState extends Equatable {
     isEditing,
     editingId,
     selectedType,
+    // Types are the same whatever version of a loaded shader effect they are.
+    selectedType?.remoteShader,
+    remoteLook,
     intensity,
     leftIntensities,
     settingValues,
