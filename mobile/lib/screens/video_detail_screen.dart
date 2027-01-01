@@ -17,9 +17,9 @@ import 'package:openvine/blocs/video_detail/video_detail_cubit.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/extensions/video_event_extensions.dart';
-import 'package:openvine/features/year_in_review/year_in_review_publish_format.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/models/permalink_playback.dart';
 import 'package:openvine/models/video_visibility.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/observability/screen_load_telemetry.dart';
@@ -146,7 +146,7 @@ class _VideoDetailView extends ConsumerStatefulWidget {
 }
 
 class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
-  final _recapRepository = StaticFeedRepository();
+  final _standaloneRepository = StaticFeedRepository();
   SingleVideoFeedRepository? _discoveryRepository;
   VideoEvent? _discoveryVideo;
   String? _discoveryUserPubkey;
@@ -356,9 +356,10 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
             _noticeLabels = null;
             final builder = screen.videoFeedBuilder;
             if (builder != null) return builder(video);
-            final repository = isYearInReviewVideo(video)
-                ? _recapRepository
-                : _repositoryFor(video);
+            final repository =
+                PermalinkPlayback.forVideo(video) == PermalinkPlayback.loop
+                ? _repositoryFor(video)
+                : _standaloneRepository;
             return PooledFullscreenVideoFeedScreen(
               key: ValueKey((repository, video.id)),
               source: SingleVideoViewSource(video),

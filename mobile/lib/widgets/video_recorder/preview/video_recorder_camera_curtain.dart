@@ -74,10 +74,7 @@ class _VideoRecorderCameraCurtainState extends State<VideoRecorderCameraCurtain>
       _lift.value = 0;
       return;
     }
-    // Leaving again before the camera is back also reports a failed start.
-    if (!state.isCameraInitialized && !state.recordingLockedForNavigation) {
-      _dropPicture();
-    }
+    if (!state.isCameraInitialized) _dropPicture();
     if (MediaQuery.disableAnimationsOf(context)) {
       _lift.value = 1;
       _dropPicture();

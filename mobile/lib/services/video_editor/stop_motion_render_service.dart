@@ -503,11 +503,11 @@ class StopMotionRenderService {
   /// Best-effort deletes a partial output file left behind by a failed or
   /// cancelled render.
   ///
-  /// The native encoder writes to [outputPath] and only self-deletes when no
-  /// output path is supplied; the app always passes one, so on failure the app
-  /// owns cleanup. The success path is cleaned up by the caller (tracked in
-  /// `intermediateStopMotionPaths`); without this, every failed/cancelled
-  /// export would leak a full-size mp4 in the persistent documents dir.
+  /// The native encoder writes to [outputPath] and does not always remove the
+  /// file itself when a render stops early, so the app owns cleanup. The
+  /// success path is cleaned up by the caller (tracked in
+  /// `intermediateStopMotionPaths`); without this, a failed export could leak a
+  /// full-size mp4 in the persistent documents dir.
   static Future<void> _deletePartialOutput(String outputPath) async {
     try {
       final file = File(outputPath);

@@ -62,11 +62,9 @@ class AppConstants {
 
   /// Hard cap on how long any feed video plays before it loops.
   ///
-  /// Nothing in the feed plays longer than a Vine, including kind-34236 events
-  /// published by other Nostr clients that point at arbitrarily long files.
-  /// The one exception is a kind-34235 post tagged as a recap, from any
-  /// author, opened on its own permalink: it plays up to
-  /// `yearInReviewMaxPlaybackDuration`.
+  /// This also applies to longer posts in scrolling feeds. Recaps and
+  /// longer Divine HQ videos can play beyond it only on their own, as
+  /// selected by `PermalinkPlayback`.
   /// The cap is applied as a native clip end (`VideoClip.end`), so the loop
   /// point stays inside the platform player — a Dart-side seek-to-zero is what
   /// produced the audible loop seam in #5544.
