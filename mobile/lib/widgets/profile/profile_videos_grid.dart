@@ -20,10 +20,12 @@ import 'package:openvine/blocs/profile_feed/profile_videos_grid_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/mixins/grid_prefetch_mixin.dart';
 import 'package:openvine/mixins/scroll_pagination_mixin.dart';
+import 'package:openvine/models/permalink_playback.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/creator_delete_enforcement_providers.dart';
 import 'package:openvine/repositories/private_videos_repository.dart';
 import 'package:openvine/router/route_paths.dart';
+import 'package:openvine/router/routes/route_extras.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -348,6 +350,20 @@ class _ProfileVideosGridState extends ConsumerState<_ProfileVideosGridView>
     required List<VideoEvent> displayedVideos,
     VideoTileOrigin? origin,
   }) {
+    if (PermalinkPlayback.forVideo(tappedVideo) == PermalinkPlayback.divineHq) {
+      runDetached(
+        VideoDetailRouteData(
+          id: tappedVideo.id,
+          author: tappedVideo.pubkey,
+          $extra: VideoDetailRouteExtra(initialVideo: tappedVideo),
+        ).push<void>(context),
+        'open full Divine HQ video',
+        logName: 'ProfileVideosGrid',
+        category: LogCategory.ui,
+      );
+      return;
+    }
+
     final currentFeedVideos = context.read<ProfileFeedCubit>().state.videos;
     final videos = currentFeedVideos.isNotEmpty
         ? currentFeedVideos

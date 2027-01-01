@@ -14,6 +14,7 @@ import 'package:models/models.dart' as model;
 import 'package:nostr_sdk/event.dart';
 import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
 import 'package:openvine/blocs/profile_feed/profile_feed_cubit.dart';
+import 'package:openvine/config/official_accounts.dart' show kHqPubkeyHex;
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -25,6 +26,7 @@ import 'package:openvine/providers/social_providers.dart';
 import 'package:openvine/repositories/creator_delete_enforcement_repository.dart';
 import 'package:openvine/repositories/private_videos_repository.dart';
 import 'package:openvine/router/route_paths.dart';
+import 'package:openvine/router/routes/route_extras.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/screens/video_metadata/video_metadata_edit_screen.dart';
 import 'package:openvine/services/content_deletion_service.dart';
@@ -397,6 +399,36 @@ void main() {
         final vertical = tester.getSize(tiles.at(1));
         expect(square.height, moreOrLessEquals(square.width));
         expect(vertical.height, moreOrLessEquals(vertical.width * 3 / 2));
+      });
+
+      testWidgets('a long HQ tile opens the standalone video with its author', (
+        tester,
+      ) async {
+        when(() => mockAuth.currentPublicKeyHex).thenReturn(_ownPubkey);
+        final video = _createTestVideos(pubkey: kHqPubkeyHex).first.copyWith(
+          id: 'a' * 64,
+          duration: 136,
+        );
+        final router = MockGoRouter();
+        when(() => router.push<void>(any(), extra: any(named: 'extra')))
+            .thenAnswer((_) async {});
+        await tester.pumpWidget(
+          MockGoRouterProvider(
+            goRouter: router,
+            child: buildSubject(userIdHex: kHqPubkeyHex, videos: [video]),
+          ),
+        );
+        await tester.tap(_thumbnail(1));
+        await tester.pump();
+        final extra =
+            verify(
+                  () => router.push<void>(
+                    RoutePaths.videoDetailForId(video.id, author: video.pubkey),
+                    extra: captureAny(named: 'extra'),
+                  ),
+                ).captured.single
+                as VideoDetailRouteExtra;
+        expect(extra.initialVideo, same(video));
       });
 
       testWidgets(

@@ -32,6 +32,7 @@ import 'package:openvine/blocs/video_playback_status/video_playback_status_cubit
 import 'package:openvine/blocs/video_playback_status/video_playback_status_state.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
 import 'package:openvine/config/adaptive_classics.dart';
+import 'package:openvine/config/official_accounts.dart' show kHqPubkeyHex;
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/features/consumption_analytics/consumption_analytics_tracker.dart';
@@ -1133,7 +1134,7 @@ void main() {
       }
     }
 
-    group('year in review permalink', () {
+    group('permalink playback', () {
       Future<void> pumpSingleVideo(
         WidgetTester tester, {
         required VideoEvent video,
@@ -1162,6 +1163,52 @@ void main() {
           ),
         );
         await tester.pump();
+      }
+
+      for (final isolated in [true, false]) {
+        testWidgets(
+          isolated
+              ? 'sends the full HQ film to the native player on its own'
+              : 'keeps the native clip end for an HQ film in a scrolling feed',
+          (tester) async {
+            final player = _NativePlayerHarness(tester)..install();
+            addTearDown(player.dispose);
+            final video = createTestVideoEvent(
+              pubkey: kHqPubkeyHex,
+              eventKind: NIP71VideoKinds.addressableShortVideo,
+              duration: 136,
+            );
+            await pumpSingleVideo(tester, video: video, staticFeed: isolated);
+            await tester.pump();
+            final end = isolated
+                ? null
+                : AppConstants.maxFeedPlaybackDuration.inMilliseconds;
+            expect(
+              player.setClipsArguments,
+              contains(
+                containsPair(
+                  'clips',
+                  contains(
+                    allOf(
+                      containsPair('uri', video.videoUrl),
+                      containsPair('endMs', end),
+                    ),
+                  ),
+                ),
+              ),
+            );
+            expect(
+              tester
+                  .widget<FullscreenFeedContent>(
+                    find.byType(FullscreenFeedContent),
+                  )
+                  .loadMoreOnEndSwipe,
+              !isolated,
+            );
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+          },
+        );
       }
 
       const recapTag = [yearInReviewVideoHashtag];

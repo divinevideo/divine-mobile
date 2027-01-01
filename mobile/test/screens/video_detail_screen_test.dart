@@ -21,6 +21,7 @@ import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/blocs/fullscreen_feed/fullscreen_feed_bloc.dart';
 import 'package:openvine/blocs/video_detail/video_detail_cubit.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
+import 'package:openvine/config/official_accounts.dart' show kHqPubkeyHex;
 import 'package:openvine/features/year_in_review/year_in_review_publish_format.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/content_label.dart';
@@ -3976,7 +3977,7 @@ void main() {
       });
     });
 
-    group('year in review', () {
+    group('permalink playback', () {
       Future<FeedRepository> pumpResolvedVideo(
         WidgetTester tester,
         VideoEvent video,
@@ -4004,6 +4005,24 @@ void main() {
             )
             .feedRepository;
       }
+
+      testWidgets('opens a long Divine HQ video without discovery', (
+        tester,
+      ) async {
+        final repository = await pumpResolvedVideo(
+          tester,
+          createTestVideoEvent(
+            id: 'a' * 64,
+            pubkey: kHqPubkeyHex,
+            eventKind: NIP71VideoKinds.addressableShortVideo,
+            duration: 136,
+          ),
+        );
+
+        expect(repository, isA<StaticFeedRepository>());
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
 
       testWidgets('plays a resolved recap from its own static feed', (
         tester,
