@@ -194,6 +194,19 @@ void main() {
           isNot(contains('nullable_value')),
         );
       });
+
+      test('logs no other event when the next screen is viewed', () {
+        final sink = RecordingAnalyticsEventSink();
+        ScreenAnalyticsService(history: PageLoadHistory(), sink: sink)
+          ..trackScreenView('settings')
+          ..trackScreenView('video_detail');
+
+        expect(
+          sink.screenViews.map((view) => view.screenName),
+          equals(['settings', 'video_detail']),
+        );
+        expect(sink.events, isEmpty);
+      });
     });
   });
 }
