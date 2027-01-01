@@ -169,6 +169,10 @@ enum DivineIconName {
   fadeInOut('fade_in_out'),
   faders('faders'),
   fadersHorizontal('faders_horizontal'),
+
+  /// A blank page with a folded corner: a file that is not a photo, a video
+  /// or audio.
+  file('file'),
   filmSlate('FilmSlate'),
   fingerprint('fingerprint'),
 

@@ -95,6 +95,7 @@ class ScheduledPostSyncResult {
     this.cancelled = const [],
     this.failed = const [],
     this.serverOnly = const [],
+    this.serverOnlyTimes = const {},
   });
 
   /// Whether the relay answered at all.
@@ -108,6 +109,10 @@ class ScheduledPostSyncResult {
   /// Pending posts the relay holds that this device has no row for —
   /// scheduled from another device. They can only be cancelled from here.
   final List<ScheduledPostServerEntry> serverOnly;
+
+  /// Times, in unix seconds, of the [serverOnly] videos and of all videos the
+  /// relay has published. The row of a published post goes once it is finished.
+  final Set<int> serverOnlyTimes;
 }
 
 /// The scheduled-post outbox of one account.
@@ -627,7 +632,33 @@ class ScheduledPostsRepository {
       cancelled: cancelled,
       failed: failed,
       serverOnly: serverOnly,
+      serverOnlyTimes: {
+        for (final entry in serverOnly) entry.publishAt,
+        for (final entry in entries)
+          if (entry.state == ScheduledPostServerState.published &&
+              NIP71VideoKinds.isAcceptableVideoKind(entry.kind))
+            entry.publishAt,
+      },
     );
+  }
+
+  /// The ids of the drafts that are marked scheduled but whose post is gone.
+  /// Empty when the relay did not answer.
+  ///
+  /// A rebuild of the database can lose a post's row while the relay still
+  /// holds the post. So a draft without a row is left out if [sync] lists a
+  /// video at its time that has no row here either: that is its post, which
+  /// still goes out or already did.
+  ///
+  /// Not being listed is enough here, unlike in [syncFromServer]: the relay
+  /// lists held posts first and never holds more than fit, and a post too new
+  /// to be listed still has its row.
+  Future<List<String>> draftIdsWithoutPost(ScheduledPostSyncResult sync) async {
+    if (!sync.succeeded) return const [];
+    return [
+      for (final draft in await _dao.scheduledDraftsWithoutRow(ownerPubkey))
+        if (!sync.serverOnlyTimes.contains(draft.publishAt)) draft.id,
+    ];
   }
 
   // Keep the retry counter independent of acceptance. Only persist this

@@ -118,6 +118,13 @@ String nativeRenderFailureLabel(Object cause) {
   return code == null ? details.domain : '${details.domain}($code)';
 }
 
+/// Whether the native side failed a render, whether for want of a codec or over
+/// a damaged clip, as opposed to a full disk, which the user can clear, or a
+/// failure of the app's own code around it.
+bool isNativeRenderFailure(Object cause) =>
+    (cause is RenderEncoderException || cause is PlatformException) &&
+    nativeRenderFailureLabel(cause) != _diskFullLabel;
+
 const _media3CodePrefix = 'ERROR_CODE_';
 
 /// Whether the plugin's own stall watchdog ended the job.

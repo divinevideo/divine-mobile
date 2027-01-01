@@ -12560,6 +12560,24 @@ abstract class AppLocalizations {
   /// **'Shared a video'**
   String get inboxSharedVideoPreview;
 
+  /// Title of an encrypted file in a conversation that is not a photo, a video or audio, or whose type is unknown. inboxFileMessageUnopenable follows on the next line.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get inboxFileMessageFile;
+
+  /// Title of an encrypted photo in a conversation, sent from another app. inboxFileMessageUnopenable follows on the next line.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo'**
+  String get inboxFileMessagePhoto;
+
+  /// Shown under the title of an encrypted photo or file in a conversation: Divine has no way to open it yet, and nothing the reader does changes that.
+  ///
+  /// In en, this message translates to:
+  /// **'Divine can\'t open this yet.'**
+  String get inboxFileMessageUnopenable;
+
   /// Inbox row summary when the latest message in a conversation is an encrypted file that is not a photo, a video or audio. May follow the sender's name and a colon in a group.
   ///
   /// In en, this message translates to:

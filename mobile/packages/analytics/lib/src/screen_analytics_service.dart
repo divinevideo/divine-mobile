@@ -37,9 +37,6 @@ class ScreenAnalyticsService {
 
   final Map<String, _ScreenSession> _activeSessions = {};
 
-  String? _currentScreen;
-  DateTime? _currentScreenStartTime;
-
   /// Number of active tracking sessions (exposed for testing).
   int get activeSessionCount => _activeSessions.length;
 
@@ -182,35 +179,8 @@ class ScreenAnalyticsService {
     );
   }
 
-  /// Track screen view and time spent
+  /// Track screen view
   void trackScreenView(String screenName, {Map<String, dynamic>? params}) {
-    // End previous screen session if exists
-    if (_currentScreen != null && _currentScreenStartTime != null) {
-      final timeSpent = DateTime.now()
-          .difference(_currentScreenStartTime!)
-          .inSeconds;
-
-      unawaited(
-        _sink.logEvent(
-          name: 'screen_time',
-          parameters: _parameters({
-            'screen_name': _currentScreen,
-            'time_spent_seconds': timeSpent,
-          }),
-        ),
-      );
-
-      UnifiedLogger.info(
-        '⏱️  User spent ${timeSpent}s on $_currentScreen',
-        name: 'ScreenAnalytics',
-      );
-    }
-
-    // Start new screen session
-    _currentScreen = screenName;
-    _currentScreenStartTime = DateTime.now();
-
-    // Log screen view
     unawaited(
       _sink.logScreenView(
         screenName: screenName,

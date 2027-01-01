@@ -17,6 +17,7 @@ import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/screens/feed/feed_settings_menu.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/video_publish/video_series_tag_publisher.dart';
+import 'package:openvine/widgets/video_feed_item/feed_playback_toggles_pill.dart';
 import 'package:openvine/widgets/video_metadata/series_picker/new_video_series_form.dart';
 
 import '../../helpers/scroll.dart';
@@ -242,6 +243,29 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(l10n.shareMenuDeleteVideo), findsNothing);
       expect(changes, [true, false]);
+    });
+
+    testWidgets('keeps the menu in place while it closes for a replaced '
+        'video', (tester) async {
+      final current = ValueNotifier(video);
+      addTearDown(current.dispose);
+      await openMenu(tester, current: current);
+      final toggles = find.byType(FeedPlaybackTogglesPill);
+      final delete = find.text(l10n.shareMenuDeleteVideo);
+      final open = tester.getRect(toggles);
+      expect(delete.hitTestable(), findsOneWidget);
+
+      current.value = video.copyWith(id: 'b' * 64);
+      await tester.pump();
+
+      expect(delete, findsOneWidget);
+      expect(tester.getRect(toggles), equals(open));
+
+      // Apply the post-frame close without advancing the reverse animation.
+      await tester.pump();
+      expect(delete, findsOneWidget);
+      expect(delete.hitTestable(), findsNothing);
+      expect(tester.getRect(toggles), equals(open));
     });
 
     testWidgets('clears the open hold when the menu unmounts', (

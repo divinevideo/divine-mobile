@@ -987,6 +987,81 @@ void main() {
       });
     });
 
+    group('updatePublishStatus with requireScheduledPost', () {
+      setUp(
+        () => dao.upsertDraft(
+          id: 'draft-1',
+          title: '',
+          description: '',
+          publishStatus: 'publishing',
+          createdAt: DateTime(2026),
+          lastModified: DateTime(2026),
+          data: '{}',
+          renderedFilePath: null,
+          renderedThumbnailPath: null,
+        ),
+      );
+
+      Future<void> schedulePost(
+        ScheduledPostStatus status, {
+        String eventId = 'event-1',
+        String draftId = 'draft-1',
+      }) => database.scheduledPostsDao.enqueue(
+        ScheduledPost(
+          eventId: eventId,
+          ownerPubkey: 'owner',
+          draftId: draftId,
+          kind: 34236,
+          signedEventJson: '{}',
+          publishAt: 1800000000,
+          status: status,
+          createdAt: DateTime.utc(2026),
+        ),
+      );
+
+      Future<String?> markScheduled() async {
+        final updated = await dao.updatePublishStatus(
+          id: 'draft-1',
+          publishStatus: 'scheduled',
+          requireScheduledPost: true,
+        );
+        final status = (await dao.getDraftById('draft-1'))?.publishStatus;
+        expect(updated, equals(status == 'scheduled'));
+        return status;
+      }
+
+      for (final (postStatus, draftStatus) in [
+        (ScheduledPostStatus.pendingSubmit, 'scheduled'),
+        (ScheduledPostStatus.scheduled, 'scheduled'),
+        (ScheduledPostStatus.failed, 'scheduled'),
+        (ScheduledPostStatus.cancelled, 'publishing'),
+        (ScheduledPostStatus.published, 'publishing'),
+      ]) {
+        test('leaves the draft $draftStatus '
+            'beside a ${postStatus.name} post', () async {
+          await schedulePost(postStatus);
+
+          expect(await markScheduled(), equals(draftStatus));
+        });
+      }
+
+      test('updates a draft whose post is being replaced', () async {
+        await schedulePost(ScheduledPostStatus.cancelled);
+        await schedulePost(
+          ScheduledPostStatus.pendingSubmit,
+          eventId: 'event-2',
+        );
+
+        expect(await markScheduled(), equals('scheduled'));
+      });
+
+      test('ignores the post of another draft', () async {
+        await schedulePost(ScheduledPostStatus.scheduled, draftId: 'draft-2');
+
+        expect(await markScheduled(), equals('publishing'));
+      });
+    });
+
     group('claimLegacyRows', () {
       const pubkeyA =
           'aaaa1111aaaa1111aaaa1111aaaa1111'

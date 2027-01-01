@@ -179,6 +179,19 @@ void main() {
 
         expect(DmSticker.of(message), isNull);
       });
+
+      test('leaves a file captioned with a shortcode a file', () {
+        final message = _message(
+          'https://blossom.example/encrypted',
+          kind: 15,
+          tags: [
+            ['alt', DmSticker.contentFor(sticker)],
+            DmSticker.emojiTagFor(sticker),
+          ],
+        );
+
+        expect(DmSticker.of(message), isNull);
+      });
     });
 
     group('isShortcode', () {

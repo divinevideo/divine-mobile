@@ -25,8 +25,8 @@ import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
-import 'package:openvine/features/year_in_review/year_in_review_publish_format.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/permalink_playback.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
@@ -380,10 +380,11 @@ class _FullscreenFeedBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ranking = this.ranking;
     final source = screen.source;
-    final isRecapPermalink =
+    final playback =
         source is SingleVideoViewSource &&
-        screen.feedRepository is StaticFeedRepository &&
-        isYearInReviewVideo(source.video);
+            screen.feedRepository is StaticFeedRepository
+        ? PermalinkPlayback.forVideo(source.video)
+        : PermalinkPlayback.loop;
     final onPageChanged = screen.onPageChanged;
     final onActiveVideoChanged = screen.onActiveVideoChanged;
     final playbackRepository = ranking ?? screen.feedRepository;
@@ -509,15 +510,13 @@ class _FullscreenFeedBody extends ConsumerWidget {
         dmReplyContext: screen.dmReplyContext,
         fromMessage: screen.fromMessage,
         loadMoreOnEndSwipe:
-            !isRecapPermalink &&
+            playback == PermalinkPlayback.loop &&
             (ranking != null ||
                 source is SingleVideoViewSource ||
                 source is CategoryViewSource ||
                 source is HashtagViewSource ||
                 source is ClassicVinesViewSource),
-        maxPlaybackDuration: isRecapPermalink
-            ? yearInReviewMaxPlaybackDuration
-            : AppConstants.maxFeedPlaybackDuration,
+        maxPlaybackDuration: playback.clipEnd,
         initialVideoKey: switch (source) {
           SingleVideoViewSource(:final video) => video.feedDedupKey,
           _ => null,

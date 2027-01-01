@@ -16,6 +16,7 @@ import 'package:openvine/models/video_editor/split_screen_layout.dart';
 import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/services/video_editor/split_screen_layout_render_service.dart';
 import 'package:openvine/services/video_editor/stop_motion_render_service.dart';
+import 'package:openvine/services/video_editor/video_render_failures.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
     show RenderCanceledException;
 import 'package:unified_logger/unified_logger.dart';
@@ -47,6 +48,10 @@ typedef SplitScreenBakeChromaKeyFn = Future<DivineVideoClip> Function(
 /// Hands files nothing will reference to the editor's deferred cleanup.
 typedef SplitScreenDeferFileCleanupFn = void Function(Iterable<String?> paths);
 
+/// Frees the decoders a preview under the layout screen still holds, which the
+/// render needs one of per cell. Never throws.
+typedef SplitScreenReleaseDecodersFn = Future<void> Function();
+
 void _noopDeferFileCleanup(Iterable<String?> paths) {}
 
 /// Owns a split-screen layout while the user builds it.
@@ -65,18 +70,22 @@ class SplitScreenLayoutCubit extends Cubit<SplitScreenLayoutState>
     SplitScreenMaterializeFn? materializeStopMotionClip,
     SplitScreenBakeChromaKeyFn? bakeCapturedChromaKey,
     SplitScreenDeferFileCleanupFn? deferFileCleanup,
+    SplitScreenReleaseDecodersFn? releasePreviewDecoders,
   }) : _aspectRatio = aspectRatio,
        _renderLayout = renderLayout ?? SplitScreenLayoutRenderService.render,
        _materializeStopMotionClip =
            materializeStopMotionClip ?? StopMotionRenderService.materialize,
        _bakeCapturedChromaKey = bakeCapturedChromaKey,
        _deferFileCleanup = deferFileCleanup ?? _noopDeferFileCleanup,
+       _releasePreviewDecoders = releasePreviewDecoders,
        super(
          SplitScreenLayoutState(
            frameAspectRatio: aspectRatio.value,
            borderColor: borderColor.withValues(alpha: 1),
          ),
        );
+
+  static const _applyContext = 'SplitScreenLayoutCubit.apply';
 
   final model.AspectRatio _aspectRatio;
   final SplitScreenRenderLayoutFn _renderLayout;
@@ -86,6 +95,9 @@ class SplitScreenLayoutCubit extends Cubit<SplitScreenLayoutState>
   /// pending take raw — the same default as the clip editor's.
   final SplitScreenBakeChromaKeyFn? _bakeCapturedChromaKey;
   final SplitScreenDeferFileCleanupFn _deferFileCleanup;
+
+  /// `null` when no preview is open under the screen.
+  final SplitScreenReleaseDecodersFn? _releasePreviewDecoders;
 
   void presetSelected(SplitScreenLayoutPreset preset) {
     if (state.isApplying) return;
@@ -328,6 +340,12 @@ class SplitScreenLayoutCubit extends Cubit<SplitScreenLayoutState>
     }
 
     try {
+      // Ahead of every render, an assembled set's and a baked key's too.
+      if (_releasePreviewDecoders case final release?) {
+        await release();
+        if (isClosed) return;
+      }
+
       final ready = <SplitScreenRenderCell>[];
       for (final (:cell, :rect, :shape) in picked) {
         final clip = await _clipForCell(
@@ -387,8 +405,12 @@ class SplitScreenLayoutCubit extends Cubit<SplitScreenLayoutState>
     } catch (e, stackTrace) {
       cleanUp(written);
       if (isClosed) return;
+      // The user has no way around a render the device cannot do, so that is
+      // reported like a failed export.
       addError(
-        asReportableError(e, context: 'SplitScreenLayoutCubit.apply') ?? e,
+        isNativeRenderFailure(e)
+            ? Reportable(e, context: _applyContext)
+            : asReportableError(e, context: _applyContext) ?? e,
         stackTrace,
       );
       Log.error(

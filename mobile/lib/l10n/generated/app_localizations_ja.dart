@@ -7103,6 +7103,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get inboxSharedVideoPreview => '動画をシェアしました';
 
   @override
+  String get inboxFileMessageFile => 'ファイル';
+
+  @override
+  String get inboxFileMessagePhoto => '写真';
+
+  @override
+  String get inboxFileMessageUnopenable => 'Divineではまだ開けません。';
+
+  @override
   String get inboxFilePreviewFile => 'ファイルを送信しました';
 
   @override

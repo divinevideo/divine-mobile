@@ -213,6 +213,35 @@ void main() {
     });
   });
 
+  group('isNativeRenderFailure', () {
+    test('holds for a codec or renderer that gave up', () {
+      expect(
+        isNativeRenderFailure(const RenderEncoderException.transient()),
+        isTrue,
+      );
+      expect(
+        isNativeRenderFailure(PlatformException(code: 'RENDER_ERROR')),
+        isTrue,
+      );
+    });
+
+    test('does not hold for a full disk or a failure of the app', () {
+      expect(
+        isNativeRenderFailure(
+          PlatformException(
+            code: 'RENDER_ERROR',
+            details: <Object?, Object?>{
+              'domain': 'AVFoundationErrorDomain',
+              'code': NativeFailureDetails.avErrorDiskFull,
+            },
+          ),
+        ),
+        isFalse,
+      );
+      expect(isNativeRenderFailure(Exception('backdrop is gone')), isFalse);
+    });
+  });
+
   group('nativeRenderFailureLabel', () {
     PlatformException renderError(
       String message, {

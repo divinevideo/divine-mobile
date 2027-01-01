@@ -98,9 +98,10 @@ abstract final class DmSticker {
     return name == null ? null : _byFileName[name];
   }
 
-  /// The sticker [message] is, or `null` for any other message.
+  /// The sticker [message] is, or `null` for any other message. A file is
+  /// never one, whatever its caption says.
   static DmStickerContent? of(DmMessage message) =>
-      ofContent(message.readableText, message.tags);
+      message.isFileMessage ? null : ofContent(message.content, message.tags);
 
   /// The sticker a message or comment with [content] and [tags] is, or
   /// `null` for anything else.

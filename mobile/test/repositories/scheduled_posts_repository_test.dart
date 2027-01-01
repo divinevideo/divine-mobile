@@ -909,6 +909,95 @@ void main() {
       });
     });
 
+    group('draftIdsWithoutPost', () {
+      Future<void> saveScheduledDraft(DateTime? scheduledAt) =>
+          database.draftsDao.upsertDraft(
+            id: 'lost',
+            title: '',
+            description: '',
+            publishStatus: 'scheduled',
+            createdAt: now,
+            lastModified: now,
+            data: jsonEncode({'scheduledAt': scheduledAt?.toIso8601String()}),
+            renderedFilePath: null,
+            renderedThumbnailPath: null,
+            ownerPubkey: owner,
+          );
+
+      Future<List<String>> draftsAfter(ScheduleListResult answer) async {
+        when(() => client.list()).thenAnswer((_) async => answer);
+        return repository.draftIdsWithoutPost(
+          await repository.syncFromServer(),
+        );
+      }
+
+      setUp(() => saveScheduledDraft(publishAt));
+
+      for (final (state, drafts) in [
+        (ScheduledPostServerState.schedule, const <String>[]),
+        (ScheduledPostServerState.published, const <String>[]),
+        (ScheduledPostServerState.cancel, const ['lost']),
+        (ScheduledPostServerState.failed, const ['lost']),
+      ]) {
+        test('returns $drafts when the relay lists a ${state.name} video '
+            'at its time', () async {
+          expect(
+            await draftsAfter(ScheduleListLoaded([entry('f' * 64, state)])),
+            equals(drafts),
+          );
+        });
+      }
+
+      for (final state in [
+        ScheduledPostServerState.schedule,
+        ScheduledPostServerState.published,
+      ]) {
+        test('ignores a ${state.name} sound at its time', () async {
+          expect(
+            await draftsAfter(
+              ScheduleListLoaded([entry('f' * 64, state, kind: 1063)]),
+            ),
+            equals(['lost']),
+          );
+        });
+      }
+
+      test('ignores a video at another time', () async {
+        expect(
+          await draftsAfter(
+            ScheduleListLoaded([
+              entry(
+                'f' * 64,
+                ScheduledPostServerState.schedule,
+                at: publishAt.add(const Duration(seconds: 1)),
+              ),
+            ]),
+          ),
+          equals(['lost']),
+        );
+      });
+
+      test('returns a draft without a time whatever the relay holds', () async {
+        await saveScheduledDraft(null);
+
+        expect(
+          await draftsAfter(
+            ScheduleListLoaded([
+              entry('f' * 64, ScheduledPostServerState.schedule),
+            ]),
+          ),
+          equals(['lost']),
+        );
+      });
+
+      test('returns nothing when the relay does not answer', () async {
+        expect(
+          await draftsAfter(const ScheduleListFailure('offline')),
+          isEmpty,
+        );
+      });
+    });
+
     group('cancelOnServer', () {
       test(
         'withdraws what a hand-off still in flight leaves on the relay',

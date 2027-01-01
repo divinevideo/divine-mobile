@@ -179,6 +179,7 @@ void main() {
         draftId: any(named: 'draftId'),
         status: any(named: 'status'),
         publishError: any(named: 'publishError'),
+        requireScheduledPost: any(named: 'requireScheduledPost'),
       ),
     ).thenAnswer((_) async => true);
     when(() => storage.deleteDraft(any())).thenAnswer((_) async {});

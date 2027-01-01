@@ -89,6 +89,7 @@ import 'package:openvine/widgets/video_editor/draw_editor/paint_editor_stroke_wi
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_preview.dart';
 import 'package:openvine/widgets/video_editor/eyedropper/eyedropper_source.dart';
 import 'package:openvine/widgets/video_editor/filter_editor/video_editor_filter_preview.dart';
+import 'package:openvine/widgets/video_editor/main_editor/editor_preview_decoders.dart';
 import 'package:openvine/widgets/video_editor/main_editor/hit_test_expander.dart';
 import 'package:openvine/widgets/video_editor/main_editor/interactive_card_safe_area_guide.dart';
 import 'package:openvine/widgets/video_editor/main_editor/playhead_interpolator.dart';
@@ -811,6 +812,12 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   Completer<void>? _decoderReleaseGate;
   bool _isMetadataRouteActive = false;
 
+  EditorPreviewDecoders? _previewDecoders;
+
+  /// The release a screen over the editor asked for through
+  /// [_previewDecoders], until it gives the decoders back.
+  Future<void>? _decoderLoan;
+
   /// Bumped by every Done, so only the latest one reopens the players.
   int _doneGeneration = 0;
 
@@ -1130,6 +1137,12 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
       _liveVolumeNotifier?.removeListener(_onLiveVolumeChanged);
       _liveVolumeNotifier = liveVolume?..addListener(_onLiveVolumeChanged);
     }
+    final previewDecoders = scope.previewDecoders;
+    if (!identical(previewDecoders, _previewDecoders)) {
+      _previewDecoders?.detach();
+      _previewDecoders = previewDecoders
+        ?..attach(onRelease: _lendDecoders, onReopen: _takeDecodersBack);
+    }
     final liveEqualizer = scope.liveEqualizerNotifier;
     if (!identical(liveEqualizer, _liveEqualizerNotifier)) {
       _liveEqualizerNotifier?.removeListener(_onLiveEqualizerChanged);
@@ -1345,6 +1358,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     // Null it so a release/init still awaiting bails instead of double-disposing
     // or writing to the disposed notifier below.
     _videoPlayer = null;
+    _previewDecoders?.detach();
     _liveVolumeNotifier?.removeListener(_onLiveVolumeChanged);
     _liveEqualizerNotifier?.removeListener(_onLiveEqualizerChanged);
     _isPlayerReadyNotifier.dispose();
@@ -1983,7 +1997,9 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   /// videos, where [_stopMotionClock] left off, and shows that player's
   /// picture once its first frame is in.
   Future<void> _enterNativeStopMotionPlayback() async {
-    if (_playsStopMotionNatively || _isMetadataRouteActive) {
+    if (_playsStopMotionNatively ||
+        _isMetadataRouteActive ||
+        _decoderLoan != null) {
       _awaitsStopMotionVideo.value = false;
       return;
     }
@@ -2694,6 +2710,68 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     if (released == null || !mounted) return;
     released.value = true;
     await detachedClipPlayers.disposeIdle();
+  }
+
+  /// Closes every preview for a screen over the editor that renders on its
+  /// own, until [_takeDecodersBack].
+  Future<void> _lendDecoders() => _decoderLoan ??= _releaseForRender();
+
+  Future<void> _releaseForRender() {
+    Log.info(
+      '🎬 Releasing the preview for a render over the editor',
+      name: 'VideoEditorCanvas',
+      category: LogCategory.video,
+    );
+    _composition.suspendRenders();
+    _stopMotionPreviews.suspendRenders();
+    final previewReleased = VideoEditorScope.of(
+      context,
+    ).previewReleasedNotifier;
+    return VideoEditorCanvas.releaseDecodersForExport([
+      _releasePlayer,
+      () => _releaseDetachedClipPlayers(previewReleased),
+    ]);
+  }
+
+  Future<void> _takeDecodersBack() async {
+    final loan = _decoderLoan;
+    if (loan == null) return;
+    await loan;
+    _decoderLoan = null;
+    if (!mounted) return;
+    // The bloc's clips: the clip manager follows an edit a little later, and
+    // the player has to open with the clip the screen just added.
+    await _reopenPlayers(
+      context.read<ClipEditorBloc>().state.clips,
+      startPosition: context.read<VideoEditorMainBloc>().state.currentPosition,
+      previewReleased: VideoEditorScope.of(context).previewReleasedNotifier,
+    );
+  }
+
+  /// Opens the previews again that an export or a render had closed.
+  ///
+  /// Returns whether the composition plays on the native player.
+  Future<bool> _reopenPlayers(
+    List<DivineVideoClip> clips, {
+    required Duration startPosition,
+    required ValueNotifier<bool>? previewReleased,
+  }) async {
+    // Opens the detached clips' players again, alongside the preview player.
+    previewReleased?.value = false;
+    // Like the players, the preview renders wait for the render to finish;
+    // [_initializePlayer] asks for them again.
+    _composition.resumeRenders();
+    _stopMotionPreviews.resumeRenders();
+    if (_usesStopMotionClock) {
+      // An assembly the render cancelled starts again.
+      _syncStopMotionPlayback(hasFrameEffects: _stopMotionNeedsNativePlayer);
+      return false;
+    }
+    // A stop-motion composition on the native player comes back to it, from
+    // the videos it already played.
+    if (_clipPaths.isEmpty && !_playsStopMotionNatively) return false;
+    await _initializePlayer(clips, startPosition: startPosition);
+    return true;
   }
 
   /// Where the exported video ends, and every sound with it.
@@ -3772,24 +3850,12 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     // A later Done started another export, which needs the decoders now; its
     // own return reopens the players.
     if (!mounted || !isLatestDone) return;
-    // Opens the detached clips' players again, alongside the preview player.
-    previewReleased?.value = false;
-    // Like the players, the preview renders wait for the export to finish;
-    // [_initializePlayer] asks for them again.
-    _composition.resumeRenders();
-    _stopMotionPreviews.resumeRenders();
-    if (_usesStopMotionClock) {
-      // An assembly the export cancelled starts again.
-      _syncStopMotionPlayback(hasFrameEffects: _stopMotionNeedsNativePlayer);
-      return;
-    }
-    // A stop-motion composition on the native player comes back to it, from
-    // the videos it already played.
-    if (_clipPaths.isEmpty && !_playsStopMotionNatively) return;
-    await _initializePlayer(
+    final isOnPlayer = await _reopenPlayers(
       ref.read(clipManagerProvider).clips,
       startPosition: resumePosition,
+      previewReleased: previewReleased,
     );
+    if (!isOnPlayer) return;
     if (mounted && wasPlaying) {
       await _videoPlayer?.play();
     }

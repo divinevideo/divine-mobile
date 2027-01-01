@@ -563,7 +563,10 @@ class TransitionSeamRenderService {
   /// v11: pro_video_editor 2.67.1 scales and centers both clips of an overlap
   /// blend on iOS/macOS, where an earlier seam drew an incoming clip of
   /// another size unscaled in the top left corner or stretched.
-  static const _seamCacheVersion = 11;
+  /// v12: pro_video_editor 2.67.5 fixes an overlap blend on iOS/macOS next to a
+  /// clip whose file stores its picture turned: an earlier seam can have lost
+  /// that clip, or run a wipe to it in the wrong direction.
+  static const _seamCacheVersion = 12;
 
   String _key(
     DivineVideoClip clipA,

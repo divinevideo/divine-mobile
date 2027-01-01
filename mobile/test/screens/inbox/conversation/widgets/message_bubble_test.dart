@@ -3150,7 +3150,7 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: MessageBubble(
-            // A kind 15 body is the ciphertext URL, never user-visible copy.
+            // Whatever the bubble is given as text, a video card stands alone.
             message: 'https://blossom.example/encrypted',
             timestamp: '2:30 PM',
             isSent: isSent,

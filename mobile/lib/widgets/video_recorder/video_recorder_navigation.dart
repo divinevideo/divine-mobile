@@ -258,7 +258,9 @@ Future<void> openRecorderLibrary(BuildContext context, WidgetRef ref) async {
     type: clipTypeFilter.queryValue,
   ).push<void>(context);
 
-  await awaitPushTransition(context);
+  // A library closed during its entrance animation never covers the recorder;
+  // see [_openVideoEditorFromRecorder].
+  await Future.any<void>([awaitPushTransition(context), navigation]);
   if (bloc.isClosed) return;
   await _pauseCameraForNavigation(bloc);
   await ref.read(audioSessionServiceProvider).resetAudioSession();

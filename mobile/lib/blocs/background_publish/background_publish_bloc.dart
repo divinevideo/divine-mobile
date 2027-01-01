@@ -330,6 +330,7 @@ class BackgroundPublishBloc
       await _persistPublishStatus(
         draftId: event.draft.id,
         status: PublishStatus.scheduled,
+        requireScheduledPost: true,
       );
       await _deleteSourceDraft(event.draft);
       final updatedUploads = state.uploads
@@ -808,10 +809,14 @@ class BackgroundPublishBloc
     }
   }
 
+  /// With [requireScheduledPost], a draft without a scheduled post keeps its
+  /// status: the creator can cancel the post while its result waits here
+  /// behind another upload.
   Future<void> _persistPublishStatus({
     required String draftId,
     required PublishStatus status,
     String? publishError,
+    bool requireScheduledPost = false,
     bool propagateFailure = false,
   }) async {
     try {
@@ -819,8 +824,9 @@ class BackgroundPublishBloc
         draftId: draftId,
         status: status,
         publishError: publishError,
+        requireScheduledPost: requireScheduledPost,
       );
-      if (!updated) {
+      if (!updated && !requireScheduledPost) {
         throw StateError('Draft $draftId was missing during status update');
       }
     } catch (error, stackTrace) {

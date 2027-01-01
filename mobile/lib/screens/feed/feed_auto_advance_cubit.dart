@@ -104,7 +104,7 @@ class FeedAutoAdvanceCubit extends Cubit<FeedAutoAdvanceState> {
     emit(state.copyWith(suppressed: false, pendingPaginationAdvance: false));
   }
 
-  /// Holds the menu's episode while its actions are visible.
+  /// Holds the menu's episode while the menu is open, until it starts to close.
   void setSettingsMenuOpen(bool open) {
     if (isClosed) return;
     emit(

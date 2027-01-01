@@ -19,7 +19,14 @@ enum ScheduledPostStatus {
   scheduled,
   published,
   failed,
-  cancelled,
+  cancelled;
+
+  /// Whether a post in this state keeps its draft out of the drafts: it can
+  /// still go out, or it failed and waits in the scheduled posts for a retry.
+  bool get holdsDraft => switch (this) {
+    pendingSubmit || scheduled || failed => true,
+    published || cancelled => false,
+  };
 }
 
 class UnknownScheduledPostStatusException implements Exception {
@@ -242,6 +249,38 @@ class ScheduledPostsDao extends DatabaseAccessor<AppDatabase>
     return select(scheduledPosts)
       ..where((t) => t.ownerPubkey.equals(ownerPubkey))
       ..orderBy([(t) => OrderingTerm(expression: t.publishAt)]);
+  }
+
+  /// The drafts of [ownerPubkey] that are marked scheduled but have no row
+  /// here, each with its publish time in unix seconds if it has one.
+  ///
+  /// One statement reads both tables: between two reads, a post that is just
+  /// being scheduled could look like it has no row.
+  Future<List<({String id, int? publishAt})>> scheduledDraftsWithoutRow(
+    String ownerPubkey,
+  ) async {
+    // The plus is there for the same reason as in
+    // [DraftsDao.getDraftSummaries].
+    final rows = await customSelect(
+      r'''
+      SELECT id, json_extract(data, '$.scheduledAt') AS scheduled_at
+      FROM drafts
+      WHERE json_valid(data)
+        AND +publish_status = 'scheduled'
+        AND +owner_pubkey = ?
+        AND NOT EXISTS (
+          SELECT 1 FROM scheduled_posts WHERE draft_id = drafts.id
+        )
+      ''',
+      variables: [Variable.withString(ownerPubkey)],
+    ).get();
+    return rows.map((row) {
+      final time = DateTime.tryParse(row.read<String?>('scheduled_at') ?? '');
+      return (
+        id: row.read<String>('id'),
+        publishAt: time == null ? null : time.millisecondsSinceEpoch ~/ 1000,
+      );
+    }).toList();
   }
 
   /// Moves a row to [status]. [failureReason] replaces the stored reason

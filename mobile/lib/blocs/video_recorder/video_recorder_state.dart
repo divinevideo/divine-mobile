@@ -302,7 +302,8 @@ class VideoRecorderBlocState extends Equatable {
   /// Current recording state.
   final VideoRecorderState recordingState;
 
-  /// Why camera initialization failed, or null if it has not.
+  /// Why camera initialization failed, or null if it has not. Stays until the
+  /// next start begins.
   ///
   /// A reason code, not a message — the UI localizes it. See
   /// [CameraInitializationError].
@@ -733,6 +734,7 @@ class VideoRecorderBlocState extends Equatable {
     bool? isVideoStabilizationSupported,
     TimerDuration? timerDuration,
     CameraInitializationError? initializationError,
+    bool clearInitializationError = false,
     GhostFrameMode? ghostFrameMode,
     bool? showGridLines,
     bool? isLevelSupported,
@@ -829,7 +831,9 @@ class VideoRecorderBlocState extends Equatable {
       isVideoStabilizationSupported:
           isVideoStabilizationSupported ?? this.isVideoStabilizationSupported,
       timerDuration: timerDuration ?? this.timerDuration,
-      initializationError: initializationError ?? this.initializationError,
+      initializationError: clearInitializationError
+          ? null
+          : (initializationError ?? this.initializationError),
       ghostFrameMode: ghostFrameMode ?? this.ghostFrameMode,
       showGridLines: showGridLines ?? this.showGridLines,
       isLevelSupported: isLevelSupported ?? this.isLevelSupported,

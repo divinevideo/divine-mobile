@@ -107,6 +107,7 @@ void main() {
         () => drafts.updatePublishStatus(
           draftId: 'schedule',
           status: PublishStatus.scheduled,
+          requireScheduledPost: true,
         ),
       ).thenAnswer((_) async {
         scheduled.complete();

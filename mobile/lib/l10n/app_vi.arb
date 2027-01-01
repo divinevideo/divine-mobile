@@ -3175,6 +3175,9 @@
     "description": "Shown on the inviter's own outgoing collaborator invite card in their DM with the collaborator. Replaces Accept/Ignore which are recipient-only actions."
   },
   "inboxSharedVideoPreview": "Đã chia sẻ một video",
+  "inboxFileMessageFile": "Tệp",
+  "inboxFileMessagePhoto": "Ảnh",
+  "inboxFileMessageUnopenable": "Divine chưa thể mở mục này.",
   "inboxFilePreviewFile": "Đã gửi một tệp",
   "inboxFilePreviewPhoto": "Đã gửi một ảnh",
   "inboxFilePreviewVideo": "Đã gửi một video",

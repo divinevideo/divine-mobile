@@ -1,6 +1,5 @@
-// ABOUTME: Top-app-bar settings menu for the home video feed.
-// ABOUTME: Renders the More icon button and the playback-controls popover
-// ABOUTME: that toggles auto-advance, audio mute, and closed captions.
+// ABOUTME: Settings menu for the home feed, fullscreen feed and series player.
+// ABOUTME: Shows playback toggles and, for the creator's video, owner actions.
 
 import 'dart:async';
 
@@ -31,8 +30,8 @@ import 'package:openvine/widgets/video_feed_item/feed_settings_menu_motion.dart'
 /// the home feed's top bar (as the trailing sibling of the feed-mode
 /// selector) and on the fullscreen video screen (as a `customActions`
 /// entry on its [DiVineAppBar]). Tapping opens a popover anchored 16 px
-/// below the button's bottom end corner with three scrim-toggled
-/// controls: playback mode (auto-advance), audio mute, and closed captions.
+/// below the button's bottom end corner with the scrim-toggled controls:
+/// playback mode (auto-advance), audio mute, closed captions, and reactions.
 /// It rolls out of the button and back into it (see [FeedSettingsMenuMotion]).
 ///
 /// The popover content is the shared [FeedPlaybackTogglesPill] widget.
@@ -50,7 +49,7 @@ class FeedSettingsMenu extends ConsumerStatefulWidget {
   /// See [FeedPlaybackTogglesPill.allowAutoAdvanceWithReducedMotion].
   final bool allowAutoAdvanceWithReducedMotion;
 
-  /// Called with true when the popover opens and false when it closes.
+  /// Called with true when the popover opens and false when it starts closing.
   final ValueChanged<bool>? onOpenChanged;
 
   @override
@@ -67,8 +66,13 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu>
   /// Whether the menu is open. Turns false as soon as it starts to close,
   /// while [_controller] keeps showing it until [_reveal] has run back.
   final ValueNotifier<bool> _isShowing = ValueNotifier(false);
+
+  /// The video the menu was opened for. The menu is drawn for it until it has
+  /// closed, so it keeps its shape when the feed moves on.
   VideoEvent? _menuVideo;
 
+  /// [_menuVideo] while the feed still shows it, so no action reaches a video
+  /// that was replaced.
   VideoEvent? get _actionVideo =>
       _menuVideo?.id == widget.video?.id ? _menuVideo : null;
 
@@ -146,7 +150,7 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu>
   }
 
   bool get _isOwnVideo {
-    final video = _actionVideo;
+    final video = _menuVideo;
     if (video == null) return false;
     final currentUserPubkey = ref
         .watch(authServiceProvider)
@@ -249,7 +253,7 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu>
           value: _ownerVideoActionsCubit,
           child: BlocBuilder<OwnerVideoActionsCubit, OwnerVideoActionsState>(
             builder: (context, state) {
-              final video = _actionVideo;
+              final video = _menuVideo;
               final operation = state.forVideo(video?.id ?? '');
               final isOwnVideo = _isOwnVideo;
               final canAddToSeries =
@@ -300,10 +304,10 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu>
   }
 }
 
-/// Overlay rendered while the popover is open: a full-screen tap catcher
-/// that dismisses the popover, plus the popover itself anchored 16 px below
-/// the trigger button's bottom end corner, so it opens into the screen in
-/// either reading direction.
+/// Overlay rendered while the popover is open or closing: a full-screen tap
+/// catcher that dismisses the popover, plus the popover itself anchored 16 px
+/// below the trigger button's bottom end corner, so it opens into the screen
+/// in either reading direction.
 class _FeedSettingsOverlay extends StatelessWidget {
   const _FeedSettingsOverlay({
     required this.link,

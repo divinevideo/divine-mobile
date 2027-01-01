@@ -5,6 +5,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:db_client/db_client.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:dm_repository/dm_repository.dart';
+import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -14,11 +15,13 @@ import 'package:models/models.dart' as model;
 import 'package:nostr_sdk/event.dart';
 import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
 import 'package:openvine/blocs/profile_feed/profile_feed_cubit.dart';
+import 'package:openvine/config/official_accounts.dart' show kHqPubkeyHex;
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/creator_delete_enforcement_providers.dart';
 import 'package:openvine/providers/social_providers.dart';
@@ -397,6 +400,40 @@ void main() {
         final vertical = tester.getSize(tiles.at(1));
         expect(square.height, moreOrLessEquals(square.width));
         expect(vertical.height, moreOrLessEquals(vertical.width * 3 / 2));
+      });
+
+      testWidgets('a long HQ tile opens alone with profile attribution', (
+        tester,
+      ) async {
+        when(() => mockAuth.currentPublicKeyHex).thenReturn(_ownPubkey);
+        final video = _createTestVideos(pubkey: kHqPubkeyHex).first.copyWith(
+          id: 'a' * 64,
+          duration: 136,
+        );
+        final router = MockGoRouter();
+        when(() => router.push<void>(any(), extra: any(named: 'extra')))
+            .thenAnswer((_) async {});
+        await tester.pumpWidget(
+          MockGoRouterProvider(
+            goRouter: router,
+            child: buildSubject(userIdHex: kHqPubkeyHex, videos: [video]),
+          ),
+        );
+        await tester.tap(_thumbnail(1));
+        await tester.pump();
+        final extra =
+            verify(
+                  () => router.push<void>(
+                    '${RoutePaths.pooledFullscreenVideoFeed}?video=${video.id}',
+                    extra: captureAny(named: 'extra'),
+                  ),
+                ).captured.single
+                as PooledFullscreenVideoFeedArgs;
+        expect(extra.trafficSource, ViewTrafficSource.profile);
+        expect(extra.tileOrigin?.videoId, video.id);
+        expect(extra.initialIndex, 0);
+        expect(extra.feedRepository, isA<StaticFeedRepository>());
+        expect((extra.source as SingleVideoViewSource).video, same(video));
       });
 
       testWidgets(
