@@ -23,6 +23,7 @@ import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
 import 'package:openvine/extensions/edited_audio_tracks.dart';
+import 'package:openvine/features/creation_analytics/post_details_usage.dart';
 import 'package:openvine/l10n/current_app_l10n.dart';
 import 'package:openvine/mentions/mention_text_editing.dart';
 import 'package:openvine/models/audio_share_attribution.dart';
@@ -43,6 +44,7 @@ import 'package:openvine/models/video_metadata/video_metadata_expiration.dart';
 import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/observability/video_generation_trace.dart';
+import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/crash_reporting_provider.dart';
@@ -1499,7 +1501,13 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         state = state.copyWith(isSavingDraft: false);
       }
     }
-    return saveAsDraft(enforceCreateNewDraft: true);
+    final outcome = await saveAsDraft(enforceCreateNewDraft: true);
+    if (outcome == DraftSaveOutcome.saved &&
+        ref.mounted &&
+        _autosaveSession == session) {
+      _reportPostDetails(.saveDraft);
+    }
+    return outcome;
   }
 
   /// Save into the camera slot first. Even a write that outlives its timeout
@@ -2823,6 +2831,13 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       category: .video,
     );
 
+    final isMembershipRetryOnly =
+        timeline.postsAsSeries &&
+        state.seriesEpisodeNotAdded != null &&
+        state.seriesPlanFor(timeline).windows.isEmpty;
+    if (!isMembershipRetryOnly) {
+      _reportPostDetails(.post);
+    }
     final publish = ref.read(videoPublishProvider.notifier);
     if (!timeline.postsAsSeries) {
       await publish.publishVideo(context, getActiveDraft(forPublish: true));
@@ -2969,6 +2984,34 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   }
 
   // === PRIVATE HELPERS ===
+
+  /// Reports which fields of the post details screen the creator set.
+  ///
+  /// Detached, so a failure here never holds back the post or the save.
+  void _reportPostDetails(PostDetailsAction action) => runProviderDetached(
+    Future.sync(
+      () => ref
+          .read(creationAnalyticsTrackerProvider)
+          .postDetailsSubmitted(
+            action: action,
+            usage: postDetailsUsage(
+              state,
+              isReply: ref.read(videoReplyContextProvider) != null,
+              isCollabRoomPost: ref.read(collabRoomPostProvider) != null,
+              postsAsSeries: _clipManager.postsAsSeries,
+              canPostIntoSeries: ref.read(canPostIntoSeriesProvider),
+              audioReuseByDefault: ref
+                  .read(audioSharingPreferenceServiceProvider)
+                  .isAudioSharingEnabled,
+              accountContentWarnings: ref
+                  .read(accountLabelServiceProvider)
+                  .defaultVideoLabels,
+            ),
+          ),
+    ),
+    'report the post details the creator set',
+    logName: 'VideoEditorNotifier',
+  );
 
   /// Why the series of a 60s recording is not ready: its draft could not be
   /// saved, or, without a failed save, the series was not created.
