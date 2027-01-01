@@ -8,6 +8,7 @@ import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/widgets/audio/public_audio_credit_editor.dart';
+import 'package:openvine/widgets/video_metadata/video_metadata_field_icon.dart';
 
 /// Lets the creator offer the post's audio for reuse and edit the public
 /// credit that ships with it.
@@ -62,6 +63,7 @@ class VideoMetadataAudioSharingSection extends ConsumerWidget {
         Material(
           type: MaterialType.transparency,
           child: DivineSwitchTile(
+            leading: const VideoMetadataFieldIcon(.musicNote),
             value: allowAudioReuse,
             title: context.l10n.soundAllowRemix,
             subtitle: derivativesAllowed

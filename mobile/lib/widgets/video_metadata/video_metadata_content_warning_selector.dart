@@ -91,6 +91,7 @@ class VideoMetadataContentWarningSelector extends ConsumerWidget {
         : '';
 
     return VideoMetadataSelectionTile(
+      icon: .warning,
       onTap: () => _selectContentWarnings(context, ref),
       semanticsLabel:
           context.l10n.videoMetadataSelectContentWarningsSemanticLabel,

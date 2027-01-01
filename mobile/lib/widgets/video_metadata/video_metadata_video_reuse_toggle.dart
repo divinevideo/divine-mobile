@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
+import 'package:openvine/widgets/video_metadata/video_metadata_field_icon.dart';
 
 /// Lets the creator allow others to add this post to their clips.
 ///
@@ -23,6 +24,7 @@ class VideoMetadataVideoReuseToggle extends ConsumerWidget {
     return Material(
       type: MaterialType.transparency,
       child: DivineSwitchTile(
+        leading: const VideoMetadataFieldIcon(.filmSlate),
         value: allowVideoReuse && !soundForbidsDerivatives,
         title: context.l10n.videoMetadataVideoReuseTitle,
         subtitle: soundForbidsDerivatives
