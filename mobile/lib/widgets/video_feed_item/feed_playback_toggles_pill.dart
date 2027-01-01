@@ -262,8 +262,8 @@ class _PlaybackModeToggle extends StatelessWidget {
             // The snackbar is a live region, so it carries the screen-reader
             // announcement on its own — no separate `announceDetached`, which
             // would make a reader speak twice with two different strings.
-            // It also names reactions going off: in the popover, which closes
-            // on this tap, their icon never shows it.
+            // It also names reactions going off: the popover closes on this
+            // tap, so their icon shows it only for a moment.
             _showToggleFeedback(
               context,
               [
