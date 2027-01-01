@@ -15,11 +15,16 @@ typedef NotificationActivitySend = Future<void> Function(
 
 /// Reports visits and presence independently of analytics and inbox read state.
 class NotificationActivitySessionCoordinator {
+  /// [stopsUntilReturn] marks errors that may need the person to act outside
+  /// the app. Five in a row, the first failure and four retries, stop all
+  /// reports until the app regains focus or returns to the foreground.
   NotificationActivitySessionCoordinator({
     required NotificationActivitySend send,
+    bool Function(Object error)? stopsUntilReturn,
     BackgroundTaskGuard? backgroundTaskGuard,
     Duration backgroundSendTimeout = defaultBackgroundSendTimeout,
   }) : _send = send,
+       _stopsUntilReturn = stopsUntilReturn,
        _backgroundTaskGuard = backgroundTaskGuard,
        _backgroundSendTimeout = backgroundSendTimeout;
 
@@ -41,6 +46,7 @@ class NotificationActivitySessionCoordinator {
   static const _maximumSequence = 2147483647;
 
   final NotificationActivitySend _send;
+  final bool Function(Object error)? _stopsUntilReturn;
   final BackgroundTaskGuard? _backgroundTaskGuard;
   final Duration _backgroundSendTimeout;
   String? _owner;
@@ -53,8 +59,10 @@ class NotificationActivitySessionCoordinator {
   Duration? _heartbeatAt;
   bool _disposed = false;
   bool _reportingDisabled = false;
+  bool _waitingForReturn = false;
   bool _sending = false;
   int _retryCount = 0;
+  int _stoppingFailures = 0;
   NotificationActivityUpdate? _pending;
   Timer? _heartbeat;
   Timer? _retry;
@@ -112,7 +120,7 @@ class NotificationActivitySessionCoordinator {
     if (!_ready) return;
     if (foreground) {
       _emit(NotificationActivityState.foreground);
-    } else if (_sequence > 0) {
+    } else if (_sequence > 0 && !_waitingForReturn) {
       _emit(NotificationActivityState.background);
     }
   }
@@ -129,6 +137,7 @@ class NotificationActivitySessionCoordinator {
         _retry = null;
       }
     } else if (_ready && _foreground) {
+      _waitingForReturn = false;
       _scheduleHeartbeat();
       if (_retryAt == null) {
         unawaited(_drain());
@@ -164,6 +173,8 @@ class NotificationActivitySessionCoordinator {
     }
     // A real transition starts its own backoff; heartbeats keep the failing one.
     if (!isHeartbeat) {
+      _waitingForReturn = false;
+      _stoppingFailures = 0;
       _retry?.cancel();
       _retry = null;
       _retryAt = null;
@@ -301,6 +312,7 @@ class NotificationActivitySessionCoordinator {
           if (isCurrent()) {
             _pending = null;
             _retryCount = 0;
+            _stoppingFailures = 0;
           }
         } on Object catch (error) {
           if (!_disposed &&
@@ -317,7 +329,13 @@ class NotificationActivitySessionCoordinator {
             return;
           }
           if (!isPendingUpdate()) continue;
-          if (_foreground || _retryCount < _retryDelays.length) {
+          _stoppingFailures = (_stopsUntilReturn?.call(error) ?? false)
+              ? _stoppingFailures + 1
+              : 0;
+          final retries = _foreground
+              ? _stoppingFailures <= _retryDelays.length
+              : _retryCount < _retryDelays.length;
+          if (retries) {
             final delay =
                 _retryDelays[_retryCount.clamp(0, _retryDelays.length - 1)];
             if (_retryCount < _retryDelays.length) _retryCount++;
@@ -330,9 +348,11 @@ class NotificationActivitySessionCoordinator {
             _retryAt = _elapsed.elapsed + delay;
             _armRetry();
           } else {
+            _waitingForReturn = true;
+            _stopTimers();
             Log.warning(
               'Activity report failed (${error.runtimeType}); '
-              'background retries exhausted',
+              'no more retries until the app returns',
               name: 'NotificationActivity',
               category: LogCategory.system,
             );

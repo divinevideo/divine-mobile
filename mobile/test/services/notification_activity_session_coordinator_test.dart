@@ -327,6 +327,157 @@ void main() {
       });
     });
 
+    group('when only a return to the app can help', () {
+      late List<(int, NotificationActivityUpdate)> attempts;
+      late bool succeeds;
+
+      NotificationActivitySessionCoordinator waiting(FakeAsync async) {
+        attempts = [];
+        succeeds = false;
+        final coordinator = NotificationActivitySessionCoordinator(
+          send: (_, update, _) async {
+            attempts.add((async.elapsed.inSeconds, update));
+            if (!succeeds) throw StateError('no permission');
+          },
+          stopsUntilReturn: (error) => error is StateError,
+        );
+        addTearDown(coordinator.dispose);
+        coordinator.setAccount(owner: owner, ready: true);
+        coordinator.setForeground(true);
+        async.elapse(const Duration(minutes: 16));
+        return coordinator;
+      }
+
+      test('retries and heartbeats stop after the fourth retry', () {
+        fakeAsync((async) {
+          waiting(async);
+          expect(attempts.map((attempt) => attempt.$1), [0, 5, 20, 50, 110]);
+        });
+      });
+
+      for (final (name, isOffline, sentAt, expected) in [
+        (
+          'an outage before them',
+          (int attempt) => attempt < 4,
+          <int>[],
+          [0, 5, 20, 50, 110, 170, 230, 290, 350],
+        ),
+        (
+          'an outage between them',
+          (int attempt) => attempt == 2,
+          <int>[],
+          [0, 5, 20, 50, 110, 170, 230, 290],
+        ),
+        (
+          'a delivered report before them',
+          (int attempt) => false,
+          [3],
+          [0, 5, 20, 50, 90, 95, 110, 140, 200],
+        ),
+      ]) {
+        test('$name does not use up the four retries', () {
+          fakeAsync((async) {
+            final times = <int>[];
+            final coordinator = NotificationActivitySessionCoordinator(
+              send: (_, _, _) async {
+                final attempt = times.length;
+                times.add(async.elapsed.inSeconds);
+                if (sentAt.contains(attempt)) return;
+                if (isOffline(attempt)) {
+                  throw const FunnelcakeTimeoutException();
+                }
+                throw StateError('no permission');
+              },
+              stopsUntilReturn: (error) => error is StateError,
+            );
+            addTearDown(coordinator.dispose);
+            coordinator.setAccount(owner: owner, ready: true);
+            coordinator.setForeground(true);
+            async.elapse(const Duration(minutes: 16));
+            expect(times, expected);
+          });
+        });
+      }
+
+      test('each return gets its own four retries', () {
+        fakeAsync((async) {
+          var attempts = 0;
+          final coordinator = NotificationActivitySessionCoordinator(
+            send: (_, _, _) async {
+              attempts++;
+              throw StateError('no permission');
+            },
+            stopsUntilReturn: (error) => error is StateError,
+          );
+          addTearDown(coordinator.dispose);
+          coordinator.setAccount(owner: owner, ready: true);
+          for (final total in [5, 10]) {
+            coordinator.setForeground(true);
+            async.elapse(const Duration(minutes: 16));
+            expect(attempts, total);
+            coordinator.setForeground(false);
+            async.elapse(const Duration(minutes: 5));
+            expect(attempts, total);
+          }
+        });
+      });
+
+      test('leaving sends nothing and returning starts a new visit', () {
+        fakeAsync((async) {
+          final coordinator = waiting(async);
+          attempts.clear();
+          coordinator.setForeground(false);
+          async.elapse(const Duration(minutes: 5));
+          expect(attempts, isEmpty);
+
+          succeeds = true;
+          coordinator.setForeground(true);
+          async.flushMicrotasks();
+          expect(attempts.single.$2.visit, 2);
+          expect(
+            attempts.single.$2.state,
+            NotificationActivityState.foreground,
+          );
+
+          async.elapse(
+            NotificationActivitySessionCoordinator.heartbeatInterval,
+          );
+          expect(attempts, hasLength(2));
+          coordinator.setForeground(false);
+          async.flushMicrotasks();
+          expect(attempts.last.$2.state, NotificationActivityState.background);
+        });
+      });
+
+      test('regaining focus tries once, and a success resumes heartbeats', () {
+        fakeAsync((async) {
+          final coordinator = waiting(async);
+          void regainFocus() {
+            coordinator.setHeartbeatPaused(paused: true);
+            coordinator.setHeartbeatPaused(paused: false);
+          }
+
+          attempts.clear();
+          regainFocus();
+          async.elapse(const Duration(minutes: 5));
+          expect(attempts, hasLength(1));
+          expect(attempts.single.$2.visit, 1);
+
+          succeeds = true;
+          regainFocus();
+          async.flushMicrotasks();
+          expect(attempts, hasLength(2));
+          async.elapse(
+            NotificationActivitySessionCoordinator.heartbeatInterval,
+          );
+          expect(attempts, hasLength(3));
+          coordinator.setForeground(false);
+          async.flushMicrotasks();
+          expect(attempts.last.$2.state, NotificationActivityState.background);
+        });
+      });
+    });
+
     test(
       'HTTP 410 disables reporting through lifecycle and account changes',
       () {

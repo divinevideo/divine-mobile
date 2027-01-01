@@ -7,7 +7,9 @@ import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
 import 'package:openvine/providers/service_providers.dart';
+import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/ios_background_task_service.dart';
+import 'package:openvine/services/nip98_auth_service.dart';
 import 'package:openvine/services/nip98_http_client.dart';
 import 'package:openvine/services/notification_activity_sender.dart';
 import 'package:openvine/services/notification_activity_session_coordinator.dart';
@@ -51,22 +53,33 @@ final notificationActivitySyncProvider = Provider<void>((ref) {
           update,
           () => ref.mounted && isCurrent(),
         ),
+    // Only the person can grant a missing Amber permission, in Amber. The app
+    // can't tell that from a slow Amber, which the retries cover.
+    stopsUntilReturn: (error) =>
+        error is Nip98AuthException &&
+        auth.currentIdentity is AmberNostrIdentity,
     backgroundTaskGuard: ref.watch(notificationActivityBackgroundTaskProvider),
   );
 
   void synchronizeAccount() {
     final owner = auth.currentPublicKeyHex;
     final readiness = ref.read(nostrSessionProvider);
+    final identity = auth.currentIdentity;
+    // Without a key on the device, an expired Divine session can't sign.
+    final needsSignIn =
+        ref.read(hasExpiredOAuthSessionProvider) &&
+        (identity?.signsRemotelyNonInteractive ?? false);
     coordinator.setAccount(
       owner: owner,
       ready:
           auth.isAuthenticated &&
           readiness.pubkey == owner &&
           readiness.isReadyForActiveClient &&
+          !needsSignIn &&
           // Without silent signing every report would fail; an unknown (null)
           // identity may still try. AuthService repeats its state when a late
           // signer arrives, which checks this again.
-          auth.currentIdentity?.canSignWithoutUserInteraction != false,
+          identity?.canSignWithoutUserInteraction != false,
     );
   }
 
@@ -89,6 +102,7 @@ final notificationActivitySyncProvider = Provider<void>((ref) {
   synchronizeAccount();
   visibility(WidgetsBinding.instance.lifecycleState);
   ref.listen(nostrSessionProvider, (_, _) => synchronizeAccount());
+  ref.listen(hasExpiredOAuthSessionProvider, (_, _) => synchronizeAccount());
   final authChanges = auth.authStateStream.listen((_) => synchronizeAccount());
   final lifecycle = AppLifecycleListener(onStateChange: visibility);
   ref.onDispose(() {
