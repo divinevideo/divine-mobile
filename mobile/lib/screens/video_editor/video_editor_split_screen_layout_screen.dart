@@ -44,6 +44,7 @@ class VideoEditorSplitScreenLayoutScreen extends StatelessWidget {
     this.initialClips = const [],
     this.bakeCapturedChromaKey,
     this.deferFileCleanup,
+    this.releasePreviewDecoders,
     super.key,
   });
 
@@ -58,6 +59,9 @@ class VideoEditorSplitScreenLayoutScreen extends StatelessWidget {
   final SplitScreenBakeChromaKeyFn? bakeCapturedChromaKey;
   final SplitScreenDeferFileCleanupFn? deferFileCleanup;
 
+  /// Frees the decoders of a video preview under this screen for the render.
+  final SplitScreenReleaseDecodersFn? releasePreviewDecoders;
+
   /// Opens the screen full-screen over the editor, with the same fade-upwards
   /// transition as the camera.
   static Future<DivineVideoClip?> push(
@@ -68,6 +72,7 @@ class VideoEditorSplitScreenLayoutScreen extends StatelessWidget {
     List<DivineVideoClip> initialClips = const [],
     SplitScreenBakeChromaKeyFn? bakeCapturedChromaKey,
     SplitScreenDeferFileCleanupFn? deferFileCleanup,
+    SplitScreenReleaseDecodersFn? releasePreviewDecoders,
   }) {
     final route = PageRouteBuilder<DivineVideoClip>(
       settings: const RouteSettings(name: 'split_screen_layout'),
@@ -78,6 +83,7 @@ class VideoEditorSplitScreenLayoutScreen extends StatelessWidget {
         recordWithCamera: recordWithCamera,
         bakeCapturedChromaKey: bakeCapturedChromaKey,
         deferFileCleanup: deferFileCleanup,
+        releasePreviewDecoders: releasePreviewDecoders,
       ),
       transitionsBuilder: fadeUpwardsTransition,
     );
@@ -94,6 +100,7 @@ class VideoEditorSplitScreenLayoutScreen extends StatelessWidget {
         borderColor: VineTheme.backgroundColor,
         bakeCapturedChromaKey: bakeCapturedChromaKey,
         deferFileCleanup: deferFileCleanup,
+        releasePreviewDecoders: releasePreviewDecoders,
       )..clipsPicked(initialClips),
       child: LibraryReactionProgressHost(
         child: VideoEditorSplitScreenLayoutView(

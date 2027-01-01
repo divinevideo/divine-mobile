@@ -468,8 +468,8 @@ dependencies:
   # extra Flutter-specific native SQLite providers can make plain SQLite win.
   sqlite3: ^3.3.3
   audio_session: ^0.2.2
-  # 2.67.5: a clip stored turned keeps its transitions in an iOS or macOS export.
-  pro_video_editor: ^2.67.5
+  # 2.67.6: Android exports decode in software when no hardware decoder is left.
+  pro_video_editor: ^2.67.6
   # 14.38.2: an edited text flies exactly to its place, and the keyboard opens at once.
   pro_image_editor: ^14.39.0
   stream_transform: ^2.1.1

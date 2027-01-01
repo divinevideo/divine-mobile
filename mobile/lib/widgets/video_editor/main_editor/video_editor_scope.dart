@@ -9,6 +9,7 @@ import 'package:openvine/models/video_editor/clip_mask_window.dart';
 import 'package:openvine/models/video_editor/live_equalizer.dart';
 import 'package:openvine/models/video_editor/live_volume.dart';
 import 'package:openvine/observability/editor_ready_trace.dart';
+import 'package:openvine/widgets/video_editor/main_editor/editor_preview_decoders.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas_fit.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_clip_mask_preview.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
@@ -54,6 +55,7 @@ class VideoEditorScope extends InheritedWidget {
     this.canvasToolPanelHeightNotifier,
     this.clipFrameTracker,
     this.previewReleasedNotifier,
+    this.previewDecoders,
     this.layerCaptureNotifier,
     this.secondaryCameraPlacementNotifier,
     this.readyTrace,
@@ -199,7 +201,8 @@ class VideoEditorScope extends InheritedWidget {
   /// Optional, like [canvasBodyKey].
   final VideoEditorFrameTracker? clipFrameTracker;
 
-  /// Whether the canvas has handed its preview decoders to an export.
+  /// Whether the canvas has handed its preview decoders to an export, or to a
+  /// screen that took them through [previewDecoders].
   ///
   /// Set once Done has covered the editor with the metadata screen, and
   /// cleared only after the editor is back and that export has finished, so
@@ -209,6 +212,10 @@ class VideoEditorScope extends InheritedWidget {
   /// decoder the device cannot give the export (#10141). Optional, like
   /// [canvasBodyKey].
   final ValueNotifier<bool>? previewReleasedNotifier;
+
+  /// Lets a screen over the editor take the previews' decoders for a render of
+  /// its own. Optional, like [canvasBodyKey].
+  final EditorPreviewDecoders? previewDecoders;
 
   /// Whether the canvas' layers are being captured into the images the export
   /// draws into the video's frames.
@@ -369,6 +376,7 @@ class VideoEditorScope extends InheritedWidget {
           oldWidget.canvasToolPanelHeightNotifier ||
       clipFrameTracker != oldWidget.clipFrameTracker ||
       previewReleasedNotifier != oldWidget.previewReleasedNotifier ||
+      previewDecoders != oldWidget.previewDecoders ||
       layerCaptureNotifier != oldWidget.layerCaptureNotifier ||
       readyTrace != oldWidget.readyTrace;
 }
