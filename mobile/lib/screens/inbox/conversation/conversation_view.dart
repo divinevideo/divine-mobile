@@ -2177,32 +2177,38 @@ class _PendingVideoSends extends Equatable {
 /// The video reference to render as a compact quoted preview above a reply's
 /// text: the parent shared-reel's video (resolved via `replyToId` from
 /// [messagesById]), falling back to the reply's own self-carried citation when
-/// the parent isn't in the local store (cross-device / reinstall). Returns
-/// `null` when [message] is not a reply.
+/// the parent isn't in the local store (cross-device / reinstall). A file that
+/// cites a video quotes it too, reply or not. Returns `null` for any other
+/// [message] that is not a reply.
 @visibleForTesting
 DmSharedVideoRef? resolveQuotedVideoRef(
   DmMessage message,
   Map<String, DmMessage> messagesById,
 ) {
   final replyToId = message.replyToId;
-  if (replyToId == null) return null;
+  if (replyToId == null) {
+    return message.isFileMessage ? message.sharedVideoRef : null;
+  }
   return messagesById[replyToId]?.sharedVideoRef ?? message.sharedVideoRef;
 }
 
 /// The video reference to render as [message]'s own full share card: its
-/// `sharedVideoRef` only when it is NOT a reply. A reply that self-carries a
-/// citation renders a compact quote (via [resolveQuotedVideoRef]) instead of
-/// the full card, so this returns `null` for replies to keep the two paths
-/// mutually exclusive.
+/// `sharedVideoRef` only when it is NOT a reply or a file. Those render a
+/// compact quote (via [resolveQuotedVideoRef]) instead of the full card, so
+/// this returns `null` for them to keep the two paths mutually exclusive.
 @visibleForTesting
 DmSharedVideoRef? resolveOwnShareVideoRef(DmMessage message) =>
-    message.replyToId == null ? message.sharedVideoRef : null;
+    message.replyToId == null && !message.isFileMessage
+    ? message.sharedVideoRef
+    : null;
 
 /// Whether [message] shows on its own rather than as a bubble in a run: a
 /// sticker, or a video or draft card, as [MessageBubble] draws it.
 bool _standsAlone(DmMessage message) {
   final file = message.fileMetadata;
   if (file?.isVideo == true || file?.isEditableDraft == true) return true;
+  // Its sender picks its address, which must not make it a video card.
+  if (message.isFileMessage) return false;
   if (DmSticker.of(message) != null) return true;
   // Read as the bubble reads it, from the part it shows first.
   final shown = sliceDmDisplayText(message.content, dmInitialDisplayCodeUnits);
@@ -2356,10 +2362,14 @@ class _MessageList extends StatelessWidget {
     bool isPersisted,
     DmPeerNameResolution? author,
   ) async {
-    final videoTarget = resolveDmVideoTarget(
-      content: StringUtils.sanitizeUtf16(message.content),
-      sharedVideoRef: resolveOwnShareVideoRef(message),
-    );
+    final text = message.readableText;
+    // The sender of a file picks its address, which must not pass for a share.
+    final videoTarget = message.isFileMessage
+        ? null
+        : resolveDmVideoTarget(
+            content: StringUtils.sanitizeUtf16(message.content),
+            sharedVideoRef: resolveOwnShareVideoRef(message),
+          );
     // Reaction picker hidden on failed-send own DMs and messages whose
     // retraction is unresolved — reacting to a message the recipient may not
     // have is meaningless (#4633 round 25, #8201).
@@ -2391,6 +2401,7 @@ class _MessageList extends StatelessWidget {
       isEncryptedVideo: message.fileMetadata?.isVideo == true,
       isEditableDraft: message.fileMetadata?.isEditableDraft == true,
       isSticker: DmSticker.of(message) != null,
+      hasText: text != null,
       canAddToClips: canAddToClips,
       senderBlock: senderBlock,
       showPicker: showPicker,
@@ -2417,15 +2428,9 @@ class _MessageList extends StatelessWidget {
     if (action == null) return;
     switch (action) {
       case MessageAction.copy:
-        // An encrypted video's content is its ciphertext URL, which is never
-        // user-visible; the action sheet withholds the tile, and this guard
-        // keeps it off the clipboard if the action is ever returned.
-        if (message.fileMetadata?.isVideo == true ||
-            message.fileMetadata?.isEditableDraft == true ||
-            DmSticker.of(message) != null) {
-          return;
-        }
-        await ClipboardUtils.copy(context, message.content);
+        // The action sheet offers this only for a message with text.
+        if (text == null) return;
+        await ClipboardUtils.copy(context, text);
       case MessageAction.copyVideoUrl:
         if (videoTarget == null) return;
         final canonical = videoTarget.canonicalUrl;
@@ -2481,7 +2486,7 @@ class _MessageList extends StatelessWidget {
           context,
           messageId: message.id,
           senderPubkey: message.senderPubkey,
-          messageText: message.readableText,
+          messageText: text,
         );
       case MessageAction.blockSender:
       case MessageAction.unblockSender:
@@ -2904,7 +2909,10 @@ class _MessageList extends StatelessWidget {
           String? encryptedVideoFrameBlurhash,
           DmVoicePlaybackState? voicePlayback,
         }) => MessageBubble(
-          message: isDraft ? context.l10n.dmSharedDraft : message.content,
+          message: isDraft
+              ? context.l10n.dmSharedDraft
+              : message.readableText ?? '',
+          isFileMessage: message.isFileMessage,
           sticker: DmSticker.of(message),
           timestamp: LocalizedTimeFormatter.formatMessageTime(
             context.l10n,

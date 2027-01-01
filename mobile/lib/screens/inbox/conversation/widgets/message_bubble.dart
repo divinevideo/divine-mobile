@@ -25,6 +25,7 @@ import 'package:openvine/screens/inbox/conversation/dm_video_target.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_send_flight.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_sticker_image.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/encrypted_video_card.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/file_message_card.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/video_link_preview_cubit.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/voice_message_card.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
@@ -49,6 +50,7 @@ class _DmBubbleContent {
     String boundedMessage, {
     required DmSharedVideoRef? sharedVideoRef,
     required DmSharedVideoRef? quotedVideoRef,
+    required bool isFileMessage,
     required bool isTruncated,
   }) {
     // The prefix is deliberately bounded before this full-copy sanitizer and
@@ -60,11 +62,14 @@ class _DmBubbleContent {
       safeMessage,
       contentIsTruncated: isTruncated,
     );
-    final videoTarget = resolveDmVideoTarget(
-      content: safeMessage,
-      sharedVideoRef: sharedVideoRef,
-      contentIsTruncated: isTruncated,
-    );
+    // One in the caption of a file stays text: the card is the file's.
+    final videoTarget = isFileMessage
+        ? null
+        : resolveDmVideoTarget(
+            content: safeMessage,
+            sharedVideoRef: sharedVideoRef,
+            contentIsTruncated: isTruncated,
+          );
 
     final String? personalMessage;
     final String? textAfterUrl;
@@ -205,6 +210,7 @@ class MessageBubble extends StatefulWidget {
     this.sharedVideoRef,
     this.quotedVideoRef,
     this.fileMetadata,
+    this.isFileMessage = false,
     this.draftAttachment,
     this.sticker,
     this.encryptedVideoFramePath,
@@ -293,8 +299,12 @@ class MessageBubble extends StatefulWidget {
   /// [DmFileMetadata.isVideo] is true the bubble renders an
   /// [EncryptedVideoCard] instead of text, and when
   /// [DmFileMetadata.isAudio] is true a [VoiceMessageCard]. Null for text
-  /// messages.
+  /// messages, and for a file whose tags are incomplete.
   final DmFileMetadata? fileMetadata;
+
+  /// Whether this is a file message, whose [message] is then the caption its
+  /// sender gave it, empty for none.
+  final bool isFileMessage;
 
   /// The card for an encrypted editing project.
   final Widget? draftAttachment;
@@ -379,6 +389,7 @@ class _MessageBubbleState extends State<MessageBubble> {
       _displaySlice.text,
       sharedVideoRef: widget.sharedVideoRef,
       quotedVideoRef: widget.quotedVideoRef,
+      isFileMessage: widget.isFileMessage,
       isTruncated: _displaySlice.hasMore,
     );
   }
@@ -414,12 +425,10 @@ class _MessageBubbleState extends State<MessageBubble> {
     // they get their own timestamp header, the tail corner on the
     // sender's side, and the full 8 px outer padding above and below.
     final hasVideo = videoTarget != null;
-    // A received (or own) kind 15 video DM renders an encrypted card. Its
-    // content on the wire is the ciphertext URL, so it must never fall through
-    // to the text renderer.
+    // A received (or own) kind 15 video DM renders an encrypted card.
     final hasEncryptedVideo = fileMetadata?.isVideo == true;
-    // A voice message's content on the wire is its ciphertext URL too. Its
-    // card sits in the text bubble's own frame rather than the media one.
+    // A voice message's card sits in the text bubble's own frame rather than
+    // the media one.
     final hasVoiceMessage = fileMetadata?.isAudio == true;
     // Both media cards share the neutral frame, the card-width cap, and the
     // standalone grouping.
@@ -447,9 +456,9 @@ class _MessageBubbleState extends State<MessageBubble> {
     // only the user's comment renders below the quote.
     final hasQuotedVideo = quotedVideoRef != null && !hasMediaCard;
     final quotedReplyText = _content.quotedReplyText;
-    // The ciphertext URL is not user-visible copy, so an encrypted video card
-    // or a voice message suppresses the text expansion controls that a long
-    // body would otherwise grow.
+    // An encrypted video card and a voice message show no caption, so they
+    // suppress the text expansion controls that a long one would otherwise
+    // grow.
     final hasExpansionControls =
         !hasEncryptedVideo &&
         !hasVoiceMessage &&
@@ -697,7 +706,11 @@ class _MessageBubbleState extends State<MessageBubble> {
                               if (hasQuotedVideo)
                                 Padding(
                                   padding: EdgeInsets.only(
-                                    bottom: quotedReplyText.isEmpty ? 0 : 6,
+                                    bottom: widget.isFileMessage
+                                        ? 8
+                                        : quotedReplyText.isEmpty
+                                        ? 0
+                                        : 6,
                                   ),
                                   child: _QuotedVideoPreview(
                                     quotedVideoRef: quotedVideoRef!,
@@ -706,11 +719,21 @@ class _MessageBubbleState extends State<MessageBubble> {
                                     dmReplyContext: dmReplyContext,
                                   ),
                                 ),
-                              if (quotedReplyText.isNotEmpty)
-                                _MessageText(
-                                  message: quotedReplyText,
+                              if (widget.isFileMessage)
+                                FileMessageCard(
+                                  isPhoto: fileMetadata?.isImage == true,
                                   isOnSentFill: isOnSentFill,
-                                  dmReplyContext: dmReplyContext,
+                                ),
+                              if (quotedReplyText.isNotEmpty)
+                                Padding(
+                                  padding: EdgeInsets.only(
+                                    top: widget.isFileMessage ? 8 : 0,
+                                  ),
+                                  child: _MessageText(
+                                    message: quotedReplyText,
+                                    isOnSentFill: isOnSentFill,
+                                    dmReplyContext: dmReplyContext,
+                                  ),
                                 ),
                             ],
                             if (hasExpansionControls)

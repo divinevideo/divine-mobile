@@ -7320,6 +7320,15 @@ class AppLocalizationsAm extends AppLocalizations {
   String get inboxSharedVideoPreview => 'ቪዲዮ አጋርቷል';
 
   @override
+  String get inboxFileMessageFile => 'ፋይል';
+
+  @override
+  String get inboxFileMessagePhoto => 'ፎቶ';
+
+  @override
+  String get inboxFileMessageUnopenable => 'Divine ይህን ገና መክፈት አይችልም።';
+
+  @override
   String get inboxFilePreviewFile => 'ፋይል ተልኳል';
 
   @override

@@ -7498,6 +7498,15 @@ class AppLocalizationsUr extends AppLocalizations {
   String get inboxSharedVideoPreview => 'ایک ویڈیو شیئر کی';
 
   @override
+  String get inboxFileMessageFile => 'فائل';
+
+  @override
+  String get inboxFileMessagePhoto => 'تصویر';
+
+  @override
+  String get inboxFileMessageUnopenable => 'Divine اسے ابھی نہیں کھول سکتا۔';
+
+  @override
   String get inboxFilePreviewFile => 'ایک فائل بھیجی';
 
   @override

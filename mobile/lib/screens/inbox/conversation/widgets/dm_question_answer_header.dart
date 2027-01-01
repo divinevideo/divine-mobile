@@ -92,7 +92,7 @@ class DmQuestionAnswerHeader extends ConsumerWidget {
       return null;
     }
     final answer = _bounded(
-      message.content
+      (message.readableText ?? '')
           .split('\n')
           .where((line) => !line.trim().startsWith('nostr:'))
           .join('\n')

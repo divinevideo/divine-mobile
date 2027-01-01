@@ -7437,6 +7437,15 @@ class AppLocalizationsVi extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Đã chia sẻ một video';
 
   @override
+  String get inboxFileMessageFile => 'Tệp';
+
+  @override
+  String get inboxFileMessagePhoto => 'Ảnh';
+
+  @override
+  String get inboxFileMessageUnopenable => 'Divine chưa thể mở mục này.';
+
+  @override
   String get inboxFilePreviewFile => 'Đã gửi một tệp';
 
   @override

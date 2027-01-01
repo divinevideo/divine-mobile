@@ -3175,6 +3175,9 @@
     "description": "Shown on the inviter's own outgoing collaborator invite card in their DM with the collaborator. Replaces Accept/Ignore which are recipient-only actions."
   },
   "inboxSharedVideoPreview": "ایک ویڈیو شیئر کی",
+  "inboxFileMessageFile": "فائل",
+  "inboxFileMessagePhoto": "تصویر",
+  "inboxFileMessageUnopenable": "Divine اسے ابھی نہیں کھول سکتا۔",
   "inboxFilePreviewFile": "ایک فائل بھیجی",
   "inboxFilePreviewPhoto": "ایک تصویر بھیجی",
   "inboxFilePreviewVideo": "ایک ویڈیو بھیجی",
