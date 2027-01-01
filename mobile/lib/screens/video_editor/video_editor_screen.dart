@@ -111,6 +111,7 @@ import 'package:openvine/widgets/video_editor/captions_editor/video_editor_capti
 import 'package:openvine/widgets/video_editor/effects_editor/open_effects_editor.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_layer_actions.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_sheet.dart';
+import 'package:openvine/widgets/video_editor/main_editor/editor_preview_decoders.dart';
 import 'package:openvine/widgets/video_editor/main_editor/pause_preview_while.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas_fit.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_clip_mask_preview.dart';
@@ -283,6 +284,9 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
 
   /// Whether an export holds the preview decoders, set by the canvas.
   final _previewReleasedNotifier = ValueNotifier<bool>(false);
+
+  /// Hands the canvas' preview decoders to the split-screen layout's render.
+  final _previewDecoders = EditorPreviewDecoders();
 
   /// Whether the canvas' layers are being captured for the export, set by
   /// the canvas and the save-clip capture.
@@ -789,7 +793,8 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   /// timeline after the clip under the playhead.
   ///
   /// The layout screen renders the clip; nothing changes here until the user
-  /// confirms, so closing it costs nothing.
+  /// confirms, so closing it costs nothing. Its render takes the preview's
+  /// decoders, so a preview it closed comes back only once that is over.
   Future<void> _openSplitScreenLayout({
     required VideoEditorMainBloc mainBloc,
     required ClipEditorBloc clipEditorBloc,
@@ -803,32 +808,46 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     mainBloc
       ..add(const VideoEditorMainOpenSubEditor(.layout))
       ..add(const VideoEditorExternalPauseRequested(isPaused: true));
-    final layoutClip = await VideoEditorSplitScreenLayoutScreen.push(
-      context,
-      aspectRatio: clips.first.targetAspectRatio,
-      pickFromLibrary: _pickLayoutCellClips,
-      recordWithCamera: _recordLayoutCellClips,
-      bakeCapturedChromaKey: clipManager.bakeCapturedChromaKey,
-      deferFileCleanup: videoEditor.deferFileCleanup,
-    );
-    // The editor can be torn down while the layout screen is up; a bare add
-    // would throw before the rendered clip below is handed to cleanup.
-    mainBloc.addIfOpen(const VideoEditorMainSubEditorClosed());
-    if (layoutClip == null) return;
-    if (!mounted || clipEditorBloc.isClosed) {
-      videoEditor.deferFileCleanup(layoutClip.ownedFilePaths);
-      return;
-    }
+    try {
+      final layoutClip = await VideoEditorSplitScreenLayoutScreen.push(
+        context,
+        aspectRatio: clips.first.targetAspectRatio,
+        pickFromLibrary: _pickLayoutCellClips,
+        recordWithCamera: _recordLayoutCellClips,
+        bakeCapturedChromaKey: clipManager.bakeCapturedChromaKey,
+        deferFileCleanup: videoEditor.deferFileCleanup,
+        releasePreviewDecoders: _previewDecoders.release,
+      );
+      // The editor can be torn down while the layout screen is up; a bare add
+      // would throw before the rendered clip below is handed to cleanup.
+      mainBloc.addIfOpen(const VideoEditorMainSubEditorClosed());
+      if (layoutClip == null) return;
+      if (!mounted || clipEditorBloc.isClosed) {
+        videoEditor.deferFileCleanup(layoutClip.ownedFilePaths);
+        return;
+      }
 
-    Log.info(
-      '🔲 Placing split-screen layout clip ${layoutClip.id} at '
-      '${playhead.inMilliseconds}ms',
-      name: 'VideoEditorScreen',
-      category: LogCategory.video,
-    );
-    clipEditorBloc.add(
-      ClipEditorSplitScreenLayoutInserted(clip: layoutClip, playhead: playhead),
-    );
+      Log.info(
+        '🔲 Placing split-screen layout clip ${layoutClip.id} at '
+        '${playhead.inMilliseconds}ms',
+        name: 'VideoEditorScreen',
+        category: LogCategory.video,
+      );
+      // The preview below opens with the clip in place: one that lands while
+      // its player is being created would find none to go to.
+      final placed = clipEditorBloc.stream.any(
+        (state) => state.clips.any((clip) => clip.id == layoutClip.id),
+      );
+      clipEditorBloc.add(
+        ClipEditorSplitScreenLayoutInserted(
+          clip: layoutClip,
+          playhead: playhead,
+        ),
+      );
+      await placed;
+    } finally {
+      await _previewDecoders.reopen();
+    }
   }
 
   /// The library, for picking clips to fill a split-screen cell.
@@ -1871,6 +1890,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
               canvasToolPanelHeightNotifier: _canvasToolPanelHeightNotifier,
               clipFrameTracker: _clipFrameTracker,
               previewReleasedNotifier: _previewReleasedNotifier,
+              previewDecoders: _previewDecoders,
               layerCaptureNotifier: _layerCaptureNotifier,
               secondaryCameraPlacementNotifier:
                   _secondaryCameraPlacementNotifier,

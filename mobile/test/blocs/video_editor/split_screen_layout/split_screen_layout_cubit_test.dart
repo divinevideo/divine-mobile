@@ -6,6 +6,7 @@ import 'dart:ui';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/painting.dart' show Alignment;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart' as model show AspectRatio;
 import 'package:openvine/blocs/video_editor/split_screen_layout/split_screen_layout_cubit.dart';
@@ -16,7 +17,7 @@ import 'package:openvine/models/video_editor/split_screen_layout.dart';
 import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/services/video_editor/split_screen_layout_render_service.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
-    show ChromaKey, EditorVideo;
+    show ChromaKey, EditorVideo, RenderEncoderException;
 
 const _red = Color(0xFFFF0000);
 const _blue = Color(0xFF0000FF);
@@ -42,24 +43,27 @@ class _FakeRender {
   bool fail = false;
   Object? error;
 
-  SplitScreenLayoutCubit cubit({SplitScreenBakeChromaKeyFn? bake}) =>
-      SplitScreenLayoutCubit(
-        aspectRatio: model.AspectRatio.vertical,
-        borderColor: _red,
-        bakeCapturedChromaKey: bake,
-        renderLayout:
-            ({
-              required cells,
-              required aspectRatio,
-              required backgroundColor,
-              required taskId,
-            }) async {
-              calls.add((cells: cells, background: backgroundColor));
-              if (error case final error?) throw error;
-              return fail ? null : _clip('layout', seconds: 3);
-            },
-        deferFileCleanup: cleanedUp.addAll,
-      );
+  SplitScreenLayoutCubit cubit({
+    SplitScreenBakeChromaKeyFn? bake,
+    SplitScreenReleaseDecodersFn? releasePreviewDecoders,
+  }) => SplitScreenLayoutCubit(
+    aspectRatio: model.AspectRatio.vertical,
+    borderColor: _red,
+    bakeCapturedChromaKey: bake,
+    releasePreviewDecoders: releasePreviewDecoders,
+    renderLayout:
+        ({
+          required cells,
+          required aspectRatio,
+          required backgroundColor,
+          required taskId,
+        }) async {
+          calls.add((cells: cells, background: backgroundColor));
+          if (error case final error?) throw error;
+          return fail ? null : _clip('layout', seconds: 3);
+        },
+    deferFileCleanup: cleanedUp.addAll,
+  );
 }
 
 void main() {
@@ -564,6 +568,27 @@ void main() {
         ],
       );
 
+      for (final error in <Object>[
+        const RenderEncoderException.transient('no decoder left'),
+        PlatformException(code: 'RENDER_ERROR'),
+      ]) {
+        blocTest<SplitScreenLayoutCubit, SplitScreenLayoutState>(
+          'reports a render the device gave up on: ${error.runtimeType}',
+          build: () {
+            renders.error = error;
+            return renders.cubit()..clipsPicked([_clip('a')]);
+          },
+          act: (cubit) => cubit.apply(),
+          errors: () => [
+            isA<Reportable<Object>>().having(
+              (reported) => reported.unwrap(),
+              'unwrap',
+              same(error),
+            ),
+          ],
+        );
+      }
+
       blocTest<SplitScreenLayoutCubit, SplitScreenLayoutState>(
         'keeps an expected render failure out of crash reports',
         build: () {
@@ -579,6 +604,48 @@ void main() {
           ),
         ],
       );
+
+      test('waits for the decoders of the preview under it before it bakes '
+          'or renders', () async {
+        final released = Completer<void>();
+        final bakes = <String>[];
+        final cubit = renders.cubit(
+          bake: (clip) async {
+            bakes.add(clip.id);
+            return _clip('a_keyed');
+          },
+          releasePreviewDecoders: () => released.future,
+        )..clipsPicked([_recordedWithKey('a')]);
+        addTearDown(cubit.close);
+
+        final applying = cubit.apply();
+        await pumpEventQueue();
+
+        expect(cubit.state.status, SplitScreenLayoutStatus.applying);
+        expect(bakes, isEmpty);
+        expect(renders.calls, isEmpty);
+
+        released.complete();
+        await applying;
+
+        expect(bakes, ['a']);
+        expect(renders.calls, hasLength(1));
+        expect(cubit.state.status, SplitScreenLayoutStatus.applied);
+      });
+
+      test('renders nothing once closed while the decoders free up', () async {
+        final released = Completer<void>();
+        final cubit = renders.cubit(
+          releasePreviewDecoders: () => released.future,
+        )..clipsPicked([_clip('a')]);
+
+        final applying = cubit.apply();
+        await cubit.close();
+        released.complete();
+        await applying;
+
+        expect(renders.calls, isEmpty);
+      });
 
       test('blocks the layout while a recorded key is being baked', () async {
         final baked = Completer<DivineVideoClip>();

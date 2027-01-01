@@ -118,6 +118,12 @@ String nativeRenderFailureLabel(Object cause) {
   return code == null ? details.domain : '${details.domain}($code)';
 }
 
+/// Whether the device's renderer itself gave up on a render, as opposed to a
+/// full disk, which the user can clear, or an input that cannot be read.
+bool isNativeRenderFailure(Object cause) =>
+    (cause is RenderEncoderException || cause is PlatformException) &&
+    nativeRenderFailureLabel(cause) != _diskFullLabel;
+
 const _media3CodePrefix = 'ERROR_CODE_';
 
 /// Whether the plugin's own stall watchdog ended the job.
