@@ -488,9 +488,12 @@ class DivineVideoDraft {
   /// rendered.
   final int finalRenderVersion;
 
-  /// Bumped whenever a `pro_video_editor` upgrade changes what a final render
-  /// looks like, so a render cached by an older build is rendered again
-  /// instead of being restored or published as-is.
+  /// Bumped when a `pro_video_editor` upgrade changes final renders enough to
+  /// render every finished draft again, on every platform, instead of restoring
+  /// or publishing the one an older build cached.
+  ///
+  /// Not bumped for the iOS/macOS transition fixes in 2.67.1 and 2.67.5: a
+  /// draft finished before them keeps its video until it is edited.
   ///
   /// v1: pro_video_editor 2.13.2 stops concurrent renders on iOS/macOS sharing
   /// one compositor config (#9338), so a final render from an earlier build
