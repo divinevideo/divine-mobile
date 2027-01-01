@@ -5,6 +5,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:db_client/db_client.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:dm_repository/dm_repository.dart';
+import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -20,13 +21,13 @@ import 'package:openvine/features/feature_flags/providers/feature_flag_providers
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/creator_delete_enforcement_providers.dart';
 import 'package:openvine/providers/social_providers.dart';
 import 'package:openvine/repositories/creator_delete_enforcement_repository.dart';
 import 'package:openvine/repositories/private_videos_repository.dart';
 import 'package:openvine/router/route_paths.dart';
-import 'package:openvine/router/routes/route_extras.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/screens/video_metadata/video_metadata_edit_screen.dart';
 import 'package:openvine/services/content_deletion_service.dart';
@@ -401,7 +402,7 @@ void main() {
         expect(vertical.height, moreOrLessEquals(vertical.width * 3 / 2));
       });
 
-      testWidgets('a long HQ tile opens the standalone video with its author', (
+      testWidgets('a long HQ tile opens alone with profile attribution', (
         tester,
       ) async {
         when(() => mockAuth.currentPublicKeyHex).thenReturn(_ownPubkey);
@@ -423,12 +424,16 @@ void main() {
         final extra =
             verify(
                   () => router.push<void>(
-                    RoutePaths.videoDetailForId(video.id, author: video.pubkey),
+                    '${RoutePaths.pooledFullscreenVideoFeed}?video=${video.id}',
                     extra: captureAny(named: 'extra'),
                   ),
                 ).captured.single
-                as VideoDetailRouteExtra;
-        expect(extra.initialVideo, same(video));
+                as PooledFullscreenVideoFeedArgs;
+        expect(extra.trafficSource, ViewTrafficSource.profile);
+        expect(extra.tileOrigin?.videoId, video.id);
+        expect(extra.initialIndex, 0);
+        expect(extra.feedRepository, isA<StaticFeedRepository>());
+        expect((extra.source as SingleVideoViewSource).video, same(video));
       });
 
       testWidgets(
