@@ -40,9 +40,16 @@ void main() {
     late EffectCatalogCubit looks;
     late _FakeVideoEditorNotifier videoEditor;
 
-    Future<void> pump(WidgetTester tester, FakeEffectCatalog catalog) async {
+    Future<void> pump(
+      WidgetTester tester,
+      FakeEffectCatalog catalog, {
+      FakeShaderCheck? shaderCheck,
+    }) async {
       effects = VideoEditorEffectsCubit();
-      looks = EffectCatalogCubit(repository: catalog);
+      looks = EffectCatalogCubit(
+        repository: catalog,
+        shaderCheck: shaderCheck ?? FakeShaderCheck(),
+      );
       videoEditor = _FakeVideoEditorNotifier();
       addTearDown(effects.close);
       addTearDown(looks.close);
@@ -205,6 +212,171 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(looks.state.catalog, published);
+    });
+
+    group('with a shader effect', () {
+      final honeycomb = shaderEffect();
+      final shader = honeycomb.type.remoteShader!;
+      final files = {shader.textHash: '/looks/honeycomb'};
+      EffectCatalog catalogWith(CatalogShader effect) =>
+          EffectCatalog(revision: 1, looks: const [], shaders: [effect]);
+
+      testWidgets('on the video, loads its text without a word', (
+        tester,
+      ) async {
+        await pump(tester, FakeEffectCatalog(files: files));
+
+        effects.syncApplied([honeycomb]);
+        await tester.pumpAndSettle();
+
+        expect(looks.state.shaderPaths, {shader: '/looks/honeycomb'});
+        expect(find.byType(SnackBar), findsNothing);
+        expect(videoEditor.discarded, isFalse);
+      });
+
+      testWidgets('that does not download, says so and tries again on '
+          'Retry', (tester) async {
+        final catalog = FakeEffectCatalog();
+        await pump(tester, catalog);
+        effects.syncApplied([honeycomb]);
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.videoEditorLookDownloadFailed), findsOneWidget);
+
+        catalog.files.addAll(files);
+        await tester.tap(find.text(l10n.commonRetry));
+        await tester.pumpAndSettle();
+
+        expect(looks.state.shaderPaths, {shader: '/looks/honeycomb'});
+        expect(find.byType(SnackBar), findsNothing);
+      });
+
+      testWidgets('that could not be tried out, says so and tries again on '
+          'Retry', (tester) async {
+        final check = FakeShaderCheck(error: Exception('no GPU'));
+        await pump(tester, FakeEffectCatalog(files: files), shaderCheck: check);
+        effects.syncApplied([honeycomb]);
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.videoEditorLookDownloadFailed), findsOneWidget);
+        expect(looks.state.unusableShaders, isEmpty);
+
+        check.error = null;
+        await tester.tap(find.text(l10n.commonRetry));
+        await tester.pumpAndSettle();
+
+        expect(looks.state.shaderPaths, {shader: '/looks/honeycomb'});
+        expect(find.byType(SnackBar), findsNothing);
+      });
+
+      testWidgets('swapped for another version with the same text, tries that '
+          'one out too', (tester) async {
+        final next = shaderEffect(spec: shaderSpec(settings: const []));
+        await pump(tester, FakeEffectCatalog(files: files));
+        effects.syncApplied([honeycomb]);
+        await tester.pumpAndSettle();
+
+        effects.syncApplied([next]);
+        await tester.pumpAndSettle();
+
+        final nextShader = next.type.remoteShader!;
+        expect(nextShader.textHash, shader.textHash);
+        expect(looks.state.shaderPaths.keys, {shader, nextShader});
+      });
+
+      testWidgets('in a draft, asks for a new catalog', (tester) async {
+        await pump(
+          tester,
+          FakeEffectCatalog(
+            stored: catalogWith(catalogShader()),
+            published: catalogWith(
+              catalogShader(state: CatalogEntryState.blocked),
+            ),
+            files: files,
+          ),
+        );
+        await looks.loadStored();
+
+        effects.syncApplied([honeycomb]);
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoEditorLookBlocked), findsOneWidget);
+      });
+
+      testWidgets('this device cannot draw, says so, also when it was known '
+          'before', (tester) async {
+        await pump(
+          tester,
+          FakeEffectCatalog(files: files),
+          shaderCheck: FakeShaderCheck(unusable: {shader}),
+        );
+
+        for (var i = 0; i < 2; i++) {
+          effects.syncApplied([honeycomb]);
+          await tester.pumpAndSettle();
+          expect(find.text(l10n.videoEditorEffectUnsupported), findsOneWidget);
+
+          effects.syncApplied(const []);
+          ScaffoldMessenger.of(
+            tester.element(find.byType(RemoteLookListener)),
+          ).removeCurrentSnackBar();
+          await tester.pumpAndSettle();
+        }
+      });
+
+      testWidgets('says that it is gone when it is withdrawn or shader '
+          'effects are switched off, discards the video made with it and loads '
+          'nothing', (tester) async {
+        for (final stored in [
+          catalogWith(catalogShader(state: CatalogEntryState.blocked)),
+          const EffectCatalog(revision: 1, looks: [], areShadersOff: true),
+        ]) {
+          final catalog = FakeEffectCatalog(stored: stored, files: files);
+          await pump(tester, catalog);
+          await looks.loadStored();
+
+          effects.syncApplied([honeycomb]);
+          await tester.pumpAndSettle();
+
+          expect(find.text(l10n.videoEditorLookBlocked), findsOneWidget);
+          expect(videoEditor.discarded, isTrue);
+          expect(catalog.requestedFiles, isEmpty);
+          await tester.pumpWidget(const SizedBox());
+        }
+      });
+
+      testWidgets('in the catalog, tries it out only once the picker opens, '
+          'and says nothing about one it cannot offer', (tester) async {
+        final check = FakeShaderCheck(unusable: {shader});
+        final catalog = FakeEffectCatalog(
+          stored: catalogWith(catalogShader()),
+          files: files,
+        );
+        await pump(tester, catalog, shaderCheck: check);
+        await looks.loadStored();
+        await tester.pumpAndSettle();
+        expect(check.checked, isEmpty);
+
+        effects.startEditing();
+        await tester.pumpAndSettle();
+
+        expect(check.checked, [shader]);
+        expect(find.byType(SnackBar), findsNothing);
+      });
+
+      testWidgets('that a refresh brings while the picker is open, tries it '
+          'out right away', (tester) async {
+        await pump(
+          tester,
+          FakeEffectCatalog(
+            published: catalogWith(catalogShader()),
+            files: files,
+          ),
+        );
+
+        effects.startEditing();
+        await tester.pumpAndSettle();
+
+        expect(looks.state.offeredShaders, [honeycomb.type]);
+      });
     });
   });
 }

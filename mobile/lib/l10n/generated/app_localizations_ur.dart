@@ -7936,11 +7936,11 @@ class AppLocalizationsUr extends AppLocalizations {
       'ساکن ورژن استعمال کریں';
 
   @override
-  String get videoMetadataLooksMissingTitle => 'انداز ڈاؤن لوڈ نہیں ہوا';
+  String get videoMetadataLooksMissingTitle => 'ایفیکٹ ڈاؤن لوڈ نہیں ہوا';
 
   @override
   String get videoMetadataLooksMissingBody =>
-      'ہم اس ویڈیو کا ایک انداز ڈاؤن لوڈ نہیں کر سکے۔ دوبارہ کوشش کریں، یا اس کے بغیر جاری رکھیں۔';
+      'ہم اس ویڈیو کا ایک ایفیکٹ ڈاؤن لوڈ نہیں کر سکے۔ دوبارہ کوشش کریں، یا اس کے بغیر جاری رکھیں۔';
 
   @override
   String get videoMetadataLooksMissingLeaveOut => 'اس کے بغیر جاری رکھیں';
@@ -14424,11 +14424,15 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorLookDownloadFailed =>
-      'ہم اس ویڈیو کا ایک انداز ڈاؤن لوڈ نہیں کر سکے۔ پیش منظر اس کے بغیر چلتا ہے۔';
+      'ہم اس ویڈیو کا ایک ایفیکٹ ڈاؤن لوڈ نہیں کر سکے۔ پیش منظر اس کے بغیر چلتا ہے۔';
 
   @override
   String get videoEditorLookBlocked =>
-      'اس ویڈیو کا ایک انداز اب دستیاب نہیں، اس لیے وہ نظر نہیں آئے گا۔';
+      'اس ویڈیو کا ایک ایفیکٹ اب دستیاب نہیں، اس لیے وہ نظر نہیں آئے گا۔';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'اس ویڈیو کا ایک ایفیکٹ اس ڈیوائس پر کام نہیں کرتا، اس لیے وہ نظر نہیں آئے گا۔';
 
   @override
   String get videoEditorStickersStill => 'ساکن';

@@ -8117,14 +8117,14 @@ class AppLocalizationsRo extends AppLocalizations {
       'Folosește versiunea statică';
 
   @override
-  String get videoMetadataLooksMissingTitle => 'Look-ul nu s-a descărcat';
+  String get videoMetadataLooksMissingTitle => 'Efectul nu s-a descărcat';
 
   @override
   String get videoMetadataLooksMissingBody =>
-      'Nu am putut descărca un look din acest videoclip. Încearcă din nou sau continuă fără el.';
+      'Nu am putut descărca un efect din acest videoclip. Încearcă din nou sau continuă fără el.';
 
   @override
-  String get videoMetadataLooksMissingLeaveOut => 'Continuă fără look';
+  String get videoMetadataLooksMissingLeaveOut => 'Continuă fără efect';
 
   @override
   String get videoMetadataGenerationFailed => 'Generarea a eșuat';
@@ -14684,11 +14684,15 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorLookDownloadFailed =>
-      'Nu am putut descărca un look din acest videoclip. Previzualizarea rulează fără el.';
+      'Nu am putut descărca un efect din acest videoclip. Previzualizarea rulează fără el.';
 
   @override
   String get videoEditorLookBlocked =>
-      'Un look din acest videoclip nu mai este disponibil și nu va mai apărea.';
+      'Un efect din acest videoclip nu mai este disponibil și nu va mai apărea.';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'Un efect din acest videoclip nu funcționează pe acest dispozitiv și nu va apărea.';
 
   @override
   String get videoEditorStickersStill => 'Statice';

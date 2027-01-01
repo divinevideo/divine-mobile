@@ -52,6 +52,7 @@ import 'package:openvine/models/video_editor/interactive_card_placement.dart';
 import 'package:openvine/models/video_editor/live_equalizer.dart';
 import 'package:openvine/models/video_editor/live_volume.dart';
 import 'package:openvine/models/video_editor/remote_look.dart';
+import 'package:openvine/models/video_editor/remote_shader.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/observability/editor_ready_trace.dart';
@@ -2808,8 +2809,8 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   /// and `adjustVideoEffectsOf`); while the Adjust editor is open its sliders
   /// stand in for them.
   ///
-  /// A look that is not in the app shows once its color table is here (see
-  /// `RemoteLookListener`).
+  /// A look or shader effect that is not in the app shows once its file is
+  /// here (see `RemoteLookListener`).
   ///
   /// An effect limited to a shape brings it along (see [_frameEffectMaskPieces]).
   /// Unlike in the export, the effects run through every clip, also past
@@ -2820,12 +2821,18 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     final isTuning =
         context.read<VideoEditorMainBloc>().state.openSubEditor ==
         SubEditorType.tune;
-    final looks = context.read<EffectCatalogCubit>().state;
+    final catalog = context.read<EffectCatalogCubit>().state;
+    final ordered = customVideoEffectsInRenderOrder(state.previewCustomEffects);
+    final blocked = catalog.blockedAmong(ordered);
     final effects = [
-      ...withLookTables(
-        customVideoEffectsInRenderOrder(state.previewCustomEffects),
-        tablePaths: looks.tablePaths,
-        blocked: looks.blockedLooks,
+      ...withShaderFiles(
+        withLookTables(
+          ordered,
+          tablePaths: catalog.tablePaths,
+          blocked: blocked,
+        ),
+        paths: catalog.shaderPaths,
+        blocked: blocked,
       ),
       ...previewAdjustVideoEffects(
         applied:
@@ -4055,15 +4062,20 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
               !listEquals(previous.beats, current.beats),
           listener: (context, state) => _syncFrameEffects(),
         ),
-        // A look that is not in the app shows as soon as its table is here.
+        // An effect that is not in the app shows as soon as its file is here.
         BlocListener<EffectCatalogCubit, EffectCatalogState>(
           listenWhen: (previous, current) =>
               context
                   .read<VideoEditorEffectsCubit>()
                   .state
                   .previewCustomEffects
-                  .any((effect) => isRemoteLookId(effect.id)) &&
+                  .any(
+                    (effect) =>
+                        isRemoteLookId(effect.id) ||
+                        isRemoteShaderId(effect.id),
+                  ) &&
               (previous.tablePaths != current.tablePaths ||
+                  previous.shaderPaths != current.shaderPaths ||
                   previous.catalog != current.catalog),
           listener: (context, state) => _syncFrameEffects(),
         ),

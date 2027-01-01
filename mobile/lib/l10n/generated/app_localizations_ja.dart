@@ -7533,14 +7533,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoMetadataAnimatedStickersMissingUseStill => '静止版を使う';
 
   @override
-  String get videoMetadataLooksMissingTitle => 'ルックをダウンロードできなかったよ';
+  String get videoMetadataLooksMissingTitle => 'エフェクトをダウンロードできなかったよ';
 
   @override
   String get videoMetadataLooksMissingBody =>
-      'この動画のルックをダウンロードできなかったよ。もう一回試すか、ルックなしで続けてね。';
+      'この動画のエフェクトをダウンロードできなかったよ。もう一回試すか、エフェクトなしで続けてね。';
 
   @override
-  String get videoMetadataLooksMissingLeaveOut => 'ルックなしで続ける';
+  String get videoMetadataLooksMissingLeaveOut => 'エフェクトなしで続ける';
 
   @override
   String get videoMetadataGenerationFailed => '生成に失敗しました';
@@ -13783,10 +13783,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorLookDownloadFailed =>
-      'この動画のルックをダウンロードできなかったよ。プレビューはルックなしで再生するね。';
+      'この動画のエフェクトをダウンロードできなかったよ。プレビューはエフェクトなしで再生するね。';
 
   @override
-  String get videoEditorLookBlocked => 'この動画のルックはもう使えないから、表示されないよ。';
+  String get videoEditorLookBlocked => 'この動画のエフェクトはもう使えないから、表示されないよ。';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'この動画のエフェクトはこのデバイスでは使えないから、表示されないよ。';
 
   @override
   String get videoEditorStickersStill => '静止';

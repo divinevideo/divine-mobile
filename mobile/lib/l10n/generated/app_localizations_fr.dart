@@ -8041,14 +8041,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'Utiliser la version fixe';
 
   @override
-  String get videoMetadataLooksMissingTitle => 'Look non téléchargé';
+  String get videoMetadataLooksMissingTitle => 'Effet non téléchargé';
 
   @override
   String get videoMetadataLooksMissingBody =>
-      'Nous n’avons pas pu télécharger un look de cette vidéo. Réessaie ou continue sans lui.';
+      'Nous n’avons pas pu télécharger un effet de cette vidéo. Réessaie ou continue sans lui.';
 
   @override
-  String get videoMetadataLooksMissingLeaveOut => 'Continuer sans le look';
+  String get videoMetadataLooksMissingLeaveOut => 'Continuer sans l’effet';
 
   @override
   String get videoMetadataGenerationFailed => 'Échec de la génération';
@@ -14628,11 +14628,15 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoEditorLookDownloadFailed =>
-      'Nous n’avons pas pu télécharger un look de cette vidéo. L’aperçu se lit sans lui.';
+      'Nous n’avons pas pu télécharger un effet de cette vidéo. L’aperçu se lit sans lui.';
 
   @override
   String get videoEditorLookBlocked =>
-      'Un look de cette vidéo n’est plus disponible et ne s’affiche plus.';
+      'Un effet de cette vidéo n’est plus disponible et ne s’affiche plus.';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'Un effet de cette vidéo ne fonctionne pas sur cet appareil et ne s’affiche pas.';
 
   @override
   String get videoEditorStickersStill => 'Fixes';

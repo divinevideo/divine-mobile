@@ -7865,14 +7865,14 @@ class AppLocalizationsTr extends AppLocalizations {
       'Sabit sürümü kullan';
 
   @override
-  String get videoMetadataLooksMissingTitle => 'Görünüm indirilemedi';
+  String get videoMetadataLooksMissingTitle => 'Efekt indirilemedi';
 
   @override
   String get videoMetadataLooksMissingBody =>
-      'Bu videodaki bir görünümü indiremedik. Tekrar dene veya onsuz devam et.';
+      'Bu videodaki bir efekti indiremedik. Tekrar dene veya onsuz devam et.';
 
   @override
-  String get videoMetadataLooksMissingLeaveOut => 'Görünüm olmadan devam et';
+  String get videoMetadataLooksMissingLeaveOut => 'Efekt olmadan devam et';
 
   @override
   String get videoMetadataGenerationFailed => 'Oluşturma başarısız';
@@ -14327,11 +14327,15 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorLookDownloadFailed =>
-      'Bu videodaki bir görünümü indiremedik. Önizleme onsuz oynatılıyor.';
+      'Bu videodaki bir efekti indiremedik. Önizleme onsuz oynatılıyor.';
 
   @override
   String get videoEditorLookBlocked =>
-      'Bu videodaki bir görünüm artık kullanılamıyor ve gösterilmeyecek.';
+      'Bu videodaki bir efekt artık kullanılamıyor ve gösterilmeyecek.';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'Bu videodaki bir efekt bu cihazda çalışmıyor ve gösterilmeyecek.';
 
   @override
   String get videoEditorStickersStill => 'Sabit';

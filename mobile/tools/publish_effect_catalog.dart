@@ -1,5 +1,5 @@
-// ABOUTME: Publishes looks and mixes the app offers without a release: checks
-// ABOUTME: them, builds the signed effect catalog and uploads it with its tables.
+// ABOUTME: Publishes effects the app offers without a release: checks them, builds
+// ABOUTME: the signed effect catalog and uploads it with its files.
 
 import 'dart:async';
 import 'dart:convert';
@@ -17,23 +17,26 @@ import 'package:nostr_sdk/nip19/nip19.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:path/path.dart' as p;
 
+import 'check_shader_effect.dart' show checkShaderEffect;
 import 'effect_catalog/catalog_build.dart';
 import 'effect_catalog/effect_sources.dart';
 import 'effect_catalog/published_catalog.dart';
 import 'effect_catalog/s3_bucket.dart';
 
 const _usage = '''
-Publishes color looks and effect mixes for the video editor without an app
-release.
+Publishes color looks, effect mixes and shader effects for the video editor
+without an app release.
 
   dart run tools/publish_effect_catalog.dart <command> [options]
 
 Commands, in order:
-  check   Read effects.json and its .cube files. Needs no network.
-  build   Compare them with what is published and write the next catalog and
-          its color tables to --work-dir.
+  check   Read effects.json and the files it names, and draw its shader
+          effects. Needs no network, but a Mac for the shader effects.
+  build   Compare them with what is published, draw the shader effects that
+          are new or changed, and write the next catalog and its files to
+          --work-dir.
   sign    Sign the catalog with the key in EFFECT_CATALOG_NSEC.
-  upload  Upload the new color tables, then the catalog. --dry-run only asks
+  upload  Upload the new files, then the catalog. --dry-run only asks
           the server what is missing. Needs a key to the bucket in
           EFFECT_CATALOG_S3_ENDPOINT, _BUCKET, _ACCESS_KEY_ID and
           _SECRET_ACCESS_KEY, and _SESSION_TOKEN with a temporary one.
@@ -48,8 +51,8 @@ const _targets = {
   'production': 'https://static.divine.video/effects/v1',
 };
 
-/// A color table never changes, since its hash names it.
-const _tableCacheControl = 'public, max-age=31536000, immutable';
+/// A file never changes, since its hash names it.
+const _fileCacheControl = 'public, max-age=31536000, immutable';
 const _catalogCacheControl = 'public, max-age=300';
 
 Future<void> main(List<String> arguments) async {
@@ -67,6 +70,12 @@ Future<void> main(List<String> arguments) async {
   }
 }
 
+/// Draws the shader effect in a folder and says what is wrong with it.
+typedef ShaderCheck = Future<List<String>> Function(
+  Directory folder, {
+  void Function(String line)? log,
+});
+
 /// Runs the tool and returns its exit code.
 Future<int> runEffectCatalogTool(
   List<String> arguments, {
@@ -74,6 +83,7 @@ Future<int> runEffectCatalogTool(
   required http.Client client,
   required StringSink out,
   required StringSink err,
+  ShaderCheck checkShader = checkShaderEffect,
 }) async {
   final parser = _parser();
   try {
@@ -85,10 +95,10 @@ Future<int> runEffectCatalogTool(
         ..writeln(parser.usage);
       return 0;
     }
-    final tool = _Tool(command, environment, client, out);
+    final tool = _Tool(command, environment, client, out, checkShader);
     switch (command.name) {
       case 'check':
-        tool.check();
+        await tool.check();
       case 'build':
         await tool.build();
       case 'sign':
@@ -159,12 +169,19 @@ ArgParser _parser() {
 }
 
 class _Tool {
-  _Tool(this._args, this._environment, this._client, this._out);
+  _Tool(
+    this._args,
+    this._environment,
+    this._client,
+    this._out,
+    this._checkShader,
+  );
 
   final ArgResults _args;
   final Map<String, String> _environment;
   final http.Client _client;
   final StringSink _out;
+  final ShaderCheck _checkShader;
 
   late final String _target = _option('target');
 
@@ -177,16 +194,13 @@ class _Tool {
   late final _unsignedFile = File(p.join(_folder.path, 'unsigned.json'));
   late final _signedFile = File(p.join(_folder.path, 'catalog.json'));
 
-  File _tableFile(String sha256) =>
-      File(p.join(_folder.path, tablePath(sha256)));
-
   String _option(String name) {
     final value = _args.wasParsed(name) ? _args[name] as String : '';
     if (value.isEmpty) throw FormatException('--$name is missing.');
     return value;
   }
 
-  List<EffectSource> _readEffects() {
+  EffectsFile _readEffects() {
     final languages = appLanguages(Directory(p.join('lib', 'l10n')));
     if (languages.isEmpty) {
       throw const FormatException('Run this from mobile/.');
@@ -201,15 +215,31 @@ class _Tool {
     ) as Map<String, dynamic>,
   );
 
-  void check() {
+  Future<void> check() async {
     final built = buildCatalog(
-      sources: _readEffects(),
+      source: _readEffects(),
       published: null,
       publishedTables: const {},
       appEffects: _appEffects(),
     );
+    await _drawShaders(built);
     _writeWarnings(built);
     _out.writeln('Nothing is wrong with ${_option('source')}.');
+  }
+
+  /// Throws [CatalogProblems] when a shader effect looks different on Android
+  /// and iOS, flashes without saying so, or cannot be drawn at all.
+  Future<void> _drawShaders(CatalogBuild built) async {
+    final problems = <String>[];
+    for (final shader in built.shadersToDraw) {
+      _out.writeln('Drawing ${shader.id}.');
+      final found = await _checkShader(
+        shader.folder,
+        log: (line) => _out.writeln('  $line'),
+      );
+      problems.addAll(found.map((problem) => '${shader.id}: $problem'));
+    }
+    if (problems.isNotEmpty) throw CatalogProblems(problems);
   }
 
   void _writeWarnings(CatalogBuild built) {
@@ -219,7 +249,7 @@ class _Tool {
   }
 
   Future<void> build() async {
-    final sources = _readEffects();
+    final source = _readEffects();
     final pubkey = _pubkeyOption();
     final published = await _published.catalog();
     if (published == null && _args['first'] != true) {
@@ -243,17 +273,18 @@ class _Tool {
     }
 
     final built = buildCatalog(
-      sources: sources,
+      source: source,
       published: published,
       publishedTables: await _tablesOf(published),
       appEffects: _appEffects(),
     );
+    await _drawShaders(built);
     final event = Event(pubkey, EffectCatalog.eventKind, [
       ['d', EffectCatalog.eventIdentifier],
     ], built.content);
     _folder.createSync(recursive: true);
-    for (final MapEntry(key: hash, value: bytes) in built.tables.entries) {
-      _tableFile(hash)
+    for (final MapEntry(key: path, value: bytes) in built.files.entries) {
+      File(p.join(_folder.path, path))
         ..parent.createSync(recursive: true)
         ..writeAsBytesSync(bytes);
     }
@@ -269,16 +300,18 @@ class _Tool {
   Future<Map<String, Uint8List>> _tablesOf(PublishedCatalog? catalog) async {
     final tables = <String, Uint8List>{};
     for (final effect in catalog?.effects ?? const <Map<String, dynamic>>[]) {
-      final hash = tableHashOf(effect);
-      if (hash == null) continue;
-      final bytes = await _published.table(hash);
-      if (bytes == null || sha256.convert(bytes).toString() != hash) {
-        throw CatalogProblems.single(
-          '${effect['id']}: its published color table $hash is missing or '
-          'damaged on the server.',
-        );
+      for (final CatalogAsset(:hash, :text, :path) in assetsOf(effect)) {
+        // The texts of a shader effect are compared by hash alone.
+        if (text != null) continue;
+        final bytes = await _published.fetchFresh(path);
+        if (bytes == null || sha256.convert(bytes).toString() != hash) {
+          throw CatalogProblems.single(
+            '${effect['id']}: its published color table $hash is missing or '
+            'damaged on the server.',
+          );
+        }
+        tables[hash] = bytes;
       }
-      tables[hash] = bytes;
     }
     return tables;
   }
@@ -373,8 +406,12 @@ class _Tool {
       );
     }
 
-    for (final hash in {for (final e in catalog.effects) ?tableHashOf(e)}) {
-      await _uploadTable(hash, bucket);
+    final assets = {
+      for (final effect in catalog.effects)
+        for (final asset in assetsOf(effect)) asset.path: asset,
+    };
+    for (final asset in assets.values) {
+      await _uploadFile(asset, bucket);
     }
     if (bucket == null) {
       _out.writeln('Would publish revision ${catalog.revision}.');
@@ -399,10 +436,11 @@ class _Tool {
     );
   }
 
-  /// Uploads the color table with the hash [hash] unless it is there, and
-  /// reads it back the way the app does.
-  Future<void> _uploadTable(String hash, S3Bucket? bucket) async {
-    final file = _tableFile(hash);
+  /// Uploads [asset] unless it is there, and reads it back the way the app
+  /// does.
+  Future<void> _uploadFile(CatalogAsset asset, S3Bucket? bucket) async {
+    final CatalogAsset(:hash, :name, :path) = asset;
+    final file = File(p.join(_folder.path, path));
     if (!file.existsSync()) {
       throw CatalogProblems.single(
         '${file.path} is missing. Build again.',
@@ -414,36 +452,38 @@ class _Tool {
         '${file.path} was changed. Build again.',
       );
     }
-    final there = await _published.table(hash);
+    final there = await _published.fetchFresh(path);
     if (there != null) {
       if (sha256.convert(there).toString() != hash) {
         throw CatalogProblems.single(
-          '$hash.png is damaged on the server.',
+          '$name is damaged on the server.',
         );
       }
       if (bucket == null) {
-        _out.writeln('$hash.png is there.');
+        _out.writeln('$name is there.');
         return;
       }
     } else if (bucket == null) {
-      _out.writeln('Would upload $hash.png, ${bytes.length} bytes.');
+      _out.writeln('Would upload $name, ${bytes.length} bytes.');
       return;
     } else {
       await bucket.put(
-        _keyOf(tablePath(hash)),
+        _keyOf(path),
         bytes,
-        contentType: 'image/png',
-        cacheControl: _tableCacheControl,
+        contentType: asset.contentType,
+        cacheControl: _fileCacheControl,
       );
     }
     try {
-      final served = await EffectCatalogClient(
-        baseUrl: _published.baseUrl,
-        httpClient: _client,
-      ).fetchTable(hash);
+      final served = await asset.fetchWith(
+        EffectCatalogClient(
+          baseUrl: _published.baseUrl,
+          httpClient: _client,
+        ),
+      );
       if (sha256.convert(served).toString() != hash) {
         throw CatalogProblems.single(
-          'The server changes $hash.png.',
+          'The server changes $name.',
         );
       }
     } on EffectCatalogDownloadException catch (error) {
@@ -453,8 +493,8 @@ class _Tool {
     }
     _out.writeln(
       there != null
-          ? '$hash.png is there.'
-          : 'Uploaded $hash.png, ${bytes.length} bytes.',
+          ? '$name is there.'
+          : 'Uploaded $name, ${bytes.length} bytes.',
     );
   }
 

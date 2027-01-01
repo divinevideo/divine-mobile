@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
+import 'package:openvine/blocs/video_editor/effect_catalog/effect_catalog_cubit.dart';
 import 'package:openvine/constants/video_editor_timeline_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/timeline_overlay_item.dart';
@@ -44,12 +45,19 @@ enum OverlayMultiSelectState {
 /// The name [item] is shown and announced by: an effect, and whether it
 /// fires on the beat, and a hidden area in the user's language, every other
 /// item by its own label.
+///
+/// Only for a build method: the catalog that names a loaded effect can arrive
+/// after the timeline shows.
 String timelineOverlayItemLabel(
   BuildContext context,
   TimelineOverlayItem item,
 ) {
   final layer = item.layer;
   if (item.type == .effect) {
+    final type = item.effectType;
+    if (type != null && (type.isRemoteLook || type.isRemoteShader)) {
+      context.select((EffectCatalogCubit cubit) => cubit.state.catalog);
+    }
     final name = videoEffectLabel(context, item.effectType);
     return item.effectOnBeat
         ? context.l10n.videoEditorEffectOnBeatLabel(name)

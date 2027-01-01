@@ -6,12 +6,14 @@ import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/looks_missing_choice.dart';
 import 'package:openvine/models/video_editor/remote_look.dart';
+import 'package:openvine/models/video_editor/remote_shader.dart';
 import 'package:openvine/services/video_editor/look_tables.dart';
 import 'package:openvine/services/video_editor/render_cancellation_registry.dart';
 import 'package:openvine/services/video_editor/video_render_failures.dart';
 import 'package:openvine/utils/effect_catalog.dart';
 import 'package:pro_image_editor/pro_image_editor.dart' show CompleteParameters;
 import 'package:pro_video_editor/pro_video_editor.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 import '../../helpers/fake_effect_catalog.dart';
 
@@ -42,7 +44,15 @@ void main() {
   final dune = look(duneId, duneHash);
   const snow = CustomVideoEffect(id: snowVideoEffectId);
 
-  tearDown(() => debugEffectCatalog = null);
+  final honeycomb = shaderEffect();
+  final shader = honeycomb.type.remoteShader!;
+
+  setUp(() => debugShaderCheck = FakeShaderCheck());
+
+  tearDown(() {
+    debugEffectCatalog = null;
+    debugShaderCheck = null;
+  });
 
   group('prepareLooksForRender', () {
     test('leaves out a look that was blocked since the last catalog', () async {
@@ -139,6 +149,103 @@ void main() {
       expect(await withLoadedLooks([snow, sunset.custom!]), [snow]);
       expect(catalog.requestedTables, isEmpty);
     });
+
+    test('hands the renderer the text of a shader effect, in its place among '
+        'the others', () async {
+      final catalog = FakeEffectCatalog(
+        tables: {sunsetHash: '/looks/a.png'},
+        files: {shader.textHash: '/looks/honeycomb'},
+      );
+      debugEffectCatalog = catalog;
+
+      final drawn = await withLoadedLooks([
+        honeycomb.custom!,
+        snow,
+        sunset.custom!,
+      ]);
+
+      expect(drawn.map((effect) => effect.id), [
+        shaderFileRendererId,
+        snowVideoEffectId,
+        lookTableRendererId,
+      ]);
+      expect(drawn.first.params[shaderPathParam], '/looks/honeycomb');
+      expect(catalog.requestedFiles, [(platformShaderFile, shader.textHash)]);
+    });
+
+    test('names a shader text that did not download', () async {
+      debugEffectCatalog = FakeEffectCatalog();
+
+      await expectLater(
+        withLoadedLooks([honeycomb.custom!]),
+        throwsA(
+          isA<LooksUnavailableException>().having(
+            (error) => error.tableHashes,
+            'tableHashes',
+            {shader.textHash},
+          ),
+        ),
+      );
+    });
+
+    test('goes on without a shader effect this device cannot draw', () async {
+      debugEffectCatalog = FakeEffectCatalog(
+        files: {shader.textHash: '/looks/honeycomb'},
+      );
+      debugShaderCheck = FakeShaderCheck(unusable: {shader});
+      await LogCaptureService().clearAllLogs();
+      addTearDown(LogCaptureService().clearAllLogs);
+
+      expect(await withLoadedLooks([snow, honeycomb.custom!]), [snow]);
+      expect(
+        LogCaptureService().getRecentLogs().map((entry) => entry.message),
+        contains(contains(shader.textHash)),
+      );
+    });
+
+    test('names a shader effect that could not be tried out, rather than leave '
+        'it out', () async {
+      debugEffectCatalog = FakeEffectCatalog(
+        files: {shader.textHash: '/looks/honeycomb'},
+      );
+      debugShaderCheck = FakeShaderCheck(error: Exception('no GPU'));
+
+      await expectLater(
+        withLoadedLooks([snow, honeycomb.custom!]),
+        throwsA(
+          isA<LooksUnavailableException>().having(
+            (error) => error.tableHashes,
+            'tableHashes',
+            {shader.textHash},
+          ),
+        ),
+      );
+    });
+
+    test('draws none that names a file itself', () async {
+      final foreign = shaderFileEffect(
+        shader,
+        honeycomb.custom!,
+        path: '/other',
+      );
+
+      expect(await withLoadedLooks([foreign, snow]), [snow]);
+    });
+
+    test('neither downloads nor draws a shader effect where they are switched '
+        'off', () async {
+      final catalog = FakeEffectCatalog(
+        stored: const EffectCatalog(
+          revision: 1,
+          looks: [],
+          areShadersOff: true,
+        ),
+      );
+      debugEffectCatalog = catalog;
+
+      expect(await withLoadedLooks([snow, honeycomb.custom!]), [snow]);
+      expect(catalog.requestedFiles, isEmpty);
+    });
   });
 
   group('withoutLooks', () {
@@ -167,6 +274,16 @@ void main() {
         VideoEditorConstants.effectsStateHistoryKey: [unknown, dune.toMap()],
         'other': 1,
       });
+    });
+
+    test('takes out the shader effects with those texts', () {
+      final parameters = parametersWith([honeycomb.toMap(), dune.toMap()]);
+
+      final left = withoutLooks(parameters, {shader.textHash})!;
+
+      expect(left.meta[VideoEditorConstants.effectsStateHistoryKey], [
+        dune.toMap(),
+      ]);
     });
   });
 

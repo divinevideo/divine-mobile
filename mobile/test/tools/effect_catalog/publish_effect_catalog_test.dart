@@ -69,6 +69,10 @@ void main() {
     late StringBuffer out;
     late StringBuffer err;
 
+    /// The folders of the shader effects the tool drew, and what it saw.
+    late List<String> drawn;
+    late List<String> drawingProblems;
+
     final secret = '1' * 64;
     final pubkey = getPublicKey(secret);
     final otherSecret = '2' * 64;
@@ -79,6 +83,8 @@ void main() {
       server = _Server();
       out = StringBuffer();
       err = StringBuffer();
+      drawn = [];
+      drawingProblems = [];
       writeCube(looks, 'sunset', swapped);
       writeCube(looks, 'dawn', inverted);
       writeEffects(looks, [lookEntry('sunset')]);
@@ -97,6 +103,11 @@ void main() {
       client: server.client,
       out: out,
       err: err,
+      // Drawing needs a Mac.
+      checkShader: (folder, {log}) async {
+        drawn.add(folder.path.split('/').last);
+        return drawingProblems;
+      },
     );
 
     Future<int> build({
@@ -423,6 +434,164 @@ void main() {
         );
       });
 
+      test('adds a shader effect and uploads its two texts', () async {
+        writeShader(looks, 'honeycomb', glsl: 'glsl', metal: 'metal');
+        writeEffects(looks, [lookEntry('sunset'), shaderEntry('honeycomb')]);
+        server.uploads.clear();
+
+        await publish();
+
+        final shader = server.catalog(pubkey).listedShaders.single;
+        expect(shader.id, equals('divine.remoteShader.honeycomb'));
+        expect(shader.nameIn('en'), equals('honeycomb'));
+        const files = '/assets/effects/staging/files';
+        expect(
+          uploadedPaths(),
+          equals([
+            '$files/${shader.spec.glslHash}.glsl',
+            '$files/${shader.spec.metalHash}.metal',
+            '/assets/effects/staging/catalog.json',
+          ]),
+        );
+        expect(
+          server.uploads.first.headers,
+          containsPair(
+            'content-type',
+            'text/plain; charset=utf-8',
+          ),
+        );
+        expect(
+          utf8.decode(
+            server.files['effects/staging/files/'
+                '${shader.spec.metalHash}.metal']!,
+          ),
+          equals('metal'),
+        );
+        expect(drawn, equals(['honeycomb']));
+        expect('$out', contains('divine.remoteShader.honeycomb: new, listed'));
+      });
+
+      test('needs a new version for another shader or setting', () async {
+        writeShader(looks, 'honeycomb');
+        writeEffects(looks, [lookEntry('sunset'), shaderEntry('honeycomb')]);
+        await publish();
+
+        const slider = {
+          'type': 'slider',
+          'key': 'size',
+          'label': 'size',
+          'group': 'look',
+          'default': 1,
+        };
+        for (final (glsl, settings) in [
+          ('other', const <Object?>[]),
+          ('vec3 effect(vec2 p) { return tap(p); }', const [slider]),
+        ]) {
+          err.clear();
+          writeShader(
+            looks,
+            'honeycomb',
+            glsl: glsl,
+            changes: {'settings': settings},
+          );
+          expect(await build(), equals(1));
+          expect('$err', contains('needs version 2'));
+        }
+
+        writeShader(looks, 'honeycomb', glsl: 'other', changes: {'version': 2});
+        await publish();
+        expect(server.catalog(pubkey).shaders.single.spec.version, equals(2));
+        expect('$out', contains('version 1 to 2, shader or settings'));
+
+        writeShader(looks, 'honeycomb');
+        expect(await build(), equals(1));
+        expect('$err', contains('version 2 is already published'));
+      });
+
+      test('draws a shader effect only when it is new or changed', () async {
+        writeShader(looks, 'honeycomb');
+        writeEffects(looks, [lookEntry('sunset'), shaderEntry('honeycomb')]);
+        await publish();
+        drawn.clear();
+
+        writeEffects(looks, [
+          lookEntry('sunset'),
+          shaderEntry('honeycomb', state: 'retired'),
+        ]);
+        await publish();
+        expect(drawn, isEmpty);
+
+        // Whether it flashes is what drawing it finds out.
+        writeShader(looks, 'honeycomb', changes: {'flashes': true});
+        await publish();
+        expect(drawn, equals(['honeycomb']));
+        expect('$out', contains('flashes false to true'));
+      });
+
+      test('withdraws a shader effect without drawing it, and draws it before '
+          'it comes back', () async {
+        writeShader(looks, 'honeycomb');
+        writeEffects(looks, [
+          lookEntry('sunset'),
+          shaderEntry('honeycomb', state: 'blocked'),
+        ]);
+        await publish();
+        expect(drawn, isEmpty);
+        expect(
+          server.catalog(pubkey).isBlocked('divine.remoteShader.honeycomb'),
+          isTrue,
+        );
+
+        writeEffects(looks, [lookEntry('sunset'), shaderEntry('honeycomb')]);
+        await publish();
+        expect(drawn, equals(['honeycomb']));
+      });
+
+      test('builds nothing with a shader effect that does not pass', () async {
+        writeShader(looks, 'honeycomb');
+        writeEffects(looks, [lookEntry('sunset'), shaderEntry('honeycomb')]);
+        drawingProblems = ['It flashes'];
+        final before = File(
+          '${work.path}/staging/unsigned.json',
+        ).readAsStringSync();
+
+        expect(await build(), equals(1));
+
+        expect('$err', contains('divine.remoteShader.honeycomb: It flashes'));
+        expect(
+          File('${work.path}/staging/unsigned.json').readAsStringSync(),
+          equals(before),
+        );
+      });
+
+      test('switches shader effects off on a platform and on again', () async {
+        writeShader(looks, 'honeycomb');
+        final entries = [lookEntry('sunset'), shaderEntry('honeycomb')];
+        writeEffects(
+          looks,
+          entries,
+          fields: {
+            'shadersOffOn': ['ios'],
+          },
+        );
+        await publish();
+
+        EffectCatalog catalogOn(String platform) =>
+            EffectCatalog.fromSignedEvent(
+              utf8.decode(server.files['effects/staging/catalog.json']!),
+              trustedKeys: {pubkey},
+              platform: platform,
+            );
+        expect(catalogOn('ios').areShadersOff, isTrue);
+        expect(catalogOn('android').areShadersOff, isFalse);
+        expect('$out', contains('off on ios, before on no platform'));
+
+        writeEffects(looks, entries);
+        await publish();
+        expect(catalogOn('ios').areShadersOff, isFalse);
+        expect('$out', contains('off on no platform, before on ios'));
+      });
+
       test('changes the account only when told to', () async {
         final other = getPublicKey(otherSecret);
 
@@ -637,6 +806,32 @@ void main() {
           expect('$err', contains('divine.mix.newYear: '));
           expect('$err', contains(problem));
         }
+      });
+
+      test('draws the shader effects', () async {
+        writeShader(looks, 'honeycomb');
+        writeEffects(looks, [shaderEntry('honeycomb')]);
+
+        expect(await run(['check', '--source', looks.path]), equals(0));
+        expect(drawn, equals(['honeycomb']));
+
+        drawingProblems = ['It does not change the picture'];
+        expect(await run(['check', '--source', looks.path]), equals(1));
+        expect('$err', contains('It does not change the picture'));
+      });
+
+      test('refuses to switch shader effects off where the app does not '
+          'run', () async {
+        writeEffects(
+          looks,
+          [lookEntry('sunset')],
+          fields: {
+            'shadersOffOn': ['iOS'],
+          },
+        );
+
+        expect(await run(['check', '--source', looks.path]), equals(1));
+        expect('$err', contains('no platform iOS'));
       });
 
       test('names what is wrong', () async {

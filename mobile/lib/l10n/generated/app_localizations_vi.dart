@@ -7878,14 +7878,14 @@ class AppLocalizationsVi extends AppLocalizations {
       'Dùng phiên bản tĩnh';
 
   @override
-  String get videoMetadataLooksMissingTitle => 'Chưa tải được tông màu';
+  String get videoMetadataLooksMissingTitle => 'Chưa tải được hiệu ứng';
 
   @override
   String get videoMetadataLooksMissingBody =>
-      'Không tải được một tông màu trong video này. Hãy thử lại hoặc tiếp tục mà không có tông màu đó.';
+      'Không tải được một hiệu ứng trong video này. Hãy thử lại hoặc tiếp tục mà không có hiệu ứng đó.';
 
   @override
-  String get videoMetadataLooksMissingLeaveOut => 'Tiếp tục không có tông màu';
+  String get videoMetadataLooksMissingLeaveOut => 'Tiếp tục không có hiệu ứng';
 
   @override
   String get videoMetadataGenerationFailed => 'Tạo thất bại';
@@ -14357,11 +14357,15 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorLookDownloadFailed =>
-      'Không tải được một tông màu trong video này. Bản xem trước sẽ phát mà không có tông màu đó.';
+      'Không tải được một hiệu ứng trong video này. Bản xem trước sẽ phát mà không có hiệu ứng đó.';
 
   @override
   String get videoEditorLookBlocked =>
-      'Một tông màu trong video này không còn nữa nên sẽ không hiển thị.';
+      'Một hiệu ứng trong video này không còn nữa nên sẽ không hiển thị.';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'Một hiệu ứng trong video này không hoạt động trên thiết bị này nên sẽ không hiển thị.';
 
   @override
   String get videoEditorStickersStill => 'Tĩnh';

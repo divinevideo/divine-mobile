@@ -1,29 +1,36 @@
 import 'dart:convert';
 
 import 'package:effect_catalog_repository/src/catalog_entry.dart';
+import 'package:effect_catalog_repository/src/catalog_file.dart';
 import 'package:effect_catalog_repository/src/catalog_look.dart';
 import 'package:effect_catalog_repository/src/catalog_mix.dart';
+import 'package:effect_catalog_repository/src/catalog_shader.dart';
 import 'package:effect_catalog_repository/src/effect_catalog_exceptions.dart';
+import 'package:effect_catalog_repository/src/shader_spec.dart';
 import 'package:equatable/equatable.dart';
 import 'package:nostr_sdk/event.dart';
 
-/// The looks and mixes Divine publishes without an app release.
+/// The looks, mixes and shader effects Divine publishes without an app release.
 class EffectCatalog extends Equatable {
   /// Creates a catalog.
   const EffectCatalog({
     required this.revision,
     required this.looks,
     this.mixes = const [],
+    this.shaders = const [],
     this.otherBlockedIds = const {},
+    this.areShadersOff = false,
   });
 
   /// Reads the catalog [source] holds, the text of `catalog.json`: a Nostr
-  /// event signed with one of [trustedKeys], public keys in hex.
+  /// event signed with one of [trustedKeys], public keys in hex. [platform]
+  /// is the one the app runs on; see [EffectCatalog.fromContent].
   ///
   /// Throws an [EffectCatalogRejectedException] when it is not one.
   factory EffectCatalog.fromSignedEvent(
     String source, {
     required Set<String> trustedKeys,
+    String? platform,
   }) {
     final Event event;
     try {
@@ -42,7 +49,7 @@ class EffectCatalog extends Equatable {
     if (event.kind != eventKind || event.dTagValue != eventIdentifier) {
       throw const EffectCatalogRejectedException(.malformed);
     }
-    return EffectCatalog.fromContent(event.content);
+    return EffectCatalog.fromContent(event.content, platform: platform);
   }
 
   /// Reads the [content] of the catalog's event.
@@ -51,10 +58,14 @@ class EffectCatalog extends Equatable {
   /// newer one draws, and one it cannot read, which must not cost the others.
   /// Either is still blocked when it says so (see [otherBlockedIds]).
   ///
+  /// `shadersOffOn` lists the platforms shader effects are switched off on.
+  /// [platform] is the name of the one the app runs on, as `dart:io` has it.
+  ///
   /// Throws an [EffectCatalogRejectedException] when it holds no catalog.
-  factory EffectCatalog.fromContent(String content) {
+  factory EffectCatalog.fromContent(String content, {String? platform}) {
     try {
       final json = jsonDecode(content) as Map<String, dynamic>;
+      final shadersOffOn = json['shadersOffOn'] as List<dynamic>?;
       final entries = <CatalogEntry>[];
       final otherBlockedIds = <String>{};
       for (final effect in json['effects'] as List<dynamic>) {
@@ -68,7 +79,9 @@ class EffectCatalog extends Equatable {
         revision: json['revision'] as int,
         looks: List.unmodifiable(entries.whereType<CatalogLook>()),
         mixes: List.unmodifiable(entries.whereType<CatalogMix>()),
+        shaders: List.unmodifiable(entries.whereType<CatalogShader>()),
         otherBlockedIds: Set.unmodifiable(otherBlockedIds),
+        areShadersOff: shadersOffOn?.contains(platform) ?? false,
       );
     } on Object {
       throw const EffectCatalogRejectedException(.malformed);
@@ -90,10 +103,21 @@ class EffectCatalog extends Equatable {
   /// Its mixes, in the order the effect styles show them.
   final List<CatalogMix> mixes;
 
+  /// Its shader effects, in picker order.
+  final List<CatalogShader> shaders;
+
   /// The ids of the blocked effects this build cannot read the rest of, so they
-  /// are not among [looks] or [mixes]. A draft can hold one from the time it
-  /// could.
+  /// are not among [looks], [mixes] or [shaders]. A draft can hold one from the
+  /// time it could.
   final Set<String> otherBlockedIds;
+
+  /// The platforms shader effects can be switched off on, as `dart:io` names
+  /// them: the ones the app draws effects on.
+  static const shaderPlatforms = {'android', 'ios', 'macos'};
+
+  /// Whether nothing draws a shader effect on this platform, not even one
+  /// this catalog does not name.
+  final bool areShadersOff;
 
   /// The looks the effects picker offers, in its order.
   List<CatalogLook> get listedLooks => [
@@ -123,8 +147,47 @@ class EffectCatalog extends Equatable {
     return null;
   }
 
+  /// The shader effects the effects picker offers, in its order.
+  List<CatalogShader> get listedShaders => [
+    if (!areShadersOff)
+      for (final shader in shaders)
+        if (shader.state == CatalogEntryState.listed) shader,
+  ];
+
+  /// The shader effect with [id], or `null` when the catalog has none.
+  CatalogShader? shaderById(String? id) {
+    for (final shader in shaders) {
+      if (shader.id == id) return shader;
+    }
+    return null;
+  }
+
+  /// Whether nothing draws the effect with [id] any more: a look or a shader
+  /// effect the catalog blocks, or any shader effect where they are switched
+  /// off.
+  bool isBlocked(String id) =>
+      areShadersOff && id.startsWith(CatalogShader.idPrefix) ||
+      otherBlockedIds.contains(id) ||
+      lookById(id)?.state == CatalogEntryState.blocked ||
+      shaderById(id)?.state == CatalogEntryState.blocked;
+
+  /// Whether the catalog blocks a shader effect with the text [hash] names,
+  /// and so the text itself, whatever effect uses it.
+  bool isTextBlocked(String? hash) => shaders.any(
+    (shader) =>
+        shader.state == CatalogEntryState.blocked &&
+        (shader.spec.glslHash == hash || shader.spec.metalHash == hash),
+  );
+
   @override
-  List<Object?> get props => [revision, looks, mixes, otherBlockedIds];
+  List<Object?> get props => [
+    revision,
+    looks,
+    mixes,
+    shaders,
+    otherBlockedIds,
+    areShadersOff,
+  ];
 }
 
 /// The kind of an effect that is a color look with a table of 33 points a
@@ -136,15 +199,14 @@ const _lookKind = 'lut33';
 /// would draw it without.
 const _mixKind = 'mix1';
 
+/// The kind of an effect that is one shader over the current frame.
+const _shaderKind = 'shader1';
+
 /// How the catalog writes [CatalogEntryState.blocked].
 const _blockedState = 'blocked';
 
-final _hashPattern = RegExp(r'^[0-9a-f]{64}$');
-
-/// Whether [value] is a SHA-256 hash as the catalog writes it: a draft can
-/// carry any text in its place, and it becomes a file name.
-bool isLookTableHash(Object? value) =>
-    value is String && _hashPattern.hasMatch(value);
+/// Whether [value] can be the hash of a color table; see [isCatalogFileHash].
+bool isLookTableHash(Object? value) => isCatalogFileHash(value);
 
 /// Reads one effect of the catalog, or returns `null` for one of a kind this
 /// build does not know and for one it cannot read.
@@ -170,6 +232,7 @@ CatalogEntry? catalogEntryFrom(Object? json) {
     return switch (kind) {
       _lookKind => _lookFrom(entry, json),
       _mixKind => _mixFrom(entry, json),
+      _shaderKind => _shaderFrom(entry, json),
       _ => null,
     };
   }
@@ -207,6 +270,18 @@ CatalogLook? _lookFrom(_EntryFields entry, Map<dynamic, dynamic> json) {
     );
   }
   return null;
+}
+
+CatalogShader? _shaderFrom(_EntryFields entry, Map<dynamic, dynamic> json) {
+  if (!entry.id.startsWith(CatalogShader.idPrefix)) return null;
+  final spec = ShaderSpec.fromJson(json);
+  if (spec == null) return null;
+  return CatalogShader(
+    id: entry.id,
+    state: entry.state,
+    names: entry.names,
+    spec: spec,
+  );
 }
 
 /// Reads a mix. One effect it cannot read costs the whole mix, which would

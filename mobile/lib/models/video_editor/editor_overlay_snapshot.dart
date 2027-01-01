@@ -62,11 +62,11 @@ class EditorOverlaySnapshot {
       blur == 0;
 
   /// Whether any effect flashes (see [isFlashingVideoEffect] and
-  /// [isFlashingCustomVideoEffect]), so a clip they are baked into carries
+  /// [flashesCustomVideoEffect]), so a clip they are baked into carries
   /// `DivineVideoClip.hasBakedFlashingEffects`.
   bool get hasFlashingEffects =>
       effects.any((effect) => isFlashingVideoEffect(effect.type)) ||
-      customEffects.any((effect) => isFlashingCustomVideoEffect(effect.id));
+      customEffects.any(flashesCustomVideoEffect);
 
   /// Returns the overlays visible between [start] and [end] on the editor
   /// timeline, rebased so the window starts at zero.

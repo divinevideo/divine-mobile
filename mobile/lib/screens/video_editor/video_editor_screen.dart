@@ -1771,10 +1771,13 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         BlocProvider(create: (_) => TextWrapHintCubit()),
         BlocProvider(create: (_) => AnimatedStickersCubit()),
         BlocProvider(
-          // Read right away: a draft's looks show their names on the timeline.
+          // Read right away: a draft's effects show their names on the timeline.
           lazy: false,
           create: (_) {
-            final cubit = EffectCatalogCubit(repository: openVineEffectCatalog);
+            final cubit = EffectCatalogCubit(
+              repository: openVineEffectCatalog,
+              shaderCheck: openVineShaderCheck,
+            );
             _runDetached(cubit.loadStored(), 'read the effect catalog');
             return cubit;
           },

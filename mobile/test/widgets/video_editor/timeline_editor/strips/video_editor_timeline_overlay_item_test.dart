@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:effect_catalog_repository/effect_catalog_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +14,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart'
     show LocalizedText, StickerData, StickerPackData;
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
+import 'package:openvine/blocs/video_editor/effect_catalog/effect_catalog_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/timeline_overlay_item.dart';
@@ -30,6 +32,8 @@ import 'package:pro_image_editor/pro_image_editor.dart'
         WidgetLayer;
 import 'package:pro_video_editor/pro_video_editor.dart'
     show ClipTransition, ClipTransitionType, EditorVideo;
+
+import '../../../../helpers/fake_effect_catalog.dart';
 
 class _MockClipEditorBloc extends MockBloc<ClipEditorEvent, ClipEditorState>
     implements ClipEditorBloc {}
@@ -61,6 +65,52 @@ void main() {
       );
 
       expect(find.text('Layer Label'), findsOneWidget);
+    });
+
+    testWidgets('names a loaded effect once the catalog is here', (
+      tester,
+    ) async {
+      final catalogCubit = EffectCatalogCubit(
+        repository: FakeEffectCatalog(
+          stored: EffectCatalog(
+            revision: 1,
+            looks: const [],
+            shaders: [catalogShader()],
+          ),
+        ),
+        shaderCheck: FakeShaderCheck(),
+      );
+      addTearDown(catalogCubit.close);
+      final item = TimelineOverlayItem(
+        id: 'effect-1',
+        type: .effect,
+        startTime: .zero,
+        endTime: const Duration(seconds: 3),
+        effectType: shaderEffect().type,
+      );
+      await tester.pumpWidget(
+        BlocProvider.value(
+          value: catalogCubit,
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: TimelineOverlayItemTile(
+                item: item,
+                width: 120,
+                height: 40,
+                color: Colors.blue,
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Honeycomb'), findsNothing);
+
+      await catalogCubit.loadStored();
+      await tester.pump();
+
+      expect(find.text('Honeycomb'), findsOneWidget);
     });
 
     testWidgets('applies foreground decoration while dragging', (tester) async {

@@ -8008,14 +8008,14 @@ class AppLocalizationsEs extends AppLocalizations {
       'Usar la versión fija';
 
   @override
-  String get videoMetadataLooksMissingTitle => 'No se descargó el look';
+  String get videoMetadataLooksMissingTitle => 'No se descargó el efecto';
 
   @override
   String get videoMetadataLooksMissingBody =>
-      'No pudimos descargar un look de este video. Intentá de nuevo o seguí sin él.';
+      'No pudimos descargar un efecto de este video. Intentá de nuevo o seguí sin él.';
 
   @override
-  String get videoMetadataLooksMissingLeaveOut => 'Seguir sin el look';
+  String get videoMetadataLooksMissingLeaveOut => 'Seguir sin el efecto';
 
   @override
   String get videoMetadataGenerationFailed => 'Generación fallida';
@@ -14559,11 +14559,15 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get videoEditorLookDownloadFailed =>
-      'No pudimos descargar un look de este video. La vista previa se reproduce sin él.';
+      'No pudimos descargar un efecto de este video. La vista previa se reproduce sin él.';
 
   @override
   String get videoEditorLookBlocked =>
-      'Un look de este video ya no está disponible, así que no se va a ver.';
+      'Un efecto de este video ya no está disponible, así que no se va a ver.';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'Un efecto de este video no funciona en este dispositivo, así que no se va a ver.';
 
   @override
   String get videoEditorStickersStill => 'Fijos';

@@ -7851,14 +7851,14 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoMetadataAnimatedStickersMissingUseStill => 'Pakai versi diam';
 
   @override
-  String get videoMetadataLooksMissingTitle => 'Nuansa tidak terunduh';
+  String get videoMetadataLooksMissingTitle => 'Efek tidak terunduh';
 
   @override
   String get videoMetadataLooksMissingBody =>
-      'Kami tidak bisa mengunduh salah satu nuansa di video ini. Coba lagi, atau lanjutkan tanpanya.';
+      'Kami tidak bisa mengunduh salah satu efek di video ini. Coba lagi, atau lanjutkan tanpanya.';
 
   @override
-  String get videoMetadataLooksMissingLeaveOut => 'Lanjutkan tanpa nuansa';
+  String get videoMetadataLooksMissingLeaveOut => 'Lanjutkan tanpa efek';
 
   @override
   String get videoMetadataGenerationFailed => 'Pembuatan gagal';
@@ -14320,11 +14320,15 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorLookDownloadFailed =>
-      'Kami tidak bisa mengunduh salah satu nuansa di video ini. Pratinjau diputar tanpanya.';
+      'Kami tidak bisa mengunduh salah satu efek di video ini. Pratinjau diputar tanpanya.';
 
   @override
   String get videoEditorLookBlocked =>
-      'Salah satu nuansa di video ini sudah tidak tersedia, jadi tidak ditampilkan.';
+      'Salah satu efek di video ini sudah tidak tersedia, jadi tidak ditampilkan.';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'Salah satu efek di video ini tidak berfungsi di perangkat ini, jadi tidak ditampilkan.';
 
   @override
   String get videoEditorStickersStill => 'Diam';

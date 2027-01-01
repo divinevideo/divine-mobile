@@ -8008,11 +8008,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Use still version';
 
   @override
-  String get videoMetadataLooksMissingTitle => 'Look didn\'t download';
+  String get videoMetadataLooksMissingTitle => 'Effect didn\'t download';
 
   @override
   String get videoMetadataLooksMissingBody =>
-      'We couldn\'t download a look on this video. Try again, or continue without it.';
+      'We couldn\'t download an effect on this video. Try again, or continue without it.';
 
   @override
   String get videoMetadataLooksMissingLeaveOut => 'Continue without it';
@@ -14503,11 +14503,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoEditorLookDownloadFailed =>
-      'We couldn\'t download a look on this video, so the preview plays without it.';
+      'We couldn\'t download an effect on this video, so the preview plays without it.';
 
   @override
   String get videoEditorLookBlocked =>
-      'A look on this video is no longer available, so it won\'t show.';
+      'An effect on this video is no longer available, so it won\'t show.';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'An effect on this video doesn\'t work on this device, so it won\'t show.';
 
   @override
   String get videoEditorStickersStill => 'Still';

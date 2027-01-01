@@ -7948,14 +7948,14 @@ class AppLocalizationsAr extends AppLocalizations {
       'استخدام النسخة الثابتة';
 
   @override
-  String get videoMetadataLooksMissingTitle => 'لم يتم تنزيل الإطلالة';
+  String get videoMetadataLooksMissingTitle => 'لم يتم تنزيل التأثير';
 
   @override
   String get videoMetadataLooksMissingBody =>
-      'تعذّر تنزيل إطلالة في هذا الفيديو. حاول مرّة أخرى، أو تابع بدونها.';
+      'تعذّر تنزيل تأثير في هذا الفيديو. حاول مرّة أخرى، أو تابع بدونه.';
 
   @override
-  String get videoMetadataLooksMissingLeaveOut => 'المتابعة بدونها';
+  String get videoMetadataLooksMissingLeaveOut => 'المتابعة بدونه';
 
   @override
   String get videoMetadataGenerationFailed => 'فشل الإنشاء';
@@ -14444,11 +14444,15 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorLookDownloadFailed =>
-      'تعذّر تنزيل إطلالة في هذا الفيديو. تُعرض المعاينة بدونها.';
+      'تعذّر تنزيل تأثير في هذا الفيديو. تُعرض المعاينة بدونه.';
 
   @override
   String get videoEditorLookBlocked =>
-      'لم تعد إحدى إطلالات هذا الفيديو متاحة، لذلك لن تظهر.';
+      'لم يعد أحد تأثيرات هذا الفيديو متاحًا، لذلك لن يظهر.';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'أحد تأثيرات هذا الفيديو لا يعمل على هذا الجهاز، لذلك لن يظهر.';
 
   @override
   String get videoEditorStickersStill => 'ثابتة';
