@@ -1,0 +1,14 @@
+{
+  "id": "divine.remoteShader.honeycomb",
+  "version": 1,
+  "name": { "en": "Honeycomb" },
+  "category": "art",
+  "flashes": false,
+  "settings": [
+    { "type": "slider", "key": "centerX", "label": "horizontal", "group": "look", "unit": "share", "default": 0.5 },
+    { "type": "slider", "key": "centerY", "label": "vertical", "group": "look", "unit": "share", "default": 0.5 },
+    { "type": "slider", "key": "size", "label": "size", "group": "look", "unit": "share", "default": 1, "min": 0.5, "max": 2 },
+    { "type": "color", "key": "color", "label": "color", "group": "look", "default": 4294957397 },
+    { "type": "slider", "key": "speed", "label": "speed", "group": "motion", "unit": "share", "default": 1, "min": 0, "max": 2 }
+  ]
+}

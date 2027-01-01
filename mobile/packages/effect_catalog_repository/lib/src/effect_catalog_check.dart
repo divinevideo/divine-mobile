@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:effect_catalog_repository/src/catalog_entry.dart';
 import 'package:effect_catalog_repository/src/catalog_look.dart';
 import 'package:effect_catalog_repository/src/catalog_mix.dart';
+import 'package:effect_catalog_repository/src/catalog_shader.dart';
 import 'package:effect_catalog_repository/src/effect_catalog.dart';
 import 'package:effect_catalog_repository/src/effect_catalog_exceptions.dart';
 
@@ -57,6 +58,9 @@ List<String> effectCatalogProblems(
     for (final (index, entry) in (json['effects'] as List<dynamic>).indexed)
       for (final problem in _entryProblemsOf(entry, ids))
         '${_labelOf(entry, index)}: $problem',
+    for (final platform in json['shadersOffOn'] as List<dynamic>? ?? const [])
+      if (!EffectCatalog.shaderPlatforms.contains(platform))
+        'shadersOffOn: the app runs on no platform $platform.',
     for (final mix in catalog.listedMixes)
       for (final problem in _problemsOf(mix, catalog, appEffects))
         '${mix.id}: $problem',
@@ -68,9 +72,12 @@ List<String> effectCatalogProblems(
 ///
 /// * a listed mix with a blocked look: the app hides it, and an urgent block
 ///   must not wait until someone has edited the mixes;
-/// * a block of an id that no look or mix can have, which is likely mistyped;
+/// * a block of an id that no look, mix or shader effect can have, which is
+///   likely mistyped;
 /// * an effect of a listed mix at strength 0, which only an intro or an outro
-///   still draws.
+///   still draws;
+/// * a shader effect with the text of a blocked one, which the app does not
+///   draw either.
 ///
 /// Empty for what is no catalog, which [effectCatalogProblems] reports.
 List<String> effectCatalogWarnings(String content) {
@@ -80,8 +87,9 @@ List<String> effectCatalogWarnings(String content) {
   return [
     for (final id in catalog.otherBlockedIds)
       if (!id.startsWith(CatalogLook.idPrefix) &&
-          !id.startsWith(CatalogMix.idPrefix))
-        '$id: no look or mix has such an id, so this blocks none.',
+          !id.startsWith(CatalogMix.idPrefix) &&
+          !id.startsWith(CatalogShader.idPrefix))
+        '$id: no entry the app reads has such an id, so this blocks none.',
     for (final mix in catalog.listedMixes) ...[
       for (final name in {for (final effect in mix.effects) effect.name})
         if (blocked.contains(name))
@@ -90,6 +98,11 @@ List<String> effectCatalogWarnings(String content) {
         if (effect.strength == 0)
           '${mix.id}: ${effect.name} has strength 0, so it may draw nothing.',
     ],
+    for (final CatalogShader(:id, :state, :spec) in catalog.shaders)
+      if (state != CatalogEntryState.blocked &&
+          (catalog.isTextBlocked(spec.glslHash) ||
+              catalog.isTextBlocked(spec.metalHash)))
+        '$id: it has the text of a blocked effect, so nothing draws it.',
   ];
 }
 

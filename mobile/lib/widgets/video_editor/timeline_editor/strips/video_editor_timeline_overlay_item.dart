@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
+import 'package:openvine/blocs/video_editor/effect_catalog/effect_catalog_cubit.dart';
 import 'package:openvine/constants/video_editor_timeline_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/timeline_overlay_item.dart';
@@ -14,7 +15,9 @@ import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/editor_censor_area.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
+import 'package:openvine/models/video_editor/sticker_card_layer.dart';
 import 'package:openvine/models/video_editor/sticker_group.dart';
+import 'package:openvine/models/video_editor/watermark_layer.dart';
 import 'package:openvine/utils/editor_draw_brushes.dart';
 import 'package:openvine/widgets/stereo_waveform_painter.dart';
 import 'package:openvine/widgets/video_editor/detached_clip/detached_clip_strip_thumbnails.dart';
@@ -44,12 +47,19 @@ enum OverlayMultiSelectState {
 /// The name [item] is shown and announced by: an effect, and whether it
 /// fires on the beat, and a hidden area in the user's language, every other
 /// item by its own label.
+///
+/// Only for a build method: the catalog that names a loaded effect can arrive
+/// after the timeline shows.
 String timelineOverlayItemLabel(
   BuildContext context,
   TimelineOverlayItem item,
 ) {
   final layer = item.layer;
   if (item.type == .effect) {
+    final type = item.effectType;
+    if (type != null && (type.isRemoteLook || type.isRemoteShader)) {
+      context.select((EffectCatalogCubit cubit) => cubit.state.catalog);
+    }
     final name = videoEffectLabel(context, item.effectType);
     return item.effectOnBeat
         ? context.l10n.videoEditorEffectOnBeatLabel(name)
@@ -74,6 +84,9 @@ String timelineOverlayItemLabel(
   final social = layer == null ? null : SocialStickerData.of(layer);
   if (social != null) {
     return context.l10n.socialStickerKindLabel(social.kind);
+  }
+  if (layer != null && WatermarkLayerData.of(layer) != null) {
+    return context.l10n.videoEditorWatermarkLabel;
   }
   return item.label;
 }
@@ -506,12 +519,10 @@ class _StickerPreview extends StatelessWidget {
       child: Row(
         mainAxisSize: .min,
         children: [
-          // An info or social sticker lays out at its own size; the bar is far
-          // smaller than that, so it is scaled down with room around it. A
-          // long one is held to a sample's width, so its name stays in view.
-          if (layer != null &&
-              (InfoStickerData.isInfoStickerLayer(layer) ||
-                  SocialStickerData.isSocialStickerLayer(layer)))
+          // A sticker card lays out at its own size; the bar is far smaller
+          // than that, so it is scaled down with room around it. A long one
+          // is held to a sample's width, so its name stays in view.
+          if (layer != null && isStickerCardLayer(layer))
             Padding(
               padding: const .fromLTRB(2, 4, 8, 4),
               child: ConstrainedBox(

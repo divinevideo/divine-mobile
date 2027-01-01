@@ -6704,6 +6704,16 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nie udało się zapisać serii jako jednego filmu. Spróbuj ponownie.';
 
   @override
+  String get seriesEditVideoAction => 'Edytuj przed zapisaniem';
+
+  @override
+  String get seriesEditVideoPreparing => 'Przygotowywanie Twoich odcinków';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'Nie udało się otworzyć serii w edytorze. Spróbuj ponownie.';
+
+  @override
   String get seriesDeleteAction => 'Usuń serię';
 
   @override
@@ -8124,14 +8134,14 @@ class AppLocalizationsPl extends AppLocalizations {
       'Użyj wersji statycznej';
 
   @override
-  String get videoMetadataLooksMissingTitle => 'Nie pobrano looku';
+  String get videoMetadataLooksMissingTitle => 'Nie pobrano efektu';
 
   @override
   String get videoMetadataLooksMissingBody =>
-      'Nie udało się pobrać looku z tego filmu. Spróbuj ponownie albo kontynuuj bez niego.';
+      'Nie udało się pobrać efektu z tego filmu. Spróbuj ponownie albo kontynuuj bez niego.';
 
   @override
-  String get videoMetadataLooksMissingLeaveOut => 'Kontynuuj bez looku';
+  String get videoMetadataLooksMissingLeaveOut => 'Kontynuuj bez efektu';
 
   @override
   String get videoMetadataGenerationFailed => 'Generowanie nie powiodło się';
@@ -14676,11 +14686,15 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoEditorLookDownloadFailed =>
-      'Nie udało się pobrać looku z tego filmu. Podgląd odtwarza się bez niego.';
+      'Nie udało się pobrać efektu z tego filmu. Podgląd odtwarza się bez niego.';
 
   @override
   String get videoEditorLookBlocked =>
-      'Look z tego filmu nie jest już dostępny i nie będzie widoczny.';
+      'Efekt z tego filmu nie jest już dostępny i nie będzie widoczny.';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'Efekt z tego filmu nie działa na tym urządzeniu i nie będzie widoczny.';
 
   @override
   String get videoEditorStickersStill => 'Statyczne';
@@ -18025,6 +18039,9 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'Przejdź do szczegółów posta';
+
+  @override
+  String get videoEditorWatermarkLabel => 'Znak wodny';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

@@ -80,13 +80,16 @@ void main() {
       double totalWidth = 960,
       Duration maxOutputDuration = VideoEditorConstants.maxDuration,
       List<Duration> seriesCuts = const [],
+      bool savesOnly = false,
     }) async {
       when(
         () => mainBloc.state,
       ).thenReturn(VideoEditorMainState(isReordering: isReordering));
       when(
         () => clipBloc.state,
-      ).thenReturn(ClipEditorState(seriesCuts: seriesCuts));
+      ).thenReturn(
+        ClipEditorState(seriesCuts: seriesCuts, savesOnly: savesOnly),
+      );
 
       final scrollController = ScrollController();
       final overlayStripsScrollController = ScrollController();
@@ -382,6 +385,20 @@ void main() {
           ),
           findsOneWidget,
         );
+      });
+
+      testWidgets('marks no cuts when the video is only saved', (tester) async {
+        await pumpBody(
+          tester,
+          totalDuration: const Duration(seconds: 15),
+          clips: [
+            _createClip(id: 'a', duration: const Duration(seconds: 15)),
+          ],
+          maxOutputDuration: minute,
+          savesOnly: true,
+        );
+
+        expect(scissors, findsNothing);
       });
 
       testWidgets('marks where the user cut it', (tester) async {

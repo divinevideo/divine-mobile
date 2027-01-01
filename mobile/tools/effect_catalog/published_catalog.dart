@@ -21,6 +21,7 @@ class PublishedCatalog {
     required this.content,
     required this.revision,
     required this.effects,
+    required this.shadersOffOn,
   });
 
   /// Reads [source], the text of `catalog.json`, whoever signed it.
@@ -41,16 +42,18 @@ class PublishedCatalog {
     );
     final content = Event.fromJson(jsonDecode(source) as Map<String, dynamic>)
         .content;
+    final json = jsonDecode(content) as Map<String, dynamic>;
     return PublishedCatalog._(
       source: source,
       signer: signer,
       content: content,
       revision: catalog.revision,
       effects: [
-        for (final effect
-            in (jsonDecode(content) as Map<String, dynamic>)['effects']
-                as List<dynamic>)
+        for (final effect in json['effects'] as List<dynamic>)
           if (effect is Map<String, dynamic>) effect,
+      ],
+      shadersOffOn: [
+        ...?(json['shadersOffOn'] as List<dynamic>?)?.whereType<String>(),
       ],
     );
   }
@@ -68,9 +71,12 @@ class PublishedCatalog {
   /// Its effects as they stand there, also those of a kind this checkout does
   /// not know.
   final List<Map<String, dynamic>> effects;
+
+  /// The platforms no shader effect is drawn on.
+  final List<String> shadersOffOn;
 }
 
-/// The folder the app downloads the catalog and the color tables from.
+/// The folder the app downloads the catalog and its files from.
 class PublishedFolder {
   PublishedFolder(this.baseUrl, this._client);
 
@@ -92,9 +98,6 @@ class PublishedFolder {
     }
   }
 
-  /// The color table with the hash [sha256], or `null` when it is not there.
-  Future<Uint8List?> table(String sha256) => fetchFresh(tablePath(sha256));
-
   /// [file] as the server has it now, or `null` when it has none.
   ///
   /// Asks with a query nobody used before. The plain address may answer from a
@@ -115,5 +118,47 @@ class PublishedFolder {
   }
 }
 
-/// Where the color table with the hash [sha256] sits in the folder.
-String tablePath(String sha256) => 'files/$sha256.png';
+/// A file an effect of the catalog names by its hash.
+class CatalogAsset {
+  /// The color table with [hash].
+  const CatalogAsset.table(this.hash) : text = null;
+
+  /// The shader text with [hash].
+  const CatalogAsset.text(CatalogFile this.text, this.hash);
+
+  final String hash;
+
+  /// Which text of a shader effect it is, or `null` for a color table.
+  final CatalogFile? text;
+
+  String get name => text?.nameOf(hash) ?? '$hash.png';
+
+  /// Where it sits in the folder.
+  String get path => 'files/$name';
+
+  String get contentType =>
+      text == null ? 'image/png' : 'text/plain; charset=utf-8';
+
+  /// Downloads it the way the app does.
+  Future<Uint8List> fetchWith(EffectCatalogClient client) => switch (text) {
+    null => client.fetchTable(hash),
+    final text => client.fetchFile(text, hash),
+  };
+}
+
+/// The files [effect] of the catalog names.
+List<CatalogAsset> assetsOf(Map<String, dynamic>? effect) => [
+  if (effect?['file']
+      case {
+        'sha256': final String hash,
+      }
+      when isLookTableHash(hash))
+    CatalogAsset.table(hash),
+  for (final text in CatalogFile.values)
+    if (effect?[text.name]
+        case {
+          'sha256': final String hash,
+        }
+        when isCatalogFileHash(hash))
+      CatalogAsset.text(text, hash),
+];

@@ -6524,6 +6524,16 @@ class AppLocalizationsMs extends AppLocalizations {
       'Tidak dapat menyimpan siri anda sebagai satu video. Cuba lagi.';
 
   @override
+  String get seriesEditVideoAction => 'Edit sebelum menyimpan';
+
+  @override
+  String get seriesEditVideoPreparing => 'Menyediakan episod anda';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'Tidak dapat membuka siri anda dalam penyunting. Cuba lagi.';
+
+  @override
   String get seriesDeleteAction => 'Padam siri';
 
   @override
@@ -7926,14 +7936,14 @@ class AppLocalizationsMs extends AppLocalizations {
       'Guna versi statik';
 
   @override
-  String get videoMetadataLooksMissingTitle => 'Rona tidak dimuat turun';
+  String get videoMetadataLooksMissingTitle => 'Kesan tidak dimuat turun';
 
   @override
   String get videoMetadataLooksMissingBody =>
-      'Kami tidak dapat memuat turun satu rona dalam video ini. Cuba lagi, atau teruskan tanpanya.';
+      'Kami tidak dapat memuat turun satu kesan dalam video ini. Cuba lagi, atau teruskan tanpanya.';
 
   @override
-  String get videoMetadataLooksMissingLeaveOut => 'Teruskan tanpa rona';
+  String get videoMetadataLooksMissingLeaveOut => 'Teruskan tanpa kesan';
 
   @override
   String get videoMetadataGenerationFailed => 'Penjanaan gagal';
@@ -14419,11 +14429,15 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorLookDownloadFailed =>
-      'Kami tidak dapat memuat turun satu rona dalam video ini. Pratonton dimainkan tanpanya.';
+      'Kami tidak dapat memuat turun satu kesan dalam video ini. Pratonton dimainkan tanpanya.';
 
   @override
   String get videoEditorLookBlocked =>
-      'Satu rona dalam video ini tidak lagi tersedia, jadi ia tidak dipaparkan.';
+      'Satu kesan dalam video ini tidak lagi tersedia, jadi ia tidak dipaparkan.';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'Satu kesan dalam video ini tidak berfungsi pada peranti ini, jadi ia tidak dipaparkan.';
 
   @override
   String get videoEditorStickersStill => 'Statik';
@@ -17651,6 +17665,9 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'Teruskan ke butiran siaran';
+
+  @override
+  String get videoEditorWatermarkLabel => 'Tera air';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

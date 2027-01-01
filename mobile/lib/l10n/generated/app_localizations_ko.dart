@@ -6189,6 +6189,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get seriesSaveVideoFailed => '시리즈를 영상 하나로 저장하지 못했어요. 다시 시도해 주세요.';
 
   @override
+  String get seriesEditVideoAction => '저장하기 전에 편집';
+
+  @override
+  String get seriesEditVideoPreparing => '에피소드를 준비하는 중';
+
+  @override
+  String get seriesEditVideoFailed => '시리즈를 편집기에서 열지 못했어요. 다시 시도해 주세요.';
+
+  @override
   String get seriesDeleteAction => '시리즈 삭제';
 
   @override
@@ -7550,14 +7559,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoMetadataAnimatedStickersMissingUseStill => '정지 버전 사용';
 
   @override
-  String get videoMetadataLooksMissingTitle => '룩을 다운로드하지 못했어요';
+  String get videoMetadataLooksMissingTitle => '효과를 다운로드하지 못했어요';
 
   @override
   String get videoMetadataLooksMissingBody =>
-      '이 동영상의 룩을 다운로드하지 못했어요. 다시 시도하거나 룩 없이 계속하세요.';
+      '이 동영상의 효과를 다운로드하지 못했어요. 다시 시도하거나 효과 없이 계속하세요.';
 
   @override
-  String get videoMetadataLooksMissingLeaveOut => '룩 없이 계속';
+  String get videoMetadataLooksMissingLeaveOut => '효과 없이 계속';
 
   @override
   String get videoMetadataGenerationFailed => '생성 실패';
@@ -13798,10 +13807,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorLookDownloadFailed =>
-      '이 동영상의 룩을 다운로드하지 못했어요. 미리보기는 룩 없이 재생돼요.';
+      '이 동영상의 효과를 다운로드하지 못했어요. 미리보기는 효과 없이 재생돼요.';
 
   @override
-  String get videoEditorLookBlocked => '이 동영상의 룩은 더 이상 사용할 수 없어서 표시되지 않아요.';
+  String get videoEditorLookBlocked => '이 동영상의 효과는 더 이상 사용할 수 없어서 표시되지 않아요.';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      '이 동영상의 효과는 이 기기에서 작동하지 않아서 표시되지 않아요.';
 
   @override
   String get videoEditorStickersStill => '정지';
@@ -16879,6 +16892,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel => '게시물 세부 정보로 계속';
+
+  @override
+  String get videoEditorWatermarkLabel => '워터마크';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

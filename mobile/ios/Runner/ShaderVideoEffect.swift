@@ -496,11 +496,16 @@ final class ShaderVideoEffectKernel: CIImageProcessorKernel {
     let function: String
   }
 
+  /// Guards ``pipelines``, and is never held while a kernel compiles: every
+  /// frame of every effect takes it.
   private static let lock = NSLock()
   private static var pipelines: [PipelineKey: MTLComputePipelineState] = [:]
 
-  /// Compiles the prepared kernels one after another, as ``lock`` allows no
-  /// more anyway. On a global queue every waiting kernel held a thread, and the
+  /// Lets one kernel compile at a time, so none compiles twice.
+  private static let compileLock = NSLock()
+
+  /// Compiles the prepared kernels one after another, as ``compileLock`` allows
+  /// no more anyway. On a global queue every waiting kernel held a thread, and the
   /// hundred or so prepared at launch used up all the system allows, so
   /// unrelated background work stood still until enough were compiled.
   private static let prepareQueue = DispatchQueue(
@@ -657,17 +662,27 @@ final class ShaderVideoEffectKernel: CIImageProcessorKernel {
   static func pipeline(for device: MTLDevice, function: String, source: String) throws
     -> MTLComputePipelineState
   {
-    lock.lock()
-    defer { lock.unlock() }
     let key = PipelineKey(device: ObjectIdentifier(device), function: function)
-    if let pipeline = pipelines[key] { return pipeline }
+    if let pipeline = compiled(key) { return pipeline }
+    compileLock.lock()
+    defer { compileLock.unlock() }
+    // Another thread may have compiled it while this one waited.
+    if let pipeline = compiled(key) { return pipeline }
     let library = try device.makeLibrary(source: prelude + source, options: nil)
     guard let kernel = library.makeFunction(name: function) else {
       throw Failure.missingFunction
     }
     let pipeline = try device.makeComputePipelineState(function: kernel)
+    lock.lock()
+    defer { lock.unlock() }
     pipelines[key] = pipeline
     return pipeline
+  }
+
+  private static func compiled(_ key: PipelineKey) -> MTLComputePipelineState? {
+    lock.lock()
+    defer { lock.unlock() }
+    return pipelines[key]
   }
 
   /// What every effect shader starts with: the frame's layout, and a `tap`

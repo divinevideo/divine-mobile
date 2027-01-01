@@ -1,8 +1,10 @@
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/widgets/video_metadata/video_metadata_field_icon.dart';
 
 class VideoMetadataSelectionTile extends StatefulWidget {
   const VideoMetadataSelectionTile({
+    required this.icon,
     required this.semanticsLabel,
     required this.labelText,
     required this.value,
@@ -10,6 +12,8 @@ class VideoMetadataSelectionTile extends StatefulWidget {
     super.key,
   });
 
+  /// Shows at a glance what the field holds.
+  final DivineIconName icon;
   final String semanticsLabel;
   final String labelText;
   final String value;
@@ -60,8 +64,9 @@ class _VideoMetadataSelectionTileState
           child: Padding(
             padding: const .all(16),
             child: Row(
-              spacing: 12,
               children: [
+                VideoMetadataFieldIcon(widget.icon),
+                const SizedBox(width: VideoMetadataFieldIcon.gap),
                 Expanded(
                   child: IgnorePointer(
                     child: DivineTextField(
@@ -73,11 +78,13 @@ class _VideoMetadataSelectionTileState
                     ),
                   ),
                 ),
-                if (widget.onTap != null)
+                if (widget.onTap != null) ...[
+                  const SizedBox(width: 12),
                   DivineIcon(
                     icon: .caretDown,
                     color: context.vineColors.accentPositive,
                   ),
+                ],
               ],
             ),
           ),

@@ -100,7 +100,10 @@ void main() {
       repository = _MockSavedEffectStyleRepository();
       cubit = SavedEffectStylesCubit(repository: repository);
       published = FakeEffectCatalog();
-      effectCatalog = EffectCatalogCubit(repository: published);
+      effectCatalog = EffectCatalogCubit(
+        repository: published,
+        shaderCheck: FakeShaderCheck(),
+      );
     });
 
     tearDown(() async {

@@ -6120,6 +6120,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get seriesSaveVideoFailed => '无法将你的系列保存为一个视频。请重试。';
 
   @override
+  String get seriesEditVideoAction => '保存前先编辑';
+
+  @override
+  String get seriesEditVideoPreparing => '正在准备你的剧集';
+
+  @override
+  String get seriesEditVideoFailed => '无法在编辑器中打开你的系列。请重试。';
+
+  @override
   String get seriesDeleteAction => '删除系列';
 
   @override
@@ -7465,13 +7474,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoMetadataAnimatedStickersMissingUseStill => '使用静态版本';
 
   @override
-  String get videoMetadataLooksMissingTitle => '调色未下载成功';
+  String get videoMetadataLooksMissingTitle => '特效未下载成功';
 
   @override
-  String get videoMetadataLooksMissingBody => '无法下载此视频中的一个调色。请重试，或不带该调色继续。';
+  String get videoMetadataLooksMissingBody => '无法下载此视频中的一个特效。请重试，或不带该特效继续。';
 
   @override
-  String get videoMetadataLooksMissingLeaveOut => '不带调色继续';
+  String get videoMetadataLooksMissingLeaveOut => '不带特效继续';
 
   @override
   String get videoMetadataGenerationFailed => '生成失败';
@@ -13622,10 +13631,13 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get videoEditorLookDownloadFailed => '无法下载此视频中的一个调色，预览将不显示它。';
+  String get videoEditorLookDownloadFailed => '无法下载此视频中的一个特效，预览将不显示它。';
 
   @override
-  String get videoEditorLookBlocked => '此视频中的一个调色已不可用，因此不会显示。';
+  String get videoEditorLookBlocked => '此视频中的一个特效已不可用，因此不会显示。';
+
+  @override
+  String get videoEditorEffectUnsupported => '此视频中的一个特效无法在此设备上运行，因此不会显示。';
 
   @override
   String get videoEditorStickersStill => '静态';
@@ -16630,6 +16642,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel => '继续前往帖子详情';
+
+  @override
+  String get videoEditorWatermarkLabel => '水印';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

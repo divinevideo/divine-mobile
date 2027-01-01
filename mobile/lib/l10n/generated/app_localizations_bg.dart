@@ -6591,6 +6591,16 @@ class AppLocalizationsBg extends AppLocalizations {
       'Поредицата не можа да се запази като едно видео. Опитай пак.';
 
   @override
+  String get seriesEditVideoAction => 'Редактирай преди запазване';
+
+  @override
+  String get seriesEditVideoPreparing => 'Епизодите ти се подготвят';
+
+  @override
+  String get seriesEditVideoFailed =>
+      'Поредицата не можа да се отвори в редактора. Опитай пак.';
+
+  @override
   String get seriesDeleteAction => 'Изтрий поредицата';
 
   @override
@@ -7994,14 +8004,14 @@ class AppLocalizationsBg extends AppLocalizations {
       'Използвай статичната версия';
 
   @override
-  String get videoMetadataLooksMissingTitle => 'Визията не се изтегли';
+  String get videoMetadataLooksMissingTitle => 'Ефектът не се изтегли';
 
   @override
   String get videoMetadataLooksMissingBody =>
-      'Не успяхме да изтеглим визия от това видео. Опитай пак или продължи без нея.';
+      'Не успяхме да изтеглим ефект от това видео. Опитай пак или продължи без него.';
 
   @override
-  String get videoMetadataLooksMissingLeaveOut => 'Продължи без нея';
+  String get videoMetadataLooksMissingLeaveOut => 'Продължи без него';
 
   @override
   String get videoMetadataGenerationFailed => 'Генерирането е неуспешно';
@@ -14535,11 +14545,15 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorLookDownloadFailed =>
-      'Не успяхме да изтеглим визия от това видео. Прегледът се възпроизвежда без нея.';
+      'Не успяхме да изтеглим ефект от това видео. Прегледът се възпроизвежда без него.';
 
   @override
   String get videoEditorLookBlocked =>
-      'Визия от това видео вече не е налична и няма да се показва.';
+      'Ефект от това видео вече не е наличен и няма да се показва.';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'Ефект от това видео не работи на това устройство и няма да се показва.';
 
   @override
   String get videoEditorStickersStill => 'Статични';
@@ -17827,6 +17841,9 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get videoEditorContinueToPostDetailsSemanticLabel =>
       'Продължаване към подробностите за публикацията';
+
+  @override
+  String get videoEditorWatermarkLabel => 'Воден знак';
 
   @override
   String videoEditorDiscardToolChangesSemanticLabel(String tool) {

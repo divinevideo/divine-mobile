@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:analytics/analytics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/features/creation_analytics/creation_analytics_tracker.dart';
+import 'package:openvine/features/creation_analytics/post_details_usage.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 
 class _RecordingSink implements AnalyticsEventSink {
@@ -90,6 +91,25 @@ void main() {
 
       expect(sink.events.single.parameters, containsPair('has_sound', 1));
       expect(sink.events.single.parameters, containsPair('has_color_mask', 0));
+    });
+
+    test('records the post details with the mode of the session', () async {
+      final sink = _RecordingSink();
+      final tracker = CreationAnalyticsTracker(analytics: sink);
+      await tracker.editorOpened(VideoRecorderMode.classic);
+
+      await tracker.postDetailsSubmitted(
+        action: PostDetailsAction.saveDraft,
+        usage: const {'has_title': 1, 'has_tags': 0},
+      );
+
+      expect(sink.events.last.name, 'post_details_submitted');
+      expect(sink.events.last.parameters, {
+        'mode': 'classic',
+        'action': 'save_draft',
+        'has_title': 1,
+        'has_tags': 0,
+      });
     });
 
     test('records abandonment at the deepest reached stage', () async {

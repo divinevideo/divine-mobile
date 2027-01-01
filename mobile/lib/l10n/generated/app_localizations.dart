@@ -10886,6 +10886,24 @@ abstract class AppLocalizations {
   /// **'Couldn\'t save your series as one video. Try again.'**
   String get seriesSaveVideoFailed;
 
+  /// In the sheet that saves a series as one video, below the options that save it with or without the watermark: opens the whole series in the video editor first, for example to add music, before it is saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit before saving'**
+  String get seriesEditVideoAction;
+
+  /// Progress title after the episodes of a series are downloaded, while they are made ready for the video editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting your episodes ready'**
+  String get seriesEditVideoPreparing;
+
+  /// Shown when a series could not be opened in the video editor as one video. A Retry button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open your series in the editor. Try again.'**
+  String get seriesEditVideoFailed;
+
   /// Owner menu action that deletes a series.
   ///
   /// In en, this message translates to:
@@ -13304,19 +13322,19 @@ abstract class AppLocalizations {
   /// **'Use still version'**
   String get videoMetadataAnimatedStickersMissingUseStill;
 
-  /// Title of the bottom sheet, and of the notice below the video preview, when a video could not be generated because one or more color looks the user put on it (see videoEditorEffectCategoryLooks) did not download.
+  /// Title of the bottom sheet, and of the notice below the video preview, when a video could not be generated because one or more effects the user put on it, which are not part of the app, did not download.
   ///
   /// In en, this message translates to:
-  /// **'Look didn\'t download'**
+  /// **'Effect didn\'t download'**
   String get videoMetadataLooksMissingTitle;
 
   /// Body of the bottom sheet titled videoMetadataLooksMissingTitle. Its buttons are commonRetry and videoMetadataLooksMissingLeaveOut.
   ///
   /// In en, this message translates to:
-  /// **'We couldn\'t download a look on this video. Try again, or continue without it.'**
+  /// **'We couldn\'t download an effect on this video. Try again, or continue without it.'**
   String get videoMetadataLooksMissingBody;
 
-  /// Secondary button of the bottom sheet titled videoMetadataLooksMissingTitle: generates the video without the looks that did not download.
+  /// Secondary button of the bottom sheet titled videoMetadataLooksMissingTitle: generates the video without the effects that did not download.
   ///
   /// In en, this message translates to:
   /// **'Continue without it'**
@@ -24669,17 +24687,23 @@ abstract class AppLocalizations {
   /// **'We couldn\'t download the animation for {names}.'**
   String videoEditorAnimatedStickerDownloadFailed(String names);
 
-  /// Snackbar in the video editor, with a Retry action, when a color look on the video (see videoEditorEffectCategoryLooks) could not be downloaded.
+  /// Snackbar in the video editor, with a Retry action, when an effect on the video that is not part of the app could not be downloaded.
   ///
   /// In en, this message translates to:
-  /// **'We couldn\'t download a look on this video, so the preview plays without it.'**
+  /// **'We couldn\'t download an effect on this video, so the preview plays without it.'**
   String get videoEditorLookDownloadFailed;
 
-  /// Snackbar in the video editor when a color look on the video (see videoEditorEffectCategoryLooks) has been withdrawn by Divine, so neither the preview nor the finished video shows it any more.
+  /// Snackbar in the video editor when an effect on the video has been withdrawn by Divine, so neither the preview nor the finished video shows it any more.
   ///
   /// In en, this message translates to:
-  /// **'A look on this video is no longer available, so it won\'t show.'**
+  /// **'An effect on this video is no longer available, so it won\'t show.'**
   String get videoEditorLookBlocked;
+
+  /// Snackbar in the video editor when an effect on the video cannot be drawn, or not fast enough, by this phone. The effect is left out of the preview and the export.
+  ///
+  /// In en, this message translates to:
+  /// **'An effect on this video doesn\'t work on this device, so it won\'t show.'**
+  String get videoEditorEffectUnsupported;
 
   /// Beside the Divine Originals heading of the sticker picker, the option that shows the stickers as still images. Paired with videoEditorStickersAnimated.
   ///
@@ -29847,6 +29871,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Continue to post details'**
   String get videoEditorContinueToPostDetailsSemanticLabel;
+
+  /// Name of the Divine watermark on its strip in the video editor's timeline. The creator can move, resize or delete it there.
+  ///
+  /// In en, this message translates to:
+  /// **'Watermark'**
+  String get videoEditorWatermarkLabel;
 
   /// Accessibility label for closing a named video-editor tool without applying its changes.
   ///

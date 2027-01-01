@@ -277,7 +277,7 @@ class VideoEditorClipLibrarySaveService {
   }
 
   /// Whether [parameters] carry a flashing effect (see
-  /// [isFlashingVideoEffect] and [isFlashingCustomVideoEffect]) the render
+  /// [isFlashingVideoEffect] and [flashesCustomVideoEffect]) the render
   /// reads from its meta.
   static bool _hasFlashingEffects(CompleteParameters? parameters) {
     final raw = parameters?.meta[VideoEditorConstants.effectsStateHistoryKey];
@@ -291,7 +291,7 @@ class VideoEditorClipLibrarySaveService {
         return true;
       }
       if (effect.custom case final custom?
-          when isFlashingCustomVideoEffect(custom.id)) {
+          when flashesCustomVideoEffect(custom)) {
         return true;
       }
     }

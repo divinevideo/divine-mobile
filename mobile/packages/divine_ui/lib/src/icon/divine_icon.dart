@@ -61,6 +61,9 @@ enum DivineIconName {
   bracketsAngle('brackets_angle'),
   bug('bug'),
   bugFill('bug_fill'),
+
+  /// A calendar with a marked day: when a post goes out.
+  calendar('calendar'),
   camera('camera'),
   cameraPlus('cameraPlus'),
   cameraRetro('retro-camera'),
@@ -202,10 +205,16 @@ enum DivineIconName {
   graph('graph'),
   gridNine('GridNine'),
   handPointing('hand_pointing'),
+
+  /// A number sign: the hashtags of a post.
+  hash('hash'),
   headphones('headphones'),
   heart('heart'),
   heartFill('heart_fill'),
   heartDuo('heart_duo'),
+
+  /// An hourglass: when a post expires.
+  hourglass('hourglass'),
   house('house'),
   houseSimple('house_simple'),
   image('image'),
@@ -232,6 +241,9 @@ enum DivineIconName {
   /// A keyboard with a row of keys over a space bar: back to typing, where
   /// an emoji panel stood in for the keyboard.
   keyboard('keyboard'),
+
+  /// A light bulb: what inspired a post.
+  lightbulb('lightbulb'),
   lightning('lightning'),
   lightningA('lightning_a'),
   lightningSlash('lightning_slash'),
@@ -405,6 +417,9 @@ enum DivineIconName {
   textBold('text_b'),
   textItalic('text_italic'),
   textStrikethrough('text_strikethrough'),
+
+  /// A capital T with serifs: the title of a post.
+  textT('text_t'),
   textUnderline('text_underline'),
 
   /// Two capital As: text drawn in capital letters.

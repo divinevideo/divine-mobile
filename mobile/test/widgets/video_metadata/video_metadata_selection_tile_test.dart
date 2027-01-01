@@ -17,6 +17,7 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: VideoMetadataSelectionTile(
+            icon: .hourglass,
             semanticsLabel: semanticsLabel,
             labelText: labelText,
             value: value,
@@ -47,6 +48,19 @@ void main() {
       await tester.pumpWidget(buildWidget(value: '1 week'));
 
       expect(find.text('1 week'), findsOneWidget);
+    });
+
+    testWidgets('renders its icon in front of the text', (tester) async {
+      await tester.pumpWidget(buildWidget(value: '1 week'));
+
+      final icon = find.byWidgetPredicate(
+        (w) => w is DivineIcon && w.icon == DivineIconName.hourglass,
+      );
+      expect(icon, findsOneWidget);
+      expect(
+        tester.getTopRight(icon).dx,
+        lessThan(tester.getTopLeft(find.text('1 week')).dx),
+      );
     });
 
     testWidgets('renders caret down icon', (tester) async {
@@ -116,6 +130,7 @@ void main() {
           home: Scaffold(
             body: VideoMetadataSelectionTile(
               key: key,
+              icon: .hourglass,
               semanticsLabel: 'Select option',
               labelText: 'Label',
               value: 'Old value',
@@ -133,6 +148,7 @@ void main() {
           home: Scaffold(
             body: VideoMetadataSelectionTile(
               key: key,
+              icon: .hourglass,
               semanticsLabel: 'Select option',
               labelText: 'Label',
               value: 'New value',

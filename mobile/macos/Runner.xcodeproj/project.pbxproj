@@ -141,6 +141,8 @@
 		9CD0B76212942CD1EB9CCCD0 /* CrossStitchVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4B83C45671C1EE600F77F86 /* CrossStitchVideoEffect.swift */; };
 		BD8DF3F91EA6464D6ECA9047 /* BricksVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5913F717B88E254523BC097 /* BricksVideoEffect.swift */; };
 		B917EE59D6D3D0A762EBE056 /* LookVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97BD6E9E1AB367CC54A6D082 /* LookVideoEffect.swift */; };
+		A96556EF50DFE398C4B35C35 /* ShaderEffectCheckChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA54BF1A29C583A7B8475E16 /* ShaderEffectCheckChannel.swift */; };
+		B12533AD1716A7B6510A29BF /* ShaderFileVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 764D0D93FCA8C21FDA68200F /* ShaderFileVideoEffect.swift */; };
 		2E80D12CB987DC4D522214C0 /* ColorSplashVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A53F6EBADBE0086BCAB5A8C /* ColorSplashVideoEffect.swift */; };
 		B9168AFF4EE4AB5F3514E55A /* StylizedLookVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 019EF9845C7819CBDE5A9539 /* StylizedLookVideoEffect.swift */; };
 		F443B0FEC11ECE910D9F4FC1 /* RainbowCycleVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 110A5C7C1CAE0C6C03A6113B /* RainbowCycleVideoEffect.swift */; };
@@ -312,6 +314,8 @@
 		C4B83C45671C1EE600F77F86 /* CrossStitchVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CrossStitchVideoEffect.swift; path = ../ios/Runner/CrossStitchVideoEffect.swift; sourceTree = SOURCE_ROOT; };
 		E5913F717B88E254523BC097 /* BricksVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BricksVideoEffect.swift; path = ../ios/Runner/BricksVideoEffect.swift; sourceTree = SOURCE_ROOT; };
 		97BD6E9E1AB367CC54A6D082 /* LookVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LookVideoEffect.swift; path = ../ios/Runner/LookVideoEffect.swift; sourceTree = SOURCE_ROOT; };
+		EA54BF1A29C583A7B8475E16 /* ShaderEffectCheckChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ShaderEffectCheckChannel.swift; path = ../ios/Runner/ShaderEffectCheckChannel.swift; sourceTree = SOURCE_ROOT; };
+		764D0D93FCA8C21FDA68200F /* ShaderFileVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ShaderFileVideoEffect.swift; path = ../ios/Runner/ShaderFileVideoEffect.swift; sourceTree = SOURCE_ROOT; };
 		7A53F6EBADBE0086BCAB5A8C /* ColorSplashVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ColorSplashVideoEffect.swift; path = ../ios/Runner/ColorSplashVideoEffect.swift; sourceTree = SOURCE_ROOT; };
 		019EF9845C7819CBDE5A9539 /* StylizedLookVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StylizedLookVideoEffect.swift; path = ../ios/Runner/StylizedLookVideoEffect.swift; sourceTree = SOURCE_ROOT; };
 		110A5C7C1CAE0C6C03A6113B /* RainbowCycleVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RainbowCycleVideoEffect.swift; path = ../ios/Runner/RainbowCycleVideoEffect.swift; sourceTree = SOURCE_ROOT; };
@@ -531,6 +535,8 @@
 				C4B83C45671C1EE600F77F86 /* CrossStitchVideoEffect.swift */,
 				E5913F717B88E254523BC097 /* BricksVideoEffect.swift */,
 				97BD6E9E1AB367CC54A6D082 /* LookVideoEffect.swift */,
+				EA54BF1A29C583A7B8475E16 /* ShaderEffectCheckChannel.swift */,
+				764D0D93FCA8C21FDA68200F /* ShaderFileVideoEffect.swift */,
 				7A53F6EBADBE0086BCAB5A8C /* ColorSplashVideoEffect.swift */,
 				019EF9845C7819CBDE5A9539 /* StylizedLookVideoEffect.swift */,
 				110A5C7C1CAE0C6C03A6113B /* RainbowCycleVideoEffect.swift */,
@@ -934,6 +940,8 @@
 				9CD0B76212942CD1EB9CCCD0 /* CrossStitchVideoEffect.swift in Sources */,
 				BD8DF3F91EA6464D6ECA9047 /* BricksVideoEffect.swift in Sources */,
 				B917EE59D6D3D0A762EBE056 /* LookVideoEffect.swift in Sources */,
+				A96556EF50DFE398C4B35C35 /* ShaderEffectCheckChannel.swift in Sources */,
+				B12533AD1716A7B6510A29BF /* ShaderFileVideoEffect.swift in Sources */,
 				2E80D12CB987DC4D522214C0 /* ColorSplashVideoEffect.swift in Sources */,
 				B9168AFF4EE4AB5F3514E55A /* StylizedLookVideoEffect.swift in Sources */,
 				F443B0FEC11ECE910D9F4FC1 /* RainbowCycleVideoEffect.swift in Sources */,

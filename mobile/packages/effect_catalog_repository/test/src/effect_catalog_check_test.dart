@@ -24,10 +24,11 @@ void main() {
       );
 
   group('effectCatalogProblems', () {
-    test('lets a catalog of looks and mixes out', () {
+    test('lets a catalog of looks, mixes and shader effects out', () {
       expect(
         problemsOf([
           effectJson(),
+          shaderJson(),
           mixOf(['glow', 'divine.echo', 'divine.remoteLook.sunset']),
         ]),
         isEmpty,
@@ -185,6 +186,28 @@ void main() {
       );
     });
 
+    test('refuses a mix with a shader effect of the catalog', () {
+      const shader = 'divine.remoteShader.tide';
+      expect(
+        problemsOf([
+          shaderJson(),
+          mixOf(['glow', shader]),
+        ]),
+        ['divine.mix.newYear: the app has no effect $shader for a mix.'],
+      );
+    });
+
+    test('refuses to switch shader effects off on a platform there is not, '
+        'which would switch them off nowhere', () {
+      expect(
+        effectCatalogProblems(
+          catalogContent(shadersOffOn: const ['ios', 'iOS', 'macos']),
+          appEffects: appEffects,
+        ),
+        ['shadersOffOn: the app runs on no platform iOS.'],
+      );
+    });
+
     test('does not check a mix nobody is offered', () {
       expect(
         problemsOf([
@@ -232,16 +255,17 @@ void main() {
       );
     });
 
-    test('names a block of an id that no look or mix can have', () {
+    test('names a block of an id that no entry can have', () {
       const typo = 'divine.remotelook.sunset';
       expect(
         warningsOf([
           {'id': typo, 'state': 'blocked'},
           {'id': 'divine.remoteLook.sunset', 'state': 'blocked'},
           {'id': 'divine.mix.newYear', 'state': 'blocked'},
+          {'id': 'divine.remoteShader.tide', 'state': 'blocked'},
         ]),
         [
-          '$typo: no look or mix has such an id, so this blocks none.',
+          '$typo: no entry the app reads has such an id, so this blocks none.',
         ],
       );
     });
@@ -258,6 +282,31 @@ void main() {
         ]),
         [
           'divine.mix.newYear: glow has strength 0, so it may draw nothing.',
+        ],
+      );
+    });
+
+    test('names a shader effect with a text of a blocked one', () {
+      Map<String, Object?> shader(String name, String state, String hashes) =>
+          shaderJson(
+            id: 'divine.remoteShader.$name',
+            state: state,
+            glslHash: hashes[0] * 64,
+            metalHash: hashes[1] * 64,
+          );
+      const why = 'it has the text of a blocked effect, so nothing draws it.';
+
+      expect(
+        warningsOf([
+          shader('tide', 'blocked', 'ab'),
+          shader('flood', 'blocked', 'ab'),
+          shader('waves', 'listed', 'ac'),
+          shader('foam', 'retired', 'db'),
+          shader('spray', 'listed', 'dc'),
+        ]),
+        [
+          'divine.remoteShader.waves: $why',
+          'divine.remoteShader.foam: $why',
         ],
       );
     });

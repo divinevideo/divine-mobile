@@ -873,6 +873,13 @@ extension VideoEditorExtensions on ProImageEditorState {
     setState(() {});
   }
 
+  /// Places [layers] as part of what the session starts with, and shows them;
+  /// see [VideoEditorHistoryExtensions.adoptStartingLayers].
+  void placeStartingLayers(List<Layer> layers) {
+    stateManager.adoptStartingLayers(layers);
+    setState(() {});
+  }
+
   /// Places the filters and Adjust sets of the looks clips were recorded
   /// with in each history entry that holds the clips and has not placed them
   /// yet, and shows them; see

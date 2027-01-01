@@ -8,7 +8,7 @@ Two independent mechanisms correct for this, at two different layers. They are e
 |---|---|---|
 | Mechanism | `commonTrackEnd` shortens the *recorded clip's stored length* | `VideoClip.trimToCommonTrackEnd` clamps the *clip end the native player uses* |
 | Lives in | `mobile/lib/services/video_editor/clip_media_duration.dart` | `mobile/packages/divine_video_player/lib/src/video_clip.dart` |
-| Applied at | once per recording, during the recorder's metadata enrichment pass or when clip recovery rebuilds a lost clip; also to each episode when a series is saved as one video | when a `VideoClip` is loaded, per playback surface |
+| Applied at | once per recording, during the recorder's metadata enrichment pass or when clip recovery rebuilds a lost clip; also to each episode when a series is saved as one video or opened in the editor as one | when a `VideoClip` is loaded, per playback surface |
 | Landed in | #6439 | #6430 |
 | Tolerance | at most 500 ms shortfall, audio track at least `minCommonTrackEnd` | at most 500 ms and at most 10% of playable duration |
 
@@ -40,6 +40,7 @@ The constructions are spread across the final-export builder and several single-
 | cut a rendered video into the parts of a series | `lib/services/video_publish/series_part_cutter.dart`, `cut` | `cancelAndRender` |
 | add a download watermark | `lib/services/watermark_download_service.dart`, `_renderWithWatermark` | `renderNativeVideoToFile` |
 | save a series as one video | `lib/services/series_video_save_service.dart`, `join` | `renderWithEncoderFallback` |
+| fit an episode of another shape into a series opened in the editor | `lib/services/series_video_edit_service.dart`, `_renderCentered` | `renderWithEncoderFallback` |
 | Year in Review video | `lib/features/year_in_review/year_in_review_renderer.dart`, `_buildStory` | `renderWithEncoderFallback` |
 
 `renderWithEncoderFallback` retries the encode its caller hands it, which is `cancelAndRender` or `renderNativeVideoToFile`, and `cancelAndRender` ends in `renderNativeVideoToFile`. Every task therefore reaches the native renderer through `renderNativeVideoToFile`.

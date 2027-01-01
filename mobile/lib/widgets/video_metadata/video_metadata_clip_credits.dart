@@ -11,6 +11,7 @@ import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
+import 'package:openvine/widgets/video_metadata/video_metadata_field_icon.dart';
 
 /// One locked credit row per creator whose clip is on the timeline.
 ///
@@ -80,12 +81,16 @@ class _ClipCreditRow extends ConsumerWidget {
       label: label,
       excludeSemantics: true,
       child: Row(
-        spacing: 8,
+        spacing: VideoMetadataFieldIcon.gap,
         children: [
-          DivineIcon(
-            icon: .lockSimple,
-            size: 16,
-            color: context.vineColors.onSurfaceMuted,
+          // As wide as the other fields' icons, so the text lines up.
+          SizedBox(
+            width: DivineIcon.scaleSize(context, 24),
+            child: DivineIcon(
+              icon: .lockSimple,
+              size: 16,
+              color: context.vineColors.onSurfaceMuted,
+            ),
           ),
           Expanded(
             child: Text(

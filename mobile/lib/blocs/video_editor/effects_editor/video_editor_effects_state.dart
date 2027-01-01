@@ -451,6 +451,8 @@ class VideoEditorEffectsState extends Equatable {
     isEditing,
     editingId,
     selectedType,
+    // Types are the same whatever version of a loaded shader effect they are.
+    selectedType?.remoteShader,
     remoteLook,
     intensity,
     leftIntensities,
