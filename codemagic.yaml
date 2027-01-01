@@ -900,7 +900,10 @@ definitions:
     - &build_ios_simulator
       name: Build iOS Simulator app
       script: |
-        flutter build ios --simulator \
+        # With a simulator named, Xcode builds for this Mac's architecture
+        # alone. This app is downloaded and run by hand, so build Intel too.
+        FLUTTER_XCODE_ONLY_ACTIVE_ARCH=NO \
+        flutter build ios --simulator -d "$IOS_SIMULATOR_UDID" \
           --dart-define=ZENDESK_APP_ID=$ZENDESK_APP_ID \
           --dart-define=ZENDESK_CLIENT_ID=$ZENDESK_CLIENT_ID \
           --dart-define=ZENDESK_URL=$ZENDESK_URL \
@@ -912,7 +915,7 @@ definitions:
     - &build_ios_e2e
       name: Build iOS Simulator app
       script: |
-        flutter build ios --simulator \
+        flutter build ios --simulator -d "$IOS_SIMULATOR_UDID" \
           --dart-define=ZENDESK_APP_ID=$ZENDESK_APP_ID \
           --dart-define=ZENDESK_CLIENT_ID=$ZENDESK_CLIENT_ID \
           --dart-define=ZENDESK_URL=$ZENDESK_URL \
@@ -1027,11 +1030,14 @@ definitions:
       # Script-level, not workflow-level: Codemagic rejects `test_report` as an
       # unknown workflow field ("extra fields not permitted").
       test_report: report.xml
-    - &boot_ios_simulator
-      name: Boot iOS Simulator
+    - &pick_ios_simulator
+      name: Pick iOS Simulator
       script: |
         set -e
         xcodebuild -version
+        # Runs before the build: the app embeds a Watch app, and Flutter does
+        # not build such an app for a simulator without a device id.
+        #
         # Pick the first device from an explicit preference list rather than
         # pinning one model. A hardcoded 'iPhone 16 Pro' silently produced an
         # empty UDID on any image whose Xcode ships a different device set,
@@ -1066,6 +1072,12 @@ definitions:
             % ', '.join(sorted(available)))
         sys.exit(1)
         ")
+        echo "IOS_SIMULATOR_UDID=$DEVICE_UDID" >> "$CM_ENV"
+    - &boot_ios_simulator
+      name: Boot iOS Simulator
+      script: |
+        set -e
+        DEVICE_UDID="${IOS_SIMULATOR_UDID:?The pick step did not export a simulator UDID}"
         xcrun simctl boot "$DEVICE_UDID" || true
         xcrun simctl bootstatus "$DEVICE_UDID" -b
         echo "Booted simulator: $DEVICE_UDID"
@@ -1342,6 +1354,7 @@ workflows:
       - *enable_spm
       - *flutter_pub_get
       - *pod_install
+      - *pick_ios_simulator
       - *build_ios_simulator
     artifacts:
       - build/ios/iphonesimulator/Runner.app
@@ -1831,6 +1844,7 @@ workflows:
       - *flutter_pub_get
       - *prepare_ios_spm_packages
       - *pod_install
+      - *pick_ios_simulator
       - *build_ios_e2e
       - *install_maestro
       - *boot_ios_simulator

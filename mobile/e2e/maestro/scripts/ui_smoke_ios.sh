@@ -13,7 +13,8 @@ set -euo pipefail
 #
 # Build the app first, against STAGING — a PRODUCTION run signs in and writes
 # test data to the live relay:
-#   cd mobile && flutter build ios --simulator --dart-define=DEFAULT_ENV=STAGING
+#   cd mobile && flutter build ios --simulator -d <udid> --dart-define=DEFAULT_ENV=STAGING
+# <udid> is any simulator from: xcrun simctl list devices available
 #
 # Credentials are not committed. Supply them for the full smoke suite:
 #   MAESTRO_USER_EMAIL=... MAESTRO_USER_PWD=... MAESTRO_SEARCH_USER=... \
@@ -50,6 +51,10 @@ APP_INFO_PLIST="${APP_PATH}/Info.plist"
 IOS_SIM_DEVICE="${IOS_SIM_DEVICE:-iPhone 16 Pro}"
 MAESTRO_CLI="maestro"
 BUNDLE_ID="co.openvine.app.staging"
+BUILD_FIX="Fix:
+  cd ${MOBILE_DIR} && flutter build ios --simulator -d <udid> --dart-define=DEFAULT_ENV=STAGING
+
+<udid> is any simulator from: xcrun simctl list devices available"
 
 # The official installer drops the binary here and it is not on a
 # non-interactive PATH.
@@ -67,8 +72,7 @@ require_cmd "${MAESTRO_CLI}" 'Install Maestro: curl -fsSL "https://get.maestro.m
 [[ -f "${SUITE_PATH}" ]] || fail "Suite not found: ${SUITE_PATH}"
 [[ -d "${APP_PATH}" ]] || fail "Runner.app not found at: ${APP_PATH}
 
-Fix:
-  cd ${MOBILE_DIR} && flutter build ios --simulator --dart-define=DEFAULT_ENV=STAGING"
+${BUILD_FIX}"
 [[ -f "${APP_INFO_PLIST}" ]] || fail "Info.plist not found at: ${APP_INFO_PLIST}"
 
 for required in MAESTRO_USER_EMAIL MAESTRO_USER_PWD MAESTRO_SEARCH_USER; do
@@ -98,9 +102,7 @@ else
   echo "${SUPPORTED_PLATFORMS:-"(not found)"}" >&2
   fail "Runner.app does NOT look like a Simulator build.
 
-Fix:
-  cd ${MOBILE_DIR} && flutter build ios --simulator --dart-define=DEFAULT_ENV=STAGING
-"
+${BUILD_FIX}"
 fi
 
 # -----------------------------
