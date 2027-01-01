@@ -89,7 +89,7 @@ A Mac records only with its built-in camera or an iPhone through Continuity Came
 
 Both platforms report a started camera only once its first frames are on the preview texture, which is black until then, or after a timeout. [`VideoRecorderCameraCurtain`](../lib/widgets/video_recorder/preview/video_recorder_camera_curtain.dart) covers the preview and its guides until that moment. Back from the editor, Classic's metadata screen or the library the cover is what the preview showed last, blurred and darkened, and the camera's picture opens in a circle around the record button, or from the middle in Classic, where the picture is the shutter. It is taken when recording is locked for the navigation, stays in memory only and is dropped once the camera's picture is open. Without one, as on the first start, the cover is plain and fades. With reduced motion it goes at once.
 
-Startup is measured by the `camera_startup` performance trace, tagged with lens, quality and outcome. A failed start sets `initializationError` to a `CameraInitializationError` code rather than a message; `VideoRecorderCameraPreview` localizes it and shows it in `VideoRecorderCameraPlaceholder`.
+Startup is measured by the `camera_startup` performance trace, tagged with lens, quality and outcome. A failed start sets `initializationError` to a `CameraInitializationError` code rather than a message; `VideoRecorderCameraPreview` localizes it and shows it in `VideoRecorderCameraPlaceholder` until the next start begins. A start given up because the recorder was left while the camera was still starting is not a failed one.
 
 ### Remote control
 

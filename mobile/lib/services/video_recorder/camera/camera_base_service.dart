@@ -84,6 +84,10 @@ abstract class CameraService {
   ///
   /// Mobile implementations rethrow platform initialization failures after
   /// updating [initializationError]. Callers must handle those exceptions.
+  ///
+  /// Completes without a camera and without an [initializationError] when the
+  /// start was given up: [dispose], a newer start or another recorder took the
+  /// camera while it was starting.
   Future<void> initialize({
     DivineVideoQuality videoQuality = DivineVideoQuality.fhd,
     DivineCameraLens initialLens = DivineCameraLens.front,
