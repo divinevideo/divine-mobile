@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_key_manager/nostr_key_manager.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/nip55/android_nostr_signer.dart';
 import 'package:nostr_sdk/signer/nostr_signer.dart';
@@ -22,6 +23,7 @@ import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/ios_background_task_service.dart';
+import 'package:openvine/services/local_key_signer.dart';
 import 'package:openvine/services/nip98_auth_service.dart';
 import 'package:openvine/services/notification_activity_session_coordinator.dart';
 
@@ -74,9 +76,12 @@ void main() {
     late _MockNostrClient client;
     late ProviderContainer container;
     late List<NotificationActivityUpdate> sent;
+    late ValueNotifier<bool> sessionExpired;
 
     setUp(() {
+      sessionExpired = ValueNotifier(false);
       auth = _MockAuthService();
+      when(() => auth.expiredOAuthSessionListenable).thenReturn(sessionExpired);
       when(() => auth.isAuthenticated).thenReturn(true);
       when(() => auth.currentPublicKeyHex).thenReturn(owner);
       when(() => auth.authStateStream)
@@ -248,6 +253,145 @@ void main() {
       container.dispose();
       await tester.pump();
     });
+
+    testWidgets(
+      'a Divine account stops reporting while its session is expired',
+      (tester) async {
+        final authStates = StreamController<AuthState>.broadcast();
+        addTearDown(authStates.close);
+        when(() => auth.authStateStream).thenAnswer((_) => authStates.stream);
+        when(() => auth.currentIdentity).thenReturn(
+          KeycastNostrIdentity(pubkey: owner, rpcSigner: _MockNostrSigner()),
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        container.read(notificationActivitySyncProvider);
+        ready();
+        await tester.pump();
+        expect(sent, hasLength(1));
+
+        // Keycast refuses a refresh while the auth state stays authenticated.
+        sessionExpired.value = true;
+        await tester.pump(
+          NotificationActivitySessionCoordinator.heartbeatInterval * 2,
+        );
+        expect(sent, hasLength(1));
+
+        // Signing in again clears the flag and repeats the auth state.
+        sessionExpired.value = false;
+        authStates.add(AuthState.authenticated);
+        await tester.pump();
+        expect(sent, hasLength(2));
+        expect(sent.last.state, NotificationActivityState.foreground);
+        container.dispose();
+        await tester.pump();
+      },
+    );
+
+    testWidgets(
+      'an expired session with a key on the device keeps reporting',
+      (tester) async {
+        final keys = SecureKeyContainer.fromPrivateKeyHex('1' * 64);
+        addTearDown(keys.dispose);
+        sessionExpired.value = true;
+        when(() => auth.currentIdentity).thenReturn(
+          KeycastNostrIdentity(
+            pubkey: owner,
+            rpcSigner: _MockNostrSigner(),
+            localSigner: LocalKeySigner(keys),
+          ),
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        container.read(notificationActivitySyncProvider);
+        ready();
+        await tester.pump();
+        expect(sent, hasLength(1));
+        await tester.pump(
+          NotificationActivitySessionCoordinator.heartbeatInterval,
+        );
+        expect(sent, hasLength(2));
+        container.dispose();
+        await tester.pump();
+      },
+    );
+
+    for (final (name, identity, error, stops) in [
+      (
+        'Amber not signing',
+        AmberNostrIdentity(
+          pubkey: owner,
+          amberSigner: _MockAndroidNostrSigner(),
+        ),
+        const Nip98AuthException('signer unavailable'),
+        true,
+      ),
+      (
+        'an unreachable server on an Amber account',
+        AmberNostrIdentity(
+          pubkey: owner,
+          amberSigner: _MockAndroidNostrSigner(),
+        ),
+        const FunnelcakeTimeoutException(),
+        false,
+      ),
+      (
+        'a Keycast outage',
+        KeycastNostrIdentity(pubkey: owner, rpcSigner: _MockNostrSigner()),
+        const Nip98AuthException('signer unavailable'),
+        false,
+      ),
+    ]) {
+      testWidgets(
+        '$name ${stops ? 'stops the retries' : 'is retried without an end'}',
+        (tester) async {
+          var attempts = 0;
+          final failing = ProviderContainer(
+            overrides: [
+              authServiceProvider.overrideWithValue(auth),
+              currentEnvironmentProvider.overrideWithValue(
+                EnvironmentConfig.production,
+              ),
+              nostrSessionProvider.overrideWith(_Session.new),
+              notificationActivitySendProvider.overrideWithValue((
+                _,
+                _,
+                _,
+              ) async {
+                attempts++;
+                throw error;
+              }),
+            ],
+          );
+          addTearDown(failing.dispose);
+          when(() => auth.currentIdentity).thenReturn(identity);
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+          failing.read(notificationActivitySyncProvider);
+          failing
+              .read(nostrSessionProvider.notifier)
+              .update(
+                NostrSessionReadiness.nostrReady(pubkey: owner, client: client),
+              );
+          await tester.pump();
+          // Four retries fit into the first 110 seconds.
+          for (var second = 0; second < 111; second++) {
+            await tester.pump(const Duration(seconds: 1));
+          }
+          expect(attempts, 5);
+
+          for (var second = 0; second < 180; second++) {
+            await tester.pump(const Duration(seconds: 1));
+          }
+          expect(attempts, stops ? 5 : 8);
+          failing.dispose();
+          await tester.pump();
+        },
+      );
+    }
 
     testWidgets(
       'a ready client belonging to another owner cannot report activity',

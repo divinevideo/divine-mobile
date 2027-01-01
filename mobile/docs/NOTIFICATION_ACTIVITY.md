@@ -29,10 +29,10 @@ Foreground heartbeats run every 90 seconds, with an overdue refresh sent on
 return to focus.
 Heartbeats replace the pending state without restarting a failing request's
 backoff. Failed sends wait 5, 15, 30, then 60 seconds; foreground retries stay
-at 60 seconds until a send succeeds. A real visibility transition sends its new
-state immediately. Background retries stop after four retries. Failure logs
-record only the error type and retry delay, without request bodies or account
-identifiers.
+at 60 seconds until a send succeeds, except when Amber doesn't sign (see below).
+A real visibility transition sends its new state immediately. Background retries
+stop after four retries. Failure logs record only the error type and retry
+delay, without request bodies or account identifiers.
 Backgrounding and disposal stop heartbeats. Server receipt time is authoritative;
 presence expires 180 seconds after the last accepted check-in. A long inactive
 period or extended transport failure can also let presence expire before the
@@ -64,7 +64,11 @@ retry. Local keys and noninteractive Keycast RPC are supported. Amber uses only
 its content resolver after HTTP-auth kind 27235 permission has been granted;
 the explicit signer connection requests that permission alongside relay auth.
 Existing Amber users may need to reconnect and grant it. Missing permission or
-an unavailable resolver suppresses the activity report without an intent fallback.
+an unavailable resolver fails the activity report without an intent fallback.
+The app can't tell a missing permission from Amber not answering in time, so it
+retries four times. Then it sends nothing, not even a background report, until
+the person returns: regaining focus tries once, and a new foreground visit
+starts the retries again.
 Silent resolver calls are bounded to six seconds, and noninteractive Keycast
 signing to fifteen seconds. A new Amber connection asks for standing kind 27235
 permission. Once granted, user-initiated NIP-98 requests also try the content
@@ -73,6 +77,11 @@ individually when the resolver succeeds. The permission is scoped to the event
 kind; each signed token still binds one exact URL, method and body for its short
 validity window. Existing Amber connections keep their prior grants until the
 user explicitly reconnects.
+
+A Divine account with no key on the device can't sign once its session has expired
+(`AuthService.hasExpiredOAuthSession`). Its reports stop then and start again after
+the person signs in. With a key on the device they continue. A Keycast outage
+doesn't expire the session, so those reports keep retrying.
 
 NIP-46 bunkers and NIP-07 extensions have no request for "sign only if no approval
 is needed", so the provider never starts reporting for those accounts
