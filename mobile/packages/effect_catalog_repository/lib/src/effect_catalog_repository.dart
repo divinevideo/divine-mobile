@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -55,19 +56,31 @@ class EffectCatalogRepository {
   /// check verifies a signature.
   _SignedCatalog? _checked;
 
+  /// The newest catalog read since the app started. A block in it holds even
+  /// when it could not be stored.
+  EffectCatalog? _newest;
+
+  final _newCatalogs = StreamController<EffectCatalog>.broadcast();
+
+  /// Every new catalog that was accepted, whoever asked for it.
+  Stream<EffectCatalog> get newCatalogs => _newCatalogs.stream;
+
+  /// The newest catalog read since the app started, or `null` while there is
+  /// none.
+  EffectCatalog? get newestCatalog => _newest;
+
   /// Whether this build trusts any key. Where it does not, there is no
   /// catalog and nothing is downloaded, not even a table a draft names.
   bool get isEnabled => _trustedKeys.isNotEmpty;
 
-  /// The catalog on the device, however old, or `null` when there is none or
-  /// none can be read. Never uses the network.
+  /// The newest catalog on the device or read since the app started, however
+  /// old, or `null` when there is none. Never uses the network.
   Future<EffectCatalog?> storedCatalog() async {
     if (!isEnabled) return null;
-    final cached = (await _readCachedCatalog())?.catalog;
-    final durable = (await _readDurableCatalog())?.catalog;
-    if (cached == null) return durable;
-    if (durable == null) return cached;
-    return durable.revision >= cached.revision ? durable : cached;
+    // Reading one makes it the newest, unless a newer one was read before.
+    await _readCachedCatalog();
+    await _readDurableCatalog();
+    return _newest;
   }
 
   /// The newest catalog there is within [patience]: a new one, if the one on
@@ -124,26 +137,26 @@ class EffectCatalogRepository {
       throw const EffectCatalogRejectedException(.olderRevision);
     }
     await _writeDurableCatalog(fetched.source);
+    _newCatalogs.add(fetched.catalog);
     return fetched;
   }
 
-  Future<_SignedCatalog?> _readCachedCatalog() async {
+  Future<void> _readCachedCatalog() async {
     try {
-      return (await CacheSync.readEntry<_SignedCatalog>(
+      await CacheSync.readEntry<_SignedCatalog>(
         key: cacheKey,
         fromJson: _check,
-      ))?.data;
+      );
     } on Object {
       // A cache that cannot be opened must not cost the catalog in the file,
       // nor an export its looks.
-      return null;
     }
   }
 
-  Future<_SignedCatalog?> _readDurableCatalog() async {
+  Future<void> _readDurableCatalog() async {
     try {
       final file = await _catalogFile();
-      if (!file.existsSync()) return null;
+      if (!file.existsSync()) return;
       // Damaged bytes become a catalog that is rejected and deleted, instead
       // of a file that fails to read every time.
       final source = utf8.decode(
@@ -151,14 +164,12 @@ class EffectCatalogRepository {
         allowMalformed: true,
       );
       try {
-        return _check(source);
+        _check(source);
       } on EffectCatalogRejectedException {
         await file.delete();
-        return null;
       }
     } on FileSystemException {
       // As for the cache: an export goes on without it.
-      return null;
     }
   }
 
@@ -181,14 +192,16 @@ class EffectCatalogRepository {
   _SignedCatalog _check(String source) {
     final checked = _checked;
     if (checked != null && checked.source == source) return checked;
-    return _checked = (
-      source: source,
-      catalog: EffectCatalog.fromSignedEvent(
-        source,
-        trustedKeys: _trustedKeys,
-        platform: _platform,
-      ),
+    final catalog = EffectCatalog.fromSignedEvent(
+      source,
+      trustedKeys: _trustedKeys,
+      platform: _platform,
     );
+    final newest = _newest;
+    if (newest == null || catalog.revision >= newest.revision) {
+      _newest = catalog;
+    }
+    return _checked = (source: source, catalog: catalog);
   }
 
   /// The path of the color table with the hash [tableHash], or `null` when it

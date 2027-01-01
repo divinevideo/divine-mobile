@@ -1,6 +1,7 @@
 // ABOUTME: The looks, mixes and shader effects Divine publishes without an app
 // ABOUTME: release (#12572, #12855, #12856), and which files are on the device.
 
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:effect_catalog_repository/effect_catalog_repository.dart';
@@ -103,18 +104,30 @@ class EffectCatalogCubit extends Cubit<EffectCatalogState>
     required ShaderEffectCheck shaderCheck,
   }) : _repository = repository,
        _shaderCheck = shaderCheck,
-       super(const EffectCatalogState());
+       super(const EffectCatalogState()) {
+    // An export asks for a new catalog too, and leaves out what it blocks.
+    _newCatalogs = _repository.newCatalogs.listen(_show);
+  }
 
   static const _logName = 'EffectCatalogCubit';
 
   final EffectCatalogRepository _repository;
   final ShaderEffectCheck _shaderCheck;
+  late final StreamSubscription<EffectCatalog> _newCatalogs;
 
   /// Reads the catalog on the device, which names the looks of a draft and
   /// says which are blocked. Never uses the network.
   Future<void> loadStored() async {
     final catalog = await _repository.storedCatalog();
-    if (catalog != null) emitIfOpen(state.copyWith(catalog: catalog));
+    if (catalog != null) _show(catalog);
+  }
+
+  /// Shows [catalog], unless it is older than the one shown already: the cache
+  /// can hold one from before an effect was blocked, and would offer it again.
+  void _show(EffectCatalog catalog) {
+    final current = state.catalog;
+    if (current != null && catalog.revision < current.revision) return;
+    emitIfOpen(state.copyWith(catalog: catalog));
   }
 
   /// Asks for a new catalog, unless the one on the device is recent enough.
@@ -125,11 +138,7 @@ class EffectCatalogCubit extends Cubit<EffectCatalogState>
     try {
       await for (final catalog in _repository.watchCatalog()) {
         if (isClosed) return;
-        // The cache can hold an older catalog than the one loadStored found
-        // on the device, and showing it would offer a look it blocks.
-        final current = state.catalog;
-        if (current != null && catalog.revision < current.revision) continue;
-        emitIfOpen(state.copyWith(catalog: catalog));
+        _show(catalog);
       }
     } on EffectCatalogRejectedException catch (error, stackTrace) {
       Log.error(
@@ -259,5 +268,11 @@ class EffectCatalogCubit extends Cubit<EffectCatalogState>
             : state.failedTables.difference({hash}),
       ),
     );
+  }
+
+  @override
+  Future<void> close() async {
+    await _newCatalogs.cancel();
+    return super.close();
   }
 }

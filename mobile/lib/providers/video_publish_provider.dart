@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -859,6 +860,12 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
         final (clip, proofJson) = result;
         finalRenderedClip = clip;
         proofManifestJson = proofJson;
+        final leftOut = withdrawnEffectsOf(
+          parameters,
+        ).difference(clip.bakedRemoteEffects);
+        if (leftOut.isNotEmpty) {
+          _showEffectWithdrawn(currentAppL10n(sharedPreferences));
+        }
 
         Log.info(
           '✅ Video rendered successfully for publish',
@@ -1150,6 +1157,20 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
       return showLooksMissingSheet(context);
     },
   );
+
+  /// Says that the video goes out without an effect Divine withdrew since the
+  /// draft was saved. No editor is open here to say it.
+  void _showEffectWithdrawn(AppLocalizations l10n) {
+    final targetContext = NavigatorKeys.root.currentContext;
+    if (targetContext == null || !targetContext.mounted) return;
+
+    ScaffoldMessenger.maybeOf(targetContext)?.showSnackBar(
+      DivineSnackbarContainer.snackBar(
+        l10n.videoEditorLookBlocked,
+        error: true,
+      ),
+    );
+  }
 
   /// Surfaces a publish failure the user would otherwise not see — the catch
   /// path clears the `.preparing` overlay but has no on-screen consumer of the

@@ -4,6 +4,7 @@
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
+import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/looks_missing_choice.dart';
 import 'package:openvine/models/video_editor/remote_look.dart';
 import 'package:openvine/models/video_editor/remote_shader.dart';
@@ -18,27 +19,52 @@ import 'package:unified_logger/unified_logger.dart';
 
 const _logName = 'LookTables';
 
-/// Gets the files the loaded looks and shader effects of [parameters] need,
-/// honoring [token], so a missing one costs no waiting for the render that
-/// follows.
+/// [parameters] without the withdrawn effects, once the files the other loaded
+/// looks and shader effects need are on the device, so a missing one costs no
+/// waiting for the render that follows. Honors [token].
 ///
 /// Asks for a new catalog first, briefly, so an effect that was withdrawn since
 /// the effects picker was last open is left out.
 ///
 /// Throws as [withLoadedLooks] does.
-Future<void> prepareLooksForRender(
+Future<CompleteParameters?> prepareLooksForRender(
   CompleteParameters? parameters,
   RenderCancellationToken token,
 ) async {
-  final effects = parameters?.customVideoEffectsFromCompleteMeta ?? const [];
-  if (!effects.any(_isLoaded)) return;
+  if (loadedEffectsOf(parameters).isEmpty) return parameters;
   try {
     await token.waitFor(openVineEffectCatalog.currentCatalog());
-    await token.waitFor(withLoadedLooks(effects));
+    final blocked = withdrawnEffectsOf(parameters);
+    final drawn = blocked.isEmpty
+        ? parameters
+        : _withoutEffects(
+            parameters,
+            (effect) => blocked.contains(effect.type.customId),
+          );
+    await token.waitFor(
+      withLoadedLooks(
+        drawn?.customVideoEffectsFromCompleteMeta ?? const [],
+        blocked: const {},
+      ),
+    );
+    return drawn;
   } on RenderCanceledException catch (error) {
     throw VideoRenderFailedException(.canceled, cause: error);
   }
 }
+
+/// The looks and shader effects of [parameters] that are not in the app.
+List<CustomVideoEffect> loadedEffectsOf(CompleteParameters? parameters) => [
+  ...?parameters?.customVideoEffectsFromCompleteMeta.where(_isLoaded),
+];
+
+/// The ids of the effects of [parameters] Divine has withdrawn, as the newest
+/// catalog read since the app started says; see [blockedEffectsAmong].
+Set<String> withdrawnEffectsOf(CompleteParameters? parameters) =>
+    blockedEffectsAmong(
+      loadedEffectsOf(parameters),
+      openVineEffectCatalog.newestCatalog,
+    );
 
 bool _isLoaded(CustomVideoEffect effect) =>
     isRemoteLookId(effect.id) || isRemoteShaderId(effect.id);
@@ -48,26 +74,30 @@ bool _isLoaded(CustomVideoEffect effect) =>
 /// one of its shader; see [withLookTables] and [withShaderFiles]. Downloads the
 /// files that are not on the device yet.
 ///
-/// An effect the catalog on the device blocks is left out, and so is a shader
-/// effect this device cannot draw, which would cost the whole export.
+/// An effect in [blocked] — or, when [blocked] is omitted, one the catalog on
+/// the device blocks — is left out, and so is a shader effect this device
+/// cannot draw, which would cost the whole export.
 ///
 /// Throws a [LooksUnavailableException] naming the files that did not
 /// download and the shaders that could not be tried out, or a
 /// [VideoRenderFailedException] for
 /// [VideoRenderFailureReason.insufficientStorage] on a full disk.
 Future<List<CustomVideoEffect>> withLoadedLooks(
-  List<CustomVideoEffect> given,
-) async {
+  List<CustomVideoEffect> given, {
+  Set<String>? blocked,
+}) async {
   final effects = withoutRendererShaders(given);
   if (!effects.any(_isLoaded)) return effects;
 
-  final blocked = blockedEffectsAmong(
-    effects,
-    await openVineEffectCatalog.storedCatalog(),
-  );
+  final effectiveBlocked =
+      blocked ??
+      blockedEffectsAmong(
+        effects,
+        await openVineEffectCatalog.storedCatalog(),
+      );
   final drawn = [
     for (final effect in effects)
-      if (!blocked.contains(effect.id)) effect,
+      if (!effectiveBlocked.contains(effect.id)) effect,
   ];
   final paths = <String, String>{};
   final missing = <String, Object>{};
@@ -120,9 +150,9 @@ Future<List<CustomVideoEffect>> withLoadedLooks(
   }
   if (missing.isNotEmpty) throw _unavailable(missing);
   return withShaderFiles(
-    withLookTables(effects, tablePaths: paths, blocked: blocked),
+    withLookTables(effects, tablePaths: paths, blocked: effectiveBlocked),
     paths: shaderPaths,
-    blocked: blocked,
+    blocked: effectiveBlocked,
   );
 }
 
@@ -144,12 +174,25 @@ VideoRenderFailedException _unavailable(Map<String, Object> missing) {
 /// [parameters] without the effects whose color table or shader is among
 /// [tableHashes], because the user chose that over waiting for files that do
 /// not download.
-/// Everything else stays as it is, entries this build cannot read included.
 CompleteParameters? withoutLooks(
   CompleteParameters? parameters,
   Set<String> tableHashes,
+) => tableHashes.isEmpty
+    ? parameters
+    : _withoutEffects(
+        parameters,
+        (effect) => tableHashes.contains(
+          effect.remoteLook?.tableHash ?? effect.type.remoteShader?.textHash,
+        ),
+      );
+
+/// [parameters] without the effects [isLeftOut] picks. Everything else stays
+/// as it is, entries this build cannot read included.
+CompleteParameters? _withoutEffects(
+  CompleteParameters? parameters,
+  bool Function(EditorVideoEffect effect) isLeftOut,
 ) {
-  if (parameters == null || tableHashes.isEmpty) return parameters;
+  if (parameters == null) return null;
   const key = VideoEditorConstants.effectsStateHistoryKey;
   final stored = parameters.meta[key];
   return parameters.copyWith(
@@ -157,10 +200,7 @@ CompleteParameters? withoutLooks(
       ...parameters.meta,
       key: videoEffectEntriesToMeta([
         for (final entry in videoEffectEntriesFromMeta(stored))
-          if (!tableHashes.contains(
-            entry.remoteLook?.tableHash ?? entry.type.remoteShader?.textHash,
-          ))
-            entry,
+          if (!isLeftOut(entry)) entry,
       ], previous: stored),
     },
   );

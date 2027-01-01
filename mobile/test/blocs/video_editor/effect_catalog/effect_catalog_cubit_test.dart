@@ -59,6 +59,19 @@ void main() {
       );
     });
 
+    group('while the editor is open', () {
+      final catalog = FakeEffectCatalog(stored: stored, published: published);
+      blocTest<EffectCatalogCubit, EffectCatalogState>(
+        'shows the catalog an export brought',
+        build: () => EffectCatalogCubit(
+          repository: catalog,
+          shaderCheck: FakeShaderCheck(),
+        ),
+        act: (_) => catalog.currentCatalog(),
+        expect: () => [EffectCatalogState(catalog: published)],
+      );
+    });
+
     group('refresh', () {
       blocTest<EffectCatalogCubit, EffectCatalogState>(
         'shows the catalog on the device and then the new one',

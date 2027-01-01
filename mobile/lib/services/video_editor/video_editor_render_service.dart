@@ -292,8 +292,8 @@ class VideoEditorRenderService {
     final intermediateStopMotionPaths = <String>[];
 
     try {
-      await prepareLooksForRender(parameters, renderToken);
-      await prepareAnimatedStickersForRender(parameters, renderToken);
+      final drawn = await prepareLooksForRender(parameters, renderToken);
+      await prepareAnimatedStickersForRender(drawn, renderToken);
       final renderClips = await StopMotionRenderService.materializeForRender(
         clips,
         taskId: effectiveTaskId,
@@ -304,7 +304,7 @@ class VideoEditorRenderService {
 
       Log.debug(
         '🎬 renderVideoToClip: clips=${renderClips.length}, '
-        'parameters=${parameters?.toLogString()}',
+        'parameters=${drawn?.toLogString()}',
         name: _logName,
         category: LogCategory.video,
       );
@@ -315,11 +315,15 @@ class VideoEditorRenderService {
           clips: renderClips,
           aspectRatio: renderClips.first.targetAspectRatio,
           usePersistentStorage: true,
-          parameters: parameters,
+          parameters: drawn,
           taskId: effectiveTaskId,
           maxOutputDuration: maxOutputDuration,
           reportEveryFailure: true,
           maxLoudness: maxLoudness,
+          // `prepareLooksForRender` already stripped the withdrawn effects
+          // from `drawn`; keep that single decision through encode so the
+          // native output matches `bakedRemoteEffects`.
+          blockedEffects: const {},
         ),
       );
 
@@ -349,7 +353,7 @@ class VideoEditorRenderService {
             renderClips,
             maxOutputDuration: maxOutputDuration,
           ),
-          parameters: parameters,
+          parameters: drawn,
           editorStateHistory: editorStateHistory,
           onRecordingsSigned: () => progressTracker.markProofStepComplete(1),
         ),
@@ -407,16 +411,18 @@ class VideoEditorRenderService {
             hasBakedFlashingEffects(
               clips: renderClips,
               layers:
-                  parameters?.capturedLayers.map((item) => item.layer) ??
-                  const [],
+                  drawn?.capturedLayers.map((item) => item.layer) ?? const [],
             ) ||
             showsFlashTransition(
               renderClips,
               maxOutputDuration: maxOutputDuration,
             ),
+        bakedRemoteEffects: {
+          for (final effect in loadedEffectsOf(drawn)) effect.id,
+        },
         stickerRegions: stickerRegionsFor(
-          capturedLayers: parameters?.capturedLayers ?? const [],
-          bodySize: parameters?.bodySize,
+          capturedLayers: drawn?.capturedLayers ?? const [],
+          bodySize: drawn?.bodySize,
           targetAspectRatio: renderClips.first.targetAspectRatio.value,
           timelineMap: TransitionTimelineMap.fromClips(
             renderClips,
@@ -583,6 +589,7 @@ class VideoEditorRenderService {
     bool reportEveryFailure = false,
     double? maxLoudness,
     RenderPurpose purpose = RenderPurpose.export,
+    Set<String>? blockedEffects,
   }) async {
     final tempFilePaths = <String>[];
     // Tracked so a cancel or a failed final encoder attempt mid-concatenation
@@ -694,6 +701,7 @@ class VideoEditorRenderService {
         // With detached clips the base is not the export yet: the pass that
         // composites them over it is, and that one turns the mix down.
         maxLoudness: detachedPass.isActive ? null : maxLoudness,
+        blockedEffects: blockedEffects,
       );
 
       final outputPath = await detachedPass.composite(
@@ -937,6 +945,7 @@ class VideoEditorRenderService {
     Float32List? audioEnergies,
     RenderAudioFetcher? audioFetcher,
     double? maxLoudness,
+    Set<String>? blockedEffects,
   }) async {
     // Overlap transitions shorten the rendered output, so the true video
     // length is the transition-mapped output duration, capped by
@@ -1029,6 +1038,7 @@ class VideoEditorRenderService {
           beats: beats,
           soundLevels: soundLevels,
         ),
+        blocked: blockedEffects,
       ),
       segments: volumeSegments,
       frameSize: renderResolution,

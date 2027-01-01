@@ -24711,7 +24711,7 @@ abstract class AppLocalizations {
   /// **'We couldn\'t download an effect on this video, so the preview plays without it.'**
   String get videoEditorLookDownloadFailed;
 
-  /// Snackbar in the video editor when an effect on the video has been withdrawn by Divine, so neither the preview nor the finished video shows it any more.
+  /// Snackbar in the video editor, and when a draft is posted from the library, if an effect on the video has been withdrawn by Divine, so neither the preview nor the finished video shows it any more.
   ///
   /// In en, this message translates to:
   /// **'An effect on this video is no longer available, so it won\'t show.'**

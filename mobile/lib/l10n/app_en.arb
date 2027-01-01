@@ -12701,7 +12701,7 @@
   },
   "videoEditorLookBlocked": "An effect on this video is no longer available, so it won't show.",
   "@videoEditorLookBlocked": {
-    "description": "Snackbar in the video editor when an effect on the video has been withdrawn by Divine, so neither the preview nor the finished video shows it any more."
+    "description": "Snackbar in the video editor, and when a draft is posted from the library, if an effect on the video has been withdrawn by Divine, so neither the preview nor the finished video shows it any more."
   },
   "videoEditorEffectUnsupported": "An effect on this video doesn't work on this device, so it won't show.",
   "@videoEditorEffectUnsupported": {

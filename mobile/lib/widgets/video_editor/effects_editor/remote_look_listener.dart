@@ -27,9 +27,8 @@ import 'package:unified_logger/unified_logger.dart';
 /// A file only a tile of the picker asked for fails without a word: the tile
 /// shows the plain picture.
 ///
-/// A withdrawn effect also discards the finished video of a draft, which was
-/// made with it: the editor shows the video without the effect, so that is how
-/// it has to be posted.
+/// A withdrawn effect also discards a finished video made with it: the editor
+/// shows the video without the effect, so that is how it has to be posted.
 class RemoteLookListener extends ConsumerWidget {
   const RemoteLookListener({required this.child, super.key});
 
@@ -209,7 +208,13 @@ class RemoteLookListener extends ConsumerWidget {
   }
 
   static void _onBlocked(BuildContext context, WidgetRef ref) {
-    ref.read(videoEditorProvider.notifier).invalidateFinalRenderedClip();
+    ref
+        .read(videoEditorProvider.notifier)
+        .discardVideoWithBlockedEffects(
+          context.read<EffectCatalogCubit>().state.blockedAmong(
+            context.read<VideoEditorEffectsCubit>().state.previewCustomEffects,
+          ),
+        );
     _showLeftOut(context, context.l10n.videoEditorLookBlocked);
   }
 

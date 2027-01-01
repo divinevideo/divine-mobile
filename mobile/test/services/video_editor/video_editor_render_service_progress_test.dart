@@ -6,6 +6,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:effect_catalog_repository/effect_catalog_repository.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_test/flutter_test.dart';
@@ -15,12 +16,15 @@ import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
+import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/remote_look.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/observability/video_generation_trace.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/video_editor/stop_motion_render_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_editor/video_render_watchdog.dart';
+import 'package:openvine/utils/effect_catalog.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
     show
@@ -30,6 +34,7 @@ import 'package:pro_image_editor/pro_image_editor.dart'
         WidgetLayerExportConfigs;
 import 'package:pro_video_editor/pro_video_editor.dart';
 
+import '../../helpers/fake_effect_catalog.dart';
 import '../../mocks/mock_path_provider_platform.dart';
 
 class _ProgressProVideoEditor extends ProVideoEditor {
@@ -97,6 +102,32 @@ class _ProgressProVideoEditor extends ProVideoEditor {
   Future<void> dispose() async {
     await _progressController.close();
     await renderStarts.close();
+  }
+
+  void completeLatestRender() {
+    if (_pendingRenders.isNotEmpty &&
+        !_pendingRenders.last.completer.isCompleted) {
+      _pendingRenders.last.completer.complete();
+    }
+  }
+}
+
+/// Blocks [sunset] as soon as `prepareLooksForRender` downloads its table,
+/// simulating a late catalog landing between prepare and encode.
+class _LateBlockingCatalog extends FakeEffectCatalog {
+  _LateBlockingCatalog({
+    required super.stored,
+    required super.tables,
+    required this.lateCatalog,
+  });
+
+  final EffectCatalog lateCatalog;
+
+  @override
+  Future<String> keepTable(String tableHash) async {
+    final path = await super.keepTable(tableHash);
+    stored = lateCatalog;
+    return path;
   }
 }
 
@@ -866,6 +897,114 @@ void main() {
         expect(unmarked.hasBakedFlashingEffects, isFalse);
       },
     );
+
+    test('names the effects it was made with that are not in the app, without '
+        'a withdrawn one', () async {
+      const sunset = 'divine.remoteLook.sunset';
+      const dune = 'divine.remoteLook.dune';
+      final honeycomb = shaderEffect();
+      addTearDown(() {
+        debugEffectCatalog = null;
+        debugShaderCheck = null;
+      });
+      debugShaderCheck = FakeShaderCheck();
+      debugEffectCatalog = FakeEffectCatalog(
+        published: EffectCatalog(
+          revision: 2,
+          looks: [
+            catalogLook(state: CatalogEntryState.blocked),
+            catalogLook(id: dune, tableHash: 'b' * 64),
+          ],
+        ),
+        tables: {'a' * 64: '/looks/a.png', 'b' * 64: '/looks/b.png'},
+        files: {honeycomb.type.remoteShader!.textHash: '/looks/honeycomb'},
+      );
+
+      final (rendered, _) = await VideoEditorRenderService.renderVideoToClip(
+        clips: [_createClip(0)],
+        editorStateHistory: const {},
+        parameters: CompleteParameters.fromMap(const {}).copyWith(
+          meta: {
+            VideoEditorConstants.effectsStateHistoryKey: [
+              for (final (id, hash) in [(sunset, 'a' * 64), (dune, 'b' * 64)])
+                EditorVideoEffect.of(
+                  id: id,
+                  type: EditorEffectType.custom(id),
+                  intensity: 1,
+                  remoteLook: RemoteLook(version: 1, tableHash: hash),
+                ).toMap(),
+              honeycomb.toMap(),
+            ],
+          },
+        ),
+        taskId: 'final-render-looks',
+      );
+
+      expect(rendered.bakedRemoteEffects, {dune, honeycombId});
+    });
+
+    test('keeps the prepare decision through encode when a catalog blocks an '
+        'effect after prepareLooksForRender', () async {
+      const sunset = 'divine.remoteLook.sunset';
+      final tableHash = 'a' * 64;
+      final catalog = _LateBlockingCatalog(
+        stored: EffectCatalog(revision: 1, looks: [catalogLook()]),
+        tables: {tableHash: '/looks/a.png'},
+        lateCatalog: EffectCatalog(
+          revision: 2,
+          looks: [catalogLook(state: CatalogEntryState.blocked)],
+        ),
+      );
+      addTearDown(() {
+        debugEffectCatalog = null;
+        debugShaderCheck = null;
+      });
+      debugShaderCheck = FakeShaderCheck();
+      debugEffectCatalog = catalog;
+      VideoEditorRenderService.renderVideoOverride = null;
+
+      final originalPathProvider = PathProviderPlatform.instance;
+      final tempDir = Directory.systemTemp.createTempSync('late_block_render_');
+      addTearDown(() {
+        PathProviderPlatform.instance = originalPathProvider;
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+      });
+      PathProviderPlatform.instance = MockPathProviderPlatform()
+        ..setTemporaryPath(tempDir.path)
+        ..setApplicationDocumentsPath(tempDir.path);
+
+      VideoRenderData? nativeTask;
+      final sub = proVideoEditor.renderStarts.stream.listen((task) {
+        nativeTask = task;
+        proVideoEditor.completeLatestRender();
+      });
+      addTearDown(sub.cancel);
+
+      final (rendered, _) = await VideoEditorRenderService.renderVideoToClip(
+        clips: [_createClip(0)],
+        editorStateHistory: const {},
+        parameters: CompleteParameters.fromMap(const {}).copyWith(
+          meta: {
+            VideoEditorConstants.effectsStateHistoryKey: [
+              EditorVideoEffect.of(
+                id: sunset,
+                type: const EditorEffectType.custom(sunset),
+                intensity: 1,
+                remoteLook: RemoteLook(version: 1, tableHash: tableHash),
+              ).toMap(),
+            ],
+          },
+        ),
+        taskId: 'final-render-late-block',
+      );
+
+      expect(catalog.newestCatalog?.blockedLooks, {sunset});
+      expect(rendered.bakedRemoteEffects, {sunset});
+      expect(
+        nativeTask?.customEffects.map((e) => e.params[lookTablePathParam]),
+        contains('/looks/a.png'),
+      );
+    });
 
     test(
       'marks the render when it shows a flash transition',

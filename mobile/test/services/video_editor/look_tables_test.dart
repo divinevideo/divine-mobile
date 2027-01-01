@@ -62,21 +62,61 @@ void main() {
           revision: 2,
           looks: [catalogLook(state: CatalogEntryState.blocked)],
         ),
-        tables: {sunsetHash: '/looks/a.png'},
+        tables: {sunsetHash: '/looks/a.png', duneHash: '/looks/b.png'},
       );
       debugEffectCatalog = catalog;
 
-      await prepareLooksForRender(
+      final drawn = await prepareLooksForRender(
         CompleteParameters.fromMap(const {}).copyWith(
           meta: {
-            VideoEditorConstants.effectsStateHistoryKey: [sunset.toMap()],
+            VideoEditorConstants.effectsStateHistoryKey: [
+              sunset.toMap(),
+              dune.toMap(),
+            ],
           },
         ),
         RenderCancellationRegistry.start('render'),
       );
 
+      expect(loadedEffectsOf(drawn).map((effect) => effect.id), [duneId]);
       expect(await withLoadedLooks([snow, sunset.custom!]), [snow]);
-      expect(catalog.requestedTables, isEmpty);
+      expect(catalog.requestedTables, [duneHash]);
+    });
+
+    test('leaves out a shader effect whose text is blocked under another '
+        'id', () async {
+      final catalog = FakeEffectCatalog(
+        stored: EffectCatalog(
+          revision: 1,
+          looks: const [],
+          shaders: [
+            catalogShader(
+              id: 'divine.remoteShader.copy',
+              state: CatalogEntryState.blocked,
+            ),
+          ],
+        ),
+        tables: {duneHash: '/looks/b.png'},
+        files: {shader.textHash: '/looks/honeycomb'},
+      );
+      debugEffectCatalog = catalog;
+      final parameters = CompleteParameters.fromMap(const {}).copyWith(
+        meta: {
+          VideoEditorConstants.effectsStateHistoryKey: [
+            honeycomb.toMap(),
+            dune.toMap(),
+          ],
+        },
+      );
+
+      final drawn = await prepareLooksForRender(
+        parameters,
+        RenderCancellationRegistry.start('render'),
+      );
+
+      expect(withdrawnEffectsOf(parameters), {honeycombId});
+      expect(loadedEffectsOf(drawn).map((effect) => effect.id), [duneId]);
+      expect(catalog.requestedFiles, isEmpty);
     });
   });
 
@@ -149,6 +189,31 @@ void main() {
       expect(await withLoadedLooks([snow, sunset.custom!]), [snow]);
       expect(catalog.requestedTables, isEmpty);
     });
+
+    test(
+      'honors an explicit blocked set instead of re-reading the catalog',
+      () async {
+        final catalog = FakeEffectCatalog(
+          stored: EffectCatalog(
+            revision: 2,
+            looks: [catalogLook(state: CatalogEntryState.blocked)],
+          ),
+          tables: {sunsetHash: '/looks/a.png'},
+        );
+        debugEffectCatalog = catalog;
+
+        final drawn = await withLoadedLooks(
+          [snow, sunset.custom!],
+          blocked: const {},
+        );
+
+        expect(drawn.map((effect) => effect.id), [
+          snowVideoEffectId,
+          lookTableRendererId,
+        ]);
+        expect(drawn.last.params[lookTablePathParam], '/looks/a.png');
+      },
+    );
 
     test('hands the renderer the text of a shader effect, in its place among '
         'the others', () async {

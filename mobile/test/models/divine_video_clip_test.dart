@@ -1590,6 +1590,33 @@ void main() {
     });
   });
 
+  group('DivineVideoClip.bakedRemoteEffects', () {
+    test('survive a JSON round trip', () {
+      final rendered = clip(
+        '/videos/saved.mp4',
+      ).copyWith(bakedRemoteEffects: {'divine.remoteLook.sunset'});
+      final stored = jsonDecode(jsonEncode(rendered.toJson()));
+
+      expect(
+        DivineVideoClip.fromJson(
+          stored as Map<String, dynamic>,
+          '/videos',
+        ).copyWith(thumbnailPath: '/videos/cover.jpg').bakedRemoteEffects,
+        {'divine.remoteLook.sunset'},
+      );
+    });
+
+    test('are left out of the JSON of a clip without them', () {
+      final json = clip('/videos/saved.mp4').toJson();
+
+      expect(json, isNot(contains('bakedRemoteEffects')));
+      expect(
+        DivineVideoClip.fromJson(json, '/videos').bakedRemoteEffects,
+        isEmpty,
+      );
+    });
+  });
+
   group('DivineVideoClip.hasBakedFlashingEffects', () {
     test('survives a JSON round trip', () {
       final baked = clip(

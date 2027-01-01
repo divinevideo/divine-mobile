@@ -72,9 +72,13 @@ void main() {
         );
       });
 
-      test('closes the connection of a server that stops sending or never '
-          'comes to an end', () async {
-        for (final stalls in [true, false]) {
+      test('closes the connection of a server that stops sending, never comes '
+          'to an end or answers with an error', () async {
+        for (final (status, stalls) in [
+          (200, true),
+          (200, false),
+          (404, true),
+        ]) {
           final server = await ServerSocket.bind(
             InternetAddress.loopbackIPv4,
             0,
@@ -88,7 +92,7 @@ void main() {
               ..listen(
                 (_) {
                   socket.write(
-                    'HTTP/1.1 200 OK\r\nContent-Length: 100000\r\n\r\n{',
+                    'HTTP/1.1 $status \r\nContent-Length: 100000\r\n\r\n{',
                   );
                   if (stalls) return;
                   drip ??= Timer.periodic(

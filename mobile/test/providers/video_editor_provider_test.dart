@@ -10,6 +10,7 @@ import 'package:challenge_protocol/challenge_protocol.dart';
 import 'package:characters/characters.dart';
 import 'package:db_client/db_client.dart';
 import 'package:drift/native.dart';
+import 'package:effect_catalog_repository/effect_catalog_repository.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flash_detector/flash_detector.dart';
 import 'package:flutter/services.dart';
@@ -67,10 +68,12 @@ import 'package:openvine/services/clip_provenance_verifier.dart';
 import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/performance_monitoring_service.dart';
+import 'package:openvine/services/video_editor/look_tables.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_render.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_publish/flash_check_service.dart';
 import 'package:openvine/services/video_publish/series_parts_publish.dart';
+import 'package:openvine/utils/effect_catalog.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker.dart';
@@ -87,6 +90,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../packages/challenges_repository/test/synthetic.dart';
 import '../helpers/animated_sticker_fixture.dart';
+import '../helpers/fake_effect_catalog.dart';
 import '../helpers/test_provider_overrides.dart';
 import '../helpers/test_pubkeys.dart';
 import '../mocks/mock_path_provider_platform.dart';
@@ -2857,6 +2861,182 @@ void main() {
             postDetails.read(videoEditorProvider).finalRenderedClip?.id,
             'rendered-3',
           );
+        });
+
+        group('with an effect that is not in the app', () {
+          const sunset = 'divine.remoteLook.sunset';
+          final sunsetEffect = EditorVideoEffect.of(
+            id: 'sunset',
+            type: const EditorEffectType.custom(sunset),
+            intensity: 1,
+            remoteLook: RemoteLook(version: 1, tableHash: 'a' * 64),
+          );
+          late List<Set<String>> looksOfRenders;
+          late Future<void> Function() duringRender;
+
+          setUp(() async {
+            addTearDown(() => debugEffectCatalog = null);
+            looksOfRenders = [];
+            duringRender = () async {};
+            final render = VideoEditorRenderService.renderVideoToClipOverride!;
+            VideoEditorRenderService.renderVideoToClipOverride =
+                ({
+                  required clips,
+                  required editorStateHistory,
+                  parameters,
+                  taskId,
+                  maxOutputDuration,
+                }) async {
+                  // As the render service does, which reads what is withdrawn
+                  // at the start.
+                  final looks = {
+                    for (final effect in loadedEffectsOf(parameters)) effect.id,
+                  }.difference(withdrawnEffectsOf(parameters));
+                  looksOfRenders.add(looks);
+                  await duringRender();
+                  final (clip, proof) = await render(
+                    clips: clips,
+                    editorStateHistory: editorStateHistory,
+                    parameters: parameters,
+                    taskId: taskId,
+                  );
+                  return (clip.copyWith(bakedRemoteEffects: looks), proof);
+                };
+          });
+
+          Future<void> renderWith(EditorVideoEffect effect) async {
+            postDetails
+                .read(videoEditorProvider.notifier)
+                .updateEditorEditingParameters(
+                  CompleteParameters.fromMap(const {}).copyWith(
+                    meta: {
+                      VideoEditorConstants.effectsStateHistoryKey: [
+                        effect.toMap(),
+                      ],
+                    },
+                  ),
+                );
+            await pumpEventQueue();
+          }
+
+          void withdrawSunset() => debugEffectCatalog = FakeEffectCatalog(
+            stored: EffectCatalog(
+              revision: 2,
+              looks: [catalogLook(state: CatalogEntryState.blocked)],
+            ),
+          );
+
+          test('renders again without it once it is withdrawn', () async {
+            await renderWith(sunsetEffect);
+            withdrawSunset();
+
+            postDetails
+                .read(videoEditorProvider.notifier)
+                .discardVideoWithBlockedEffects({sunset});
+            await pumpEventQueue();
+
+            expect(looksOfRenders, [
+              {sunset},
+              isEmpty,
+            ]);
+            expect(
+              postDetails
+                  .read(videoEditorProvider)
+                  .finalRenderedClip
+                  ?.bakedRemoteEffects,
+              isEmpty,
+            );
+          });
+
+          test('keeps a video that was already made without it', () async {
+            withdrawSunset();
+            await renderWith(sunsetEffect);
+            final finished = postDetails
+                .read(videoEditorProvider)
+                .finalRenderedClip;
+            expect(finished, isNotNull);
+
+            postDetails
+                .read(videoEditorProvider.notifier)
+                .discardVideoWithBlockedEffects({sunset});
+            await pumpEventQueue();
+
+            expect(looksOfRenders, [isEmpty]);
+            expect(
+              postDetails.read(videoEditorProvider).finalRenderedClip,
+              same(finished),
+            );
+          });
+
+          test('renders again when it is withdrawn during a render that draws '
+              'it', () async {
+            duringRender = () async => withdrawSunset();
+
+            await renderWith(sunsetEffect);
+
+            expect(looksOfRenders, [
+              {sunset},
+              isEmpty,
+            ]);
+            expect(
+              postDetails.read(videoEditorProvider).finalRenderedClip,
+              isNotNull,
+            );
+          });
+
+          test('renders again when shader effects are switched off during a '
+              'render that draws one', () async {
+            duringRender = () async => debugEffectCatalog = FakeEffectCatalog(
+              stored: const EffectCatalog(
+                revision: 2,
+                looks: [],
+                areShadersOff: true,
+              ),
+            );
+
+            await renderWith(shaderEffect());
+
+            expect(looksOfRenders, [
+              {honeycombId},
+              isEmpty,
+            ]);
+          });
+
+          test('renders once when that render already leaves it out', () async {
+            withdrawSunset();
+            duringRender = () async => postDetails
+                .read(videoEditorProvider.notifier)
+                .discardVideoWithBlockedEffects({sunset});
+
+            await renderWith(sunsetEffect);
+
+            expect(looksOfRenders, [isEmpty]);
+          });
+
+          test('leaves no video with it in a saved draft whose editor is '
+              'closed right after', () async {
+            final notifier = postDetails.read(videoEditorProvider.notifier)
+              ..setDraftId('saved');
+            await renderWith(sunsetEffect);
+            await notifier.cancelRenderVideo();
+            // Leaves no save waiting that would hide a missing one.
+            await notifier.flushPendingAutosave();
+            final drafts = postDetails.read(draftStorageServiceProvider);
+            expect(
+              (await drafts.getDraftById('saved'))
+                  ?.finalRenderedClip
+                  ?.bakedRemoteEffects,
+              {sunset},
+            );
+
+            notifier.discardVideoWithBlockedEffects({sunset});
+            await notifier.reset();
+            await pumpEventQueue();
+
+            final saved = await drafts.getDraftById('saved');
+            expect(saved?.clips, hasLength(1));
+            expect(saved?.finalRenderedClip, isNull);
+          });
         });
 
         group('while the new render runs', () {

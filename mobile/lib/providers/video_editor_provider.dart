@@ -350,6 +350,23 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     _deleteRenderedClipFiles(clip);
   }
 
+  /// Discards the finished video when it was made with one of the [blocked]
+  /// effects. The editor leaves those out, so that video no longer matches it.
+  ///
+  /// Saved right away: the draft would otherwise keep the video, and still
+  /// post it after "Discard changes".
+  void discardVideoWithBlockedEffects(Set<String> blocked) {
+    final baked = state.finalRenderedClip?.bakedRemoteEffects ?? const {};
+    if (baked.intersection(blocked).isEmpty) return;
+    invalidateFinalRenderedClip();
+    triggerAutosave();
+    runProviderDetached(
+      flushPendingAutosave(),
+      'save the draft without its withdrawn video',
+      logName: 'VideoEditorNotifier',
+    );
+  }
+
   /// Deletes a rendered video the edit no longer uses. Renders are stored in
   /// Documents, so nothing else frees the space.
   void _deleteRenderedClipFiles(DivineVideoClip clip) {
@@ -2425,11 +2442,15 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       final (finalRenderedClip, proofManifestJson) = result;
 
       // The edit changed while this render ran, for example a take's proof
-      // landed, so its video is out of date. It is left to finish rather than
-      // cancelled because cancelling does not stop its signing step, and two
-      // renders would then sign the same recordings at once. Tagged stale, not
-      // success: the user waits for this render and the next one.
-      if (editRevision != _editRevision) {
+      // landed or an effect it draws was withdrawn, so its video is out of date.
+      // It is left to finish rather than cancelled because cancelling does not
+      // stop its signing step, and two renders would then sign the same
+      // recordings at once. Tagged stale, not success: the user waits for this
+      // render and the next one.
+      final drawsWithdrawnEffect = finalRenderedClip.bakedRemoteEffects
+          .intersection(withdrawnEffectsOf(parameters))
+          .isNotEmpty;
+      if (editRevision != _editRevision || drawsWithdrawnEffect) {
         trace.tagOutcome(.stale);
         Log.info(
           '🔄 Edit changed during the render, rendering again',
