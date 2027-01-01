@@ -355,23 +355,40 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
   }
 
   /// Update publish status and optionally error/attempts
+  ///
+  /// With [requireScheduledPost], only a draft that a scheduled post holds is
+  /// updated, see [ScheduledPostStatus.holdsDraft]. The check is part of the
+  /// update, so a cancel cannot land between the two.
   Future<bool> updatePublishStatus({
     required String id,
     required String publishStatus,
     String? publishError,
     int? publishAttempts,
+    bool requireScheduledPost = false,
   }) async {
-    final rowsAffected = await (update(drafts)..where((t) => t.id.equals(id)))
-        .write(
-          DraftsCompanion(
-            publishStatus: Value(publishStatus),
-            publishError: Value(publishError),
-            publishAttempts: publishAttempts != null
-                ? Value(publishAttempts)
-                : const Value.absent(),
-            lastModified: Value(DateTime.now()),
-          ),
+    final draft = update(drafts)..where((t) => t.id.equals(id));
+    if (requireScheduledPost) {
+      final post = select(attachedDatabase.scheduledPosts)
+        ..where(
+          (t) =>
+              t.draftId.equals(id) &
+              t.status.isIn([
+                for (final status in ScheduledPostStatus.values)
+                  if (status.holdsDraft) status.name,
+              ]),
         );
+      draft.where((_) => existsQuery(post));
+    }
+    final rowsAffected = await draft.write(
+      DraftsCompanion(
+        publishStatus: Value(publishStatus),
+        publishError: Value(publishError),
+        publishAttempts: publishAttempts != null
+            ? Value(publishAttempts)
+            : const Value.absent(),
+        lastModified: Value(DateTime.now()),
+      ),
+    );
     return rowsAffected > 0;
   }
 

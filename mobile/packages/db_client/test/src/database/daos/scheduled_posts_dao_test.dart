@@ -145,6 +145,75 @@ void main() {
       });
     });
 
+    group('scheduledDraftsWithoutRow', () {
+      Future<void> saveDraft(
+        String id, {
+        String owner = ownerA,
+        String publishStatus = 'scheduled',
+        String data = '{"scheduledAt":"2027-01-15T08:00:00.000Z"}',
+      }) => database.draftsDao.upsertDraft(
+        id: id,
+        title: '',
+        description: '',
+        publishStatus: publishStatus,
+        createdAt: DateTime.utc(2026),
+        lastModified: DateTime.utc(2026),
+        data: data,
+        renderedFilePath: null,
+        renderedThumbnailPath: null,
+        ownerPubkey: owner,
+      );
+
+      test('returns a scheduled draft without a row, with its time', () async {
+        await saveDraft('lost');
+
+        expect(await dao.scheduledDraftsWithoutRow(ownerA), [
+          (id: 'lost', publishAt: 1800000000),
+        ]);
+      });
+
+      test('returns a draft that has no time', () async {
+        await saveDraft('lost', data: '{}');
+
+        expect(await dao.scheduledDraftsWithoutRow(ownerA), [
+          (id: 'lost', publishAt: null),
+        ]);
+      });
+
+      test('leaves out a draft with a row in any state', () async {
+        await saveDraft('lost');
+        for (final status in ScheduledPostStatus.values) {
+          await saveDraft(status.name);
+          await dao.enqueue(
+            post(status.name, draftId: status.name, status: status),
+          );
+        }
+
+        final drafts = await dao.scheduledDraftsWithoutRow(ownerA);
+
+        expect(drafts.map((draft) => draft.id), equals(['lost']));
+      });
+
+      test('leaves out other accounts and unscheduled drafts', () async {
+        await saveDraft('lost');
+        await saveDraft('foreign', owner: ownerB);
+        await saveDraft('normal', publishStatus: 'draft');
+
+        final drafts = await dao.scheduledDraftsWithoutRow(ownerA);
+
+        expect(drafts.map((draft) => draft.id), equals(['lost']));
+      });
+
+      test('skips a draft with an unreadable payload', () async {
+        await saveDraft('lost');
+        await saveDraft('broken', data: '{');
+
+        final drafts = await dao.scheduledDraftsWithoutRow(ownerA);
+
+        expect(drafts.map((draft) => draft.id), equals(['lost']));
+      });
+    });
+
     group('updateStatus', () {
       test('records an attempt: status, count and timestamp', () async {
         await dao.enqueue(post(eventA));

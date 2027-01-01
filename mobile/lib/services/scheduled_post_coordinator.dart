@@ -109,10 +109,12 @@ enum ScheduledPostActionOutcome {
 /// next moment a row needs attention. A sweep (1) finishes rows an earlier
 /// sweep settled but never followed up, (2) hands pending rows to the
 /// relay — or publishes them directly when their time is too close for the
-/// relay to accept — (3) mirrors the relay's queue state, (4) publishes held
-/// posts the relay is late on, (5) offers the relay the sound and captions of
-/// a post it holds, and (6) runs the confirmed-publish side effects for
-/// anything that went live. It does not submit, broadcast or
+/// relay to accept — (3) mirrors the relay's queue state, (4) hands back the
+/// drafts that lost their post, (5) publishes held posts the relay is late
+/// on, (6) offers the relay the sound and captions of a post it holds, and
+/// (7) runs the confirmed-publish side effects for anything that went live.
+/// Step (4) only runs on launch, on foreground, on reconnect and when the
+/// Library opens the scheduled posts. A sweep does not submit, broadcast or
 /// park a row a user action is working on; a post the relay reports live
 /// is still finalized, once.
 ///
@@ -360,6 +362,7 @@ class ScheduledPostCoordinator {
       for (final post in sync.cancelled) {
         await _onSyncedWithdrawal(post);
       }
+      if (force) await _restoreDraftsWithoutPost(sync);
       pending = await _repository.pending();
     }
     if (_stop) return;
@@ -895,17 +898,34 @@ class ScheduledPostCoordinator {
       (other) =>
           other.draftId == post.draftId &&
           other.eventId != post.eventId &&
-          (other.isPending || other.status == ScheduledPostStatus.failed),
+          other.status.holdsDraft,
     );
-    if (!stillHeld) {
-      await _draftService.updatePublishStatus(
-        draftId: post.draftId,
-        status: PublishStatus.draft,
+    if (!stillHeld) await _returnToDrafts(post.draftId);
+  }
+
+  /// Hands back the drafts that are still marked scheduled but lost their
+  /// post. Without one, a scheduled draft is on no screen.
+  Future<void> _restoreDraftsWithoutPost(ScheduledPostSyncResult sync) async {
+    for (final draftId in await _repository.draftIdsWithoutPost(sync)) {
+      if (_stop) return;
+      await _returnToDrafts(draftId);
+      Log.info(
+        'Draft $draftId lost its scheduled post and is a normal draft again',
+        name: _logName,
+        category: LogCategory.video,
       );
-      // Withdrawn means the creator no longer wants that time. Leaving it on
-      // the draft pre-fills Post details with the schedule they just undid.
-      await _draftService.updateScheduledAt(draftId: post.draftId);
     }
+  }
+
+  Future<void> _returnToDrafts(String draftId) async {
+    // The time went with the post. Leaving it on the draft pre-fills Post
+    // details with a schedule that no longer exists. It goes first because
+    // nothing clears it once the draft is a normal one again.
+    await _draftService.updateScheduledAt(draftId: draftId);
+    await _draftService.updatePublishStatus(
+      draftId: draftId,
+      status: PublishStatus.draft,
+    );
   }
 
   Future<void> _sendCollaboratorInvites(Event event) async {
