@@ -3309,25 +3309,31 @@ class VideoRecorderBloc
         isSwitchingCamera: true,
       ),
     );
-    final applied = await _saveRecordingChoice(
-      frontCameraMirrorPrefsKey,
-      enabled: event.enabled,
-      apply: (camera) =>
-          camera.setMirrorFrontCameraOutput(enabled: event.enabled),
-    );
-    // No full re-sync: the lens, its zoom and its flash stay as they were.
-    emit(
-      state.copyWith(
-        isFrontCameraMirrored: applied ? event.enabled : !event.enabled,
-        isSwitchingCamera: false,
-        // The preview turns the picture the other way from here on.
-        cameraRebuildCount: state.cameraRebuildCount + 1,
-        // A mirrored front camera can record fewer of them.
-        slowMotionFrameRates: _offeredSlowMotionFrameRates,
-        slowMotionFrameRate: _slowMotion?.slowMotionFrameRate,
-        clearSlowMotionFrameRate: _slowMotion?.slowMotionFrameRate == null,
-      ),
-    );
+    var applied = false;
+    try {
+      applied = await _saveRecordingChoice(
+        frontCameraMirrorPrefsKey,
+        enabled: event.enabled,
+        apply: (camera) =>
+            camera.setMirrorFrontCameraOutput(enabled: event.enabled),
+      );
+    } finally {
+      // No full re-sync: the lens, its zoom and its flash stay as they were.
+      if (!emit.isDone) {
+        emit(
+          state.copyWith(
+            isFrontCameraMirrored: applied ? event.enabled : !event.enabled,
+            isSwitchingCamera: false,
+            // The preview turns the picture the other way from here on.
+            cameraRebuildCount: state.cameraRebuildCount + 1,
+            // A mirrored front camera can record fewer of them.
+            slowMotionFrameRates: _offeredSlowMotionFrameRates,
+            slowMotionFrameRate: _slowMotion?.slowMotionFrameRate,
+            clearSlowMotionFrameRate: _slowMotion?.slowMotionFrameRate == null,
+          ),
+        );
+      }
+    }
     await _reconcileSlowMotion(emit);
   }
 

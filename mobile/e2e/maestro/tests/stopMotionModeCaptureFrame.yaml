@@ -13,7 +13,7 @@ tags:
 # emulator (which has a virtual scene camera) or on a device.
 #
 # Hold-to-record does not apply here: the record button disables long-press
-# whenever the mode captures stills, so the `HoldToRecordPreferenceService`
+# whenever the mode captures stills, so the `hold_to_record_enabled`
 # preference that captureModeRecordClip has to warn about cannot affect this
 # one either way.
 #Steps:

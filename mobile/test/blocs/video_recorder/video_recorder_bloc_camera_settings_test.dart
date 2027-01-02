@@ -905,6 +905,34 @@ void main() {
         ]);
       });
 
+      test(
+        'clears isSwitchingCamera when saving the preference throws',
+        () async {
+          when(
+            () => prefs.setBool(
+              VideoRecorderBloc.frontCameraMirrorPrefsKey,
+              true,
+            ),
+          ).thenAnswer((_) => Future<bool>.error(Exception('disk full')));
+
+          late VideoRecorderBloc bloc;
+          await runZonedGuarded(() async {
+            bloc = buildBloc(
+              const VideoRecorderBlocState(),
+              cameraService: outputCamera,
+            );
+            bloc.add(
+              const VideoRecorderFrontCameraMirrorChanged(enabled: true),
+            );
+            await pumpEventQueue();
+          }, (_, _) {});
+          addTearDown(bloc.close);
+
+          expect(bloc.state.isFrontCameraMirrored, isFalse);
+          expect(bloc.state.isSwitchingCamera, isFalse);
+        },
+      );
+
       test('a slow-motion rate the mirrored camera cannot record goes back '
           'to normal speed', () async {
         // Android drops the rate as it rebinds the mirrored front camera.

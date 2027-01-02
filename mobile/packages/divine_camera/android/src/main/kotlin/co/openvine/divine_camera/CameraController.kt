@@ -2874,6 +2874,7 @@ class CameraController(
             } catch (e: Exception) {
                 DivineCameraLog.e(TAG, "Failed to rebind for the mirroring", e)
                 mirrorFrontCameraOutput = !enabled
+                recorderNeedsReplacement = true
                 callback(null, "Failed to change mirroring: ${e.message}")
                 return
             }
@@ -2887,15 +2888,39 @@ class CameraController(
             callback(getCameraState(), null)
             return
         }
-        rebindKeepingZoom { state, error ->
+        // switchCamera disables the screen flash first; keep a lit front torch
+        // on across this rebind since the recorder keeps flashMode as torch.
+        val restoreScreenFlash = isTorchEnabled &&
+            currentLens == CameraSelector.LENS_FACING_FRONT
+        rebindKeepingZoom(
+            onBound = {
+                if (restoreScreenFlash &&
+                    isTorchEnabled &&
+                    currentLens == CameraSelector.LENS_FACING_FRONT
+                ) {
+                    enableScreenFlash()
+                }
+            }
+        ) { state, error ->
             // Dart keeps the old choice on an error, so this side must too.
-            if (error != null) mirrorFrontCameraOutput = !enabled
+            if (error != null) {
+                mirrorFrontCameraOutput = !enabled
+                if (restoreScreenFlash &&
+                    isTorchEnabled &&
+                    currentLens == CameraSelector.LENS_FACING_FRONT
+                ) {
+                    enableScreenFlash()
+                }
+            }
             callback(state, error)
         }
     }
 
     /** Binds the current lens again like a stabilization change, keeping the zoom. */
-    private fun rebindKeepingZoom(callback: (Map<String, Any?>?, String?) -> Unit) {
+    private fun rebindKeepingZoom(
+        onBound: (() -> Unit)? = null,
+        callback: (Map<String, Any?>?, String?) -> Unit
+    ) {
         val zoomToRestore =
             if (autoLensSwitchEnabled) virtualCurrentZoom else currentZoom
         switchCamera(
@@ -2904,6 +2929,7 @@ class CameraController(
                 if (zoomToRestore != 1.0f) {
                     setZoomLevel(zoomToRestore)
                 }
+                onBound?.invoke()
             },
             callback = callback
         )
@@ -4172,7 +4198,7 @@ class CameraController(
             return
         }
 
-        rebindKeepingZoom(callback)
+        rebindKeepingZoom(callback = callback)
     }
 
     /**

@@ -244,7 +244,8 @@ class CameraController: NSObject {
                 self.prefersUnprocessedAudio = enabled
                 self.reattachIdleAudio()
             }
-            DispatchQueue.main.async { completion(true) }
+            let applied = self.prefersUnprocessedAudio == enabled
+            DispatchQueue.main.async { completion(applied) }
         }
         #else
         completion(false)
