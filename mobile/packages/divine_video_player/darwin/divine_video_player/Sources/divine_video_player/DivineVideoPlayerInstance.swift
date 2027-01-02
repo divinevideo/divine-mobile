@@ -119,6 +119,10 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     /// publishing its mix earlier would let prewarm stamp that mix onto the
     /// item still looping — and answers CANCELLED, as on Android.
     private var setClipsGeneration = 0
+    /// The load of the newest `setClips`. Cancelled when that load is dropped,
+    /// so a video the viewer swiped past stops taking bandwidth from the next
+    /// one and no longer holds this instance while a server stays silent.
+    private var setClipsLoad: Task<Void, Never>?
     /// The [setClipsGeneration] of the clip installed now. A newer load or a
     /// stop leaves it behind.
     private var installedGeneration = 0
@@ -629,6 +633,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         seriesAnalysis?.cancel()
         seriesAnalysis = nil
         setClipsGeneration += 1
+        setClipsLoad?.cancel()
         let callGeneration = setClipsGeneration
         let callSourceEpoch = (args["sourceEpoch"] as? NSNumber)?.intValue ?? sourceEpoch
         let pilotProvider = clipsRaw.compactMap { clip in
@@ -641,7 +646,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         clipLoopSource = nil
 
         // Build the player item asynchronously.
-        Task { @MainActor [weak self] in
+        setClipsLoad = Task { @MainActor [weak self] in
             guard let self else { return }
             self.diagnosticPendingLoads += 1
             defer { self.diagnosticPendingLoads -= 1 }
@@ -936,7 +941,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             [Self.avURLAssetHTTPHeaderFieldsKey: PlaybackNetworkObservation.withoutCorrelation($0)]
         }
         let asset = AVURLAsset(url: url, options: assetOptions)
-        let assetDuration = try await asset.load(.duration)
+        let assetDuration = try await Self.load(from: asset) { try await asset.load(.duration) }
 
         // soleDirectItemClip guarantees startMs == 0, so the item's timeline is
         // [0, endTime] and the reported duration is endTime itself.
@@ -1049,6 +1054,25 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 itemStart: .zero
             )
             if self.clipAudioLoop == nil { self.startClipAudioLoop() }
+        }
+    }
+
+    /// Runs [operation], which loads properties of [asset], until the task is
+    /// cancelled.
+    ///
+    /// `AVAsset.load` ignores the cancellation of its task: it waits on until
+    /// the server answers or the request times out. Ending the [loader]'s
+    /// download, or the asset's own loading without one, makes it throw.
+    private static func load<Value>(
+        from asset: AVURLAsset,
+        through loader: CachingAssetLoader? = nil,
+        _ operation: () async throws -> Value
+    ) async throws -> Value {
+        try await withTaskCancellationHandler {
+            try Task.checkCancellation()
+            return try await operation()
+        } onCancel: {
+            if let loader { loader.cancel() } else { asset.cancelLoading() }
         }
     }
 
@@ -1186,7 +1210,9 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             let assetDuration: CMTime
             let allTracks: [AVAssetTrack]
             do {
-                (assetDuration, allTracks) = try await asset.load(.duration, .tracks)
+                (assetDuration, allTracks) = try await Self.load(from: asset, through: loader) {
+                    try await asset.load(.duration, .tracks)
+                }
             } catch {
                 if let preserved = loader?.preservedHTTPFailure(for: error as NSError) {
                     throw preserved
@@ -1869,6 +1895,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         seriesAnalysis = nil
         seriesFadeOuts.removeAll()
         setClipsGeneration += 1
+        setClipsLoad?.cancel()
         playbackLifecycle.forgetResume()
         resumesSeekOnForeground = false
         invalidatePendingSeek()
@@ -3167,6 +3194,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     /// messenger's own shell-guarded paths.
     func dispose(engineTearingDown: Bool = false) {
         diagnosticDisposed = true
+        setClipsLoad?.cancel()
         seriesAnalysis?.cancel()
         playbackLifecycle.forgetResume()
         invalidatePendingSeek()
