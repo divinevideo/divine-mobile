@@ -20,7 +20,7 @@ const exploreLatestTabName = 'latest';
 const exploreNewTabName = 'new';
 
 /// Default tab name selected when no other selection applies.
-const String exploreDefaultTabName = exploreLatestTabName;
+const String exploreDefaultTabName = exploreForYouTabName;
 
 /// Internal tab name for the Classics tab.
 const exploreClassicsTabName = 'classics';
@@ -89,51 +89,32 @@ class ExploreTabsState extends Equatable {
   /// resolves, so its lookup status has a tab to render in.
   final bool reserveFeaturedSlot;
 
-  /// Ordered tab names based on current availability.
-  ///
-  /// Canonical order: `classics?`, `latest`, `new?`, `popular`,
-  /// `categories`, `for_you?`, `lists`, `series?`, `badges`, `apps?`,
-  /// `challenges?`,
-  /// with `featured?` immediately before `popular` when a tab is configured
-  /// or [reserveFeaturedSlot] holds it.
-  List<String> get tabNames {
-    final names = [
-      if (classicsAvailable) exploreClassicsTabName,
-      exploreLatestTabName,
-      if (newCreatorsAvailable) exploreNewTabName,
-      explorePopularTabName,
-      exploreCategoriesTabName,
-      if (forYouAvailable) exploreForYouTabName,
-      exploreListsTabName,
-      if (seriesAvailable) exploreSeriesTabName,
-      exploreBadgesTabName,
-      if (appsAvailable) exploreAppsTabName,
-      if (challengesAvailable) exploreChallengesTabName,
-    ];
-    if (featuredTab == null && !reserveFeaturedSlot) return names;
-    return names..insert(_featuredInsertIndex(names), exploreFeaturedTabName);
-  }
-
-  /// Slot the featured tab occupies, immediately before Popular: after New
-  /// when it is shown, otherwise after Latest.
-  ///
-  /// The server's `position` object is deliberately ignored: placement is
-  /// fixed on mobile so it cannot drift from web, and the payload carries
-  /// per-platform anchors that need not name a tab this client has. Resolved
-  /// by name rather than a literal index because Classics and New are
-  /// optional and shift everything below them.
-  static int _featuredInsertIndex(List<String> names) =>
-      names.indexOf(explorePopularTabName);
+  /// The bar and its pages use the same order. Keep the featured slot
+  /// between Popular and Latest even while a campaign link is resolving.
+  /// Placement is fixed on mobile regardless of the server's position hint.
+  List<String> get tabNames => [
+    if (classicsAvailable) exploreClassicsTabName,
+    if (forYouAvailable) exploreForYouTabName,
+    explorePopularTabName,
+    if (featuredTab != null || reserveFeaturedSlot) exploreFeaturedTabName,
+    exploreLatestTabName,
+    exploreCategoriesTabName,
+    exploreListsTabName,
+    if (seriesAvailable) exploreSeriesTabName,
+    exploreBadgesTabName,
+    if (newCreatorsAvailable) exploreNewTabName,
+    if (appsAvailable) exploreAppsTabName,
+    if (challengesAvailable) exploreChallengesTabName,
+  ];
 
   /// Number of visible tabs.
   int get tabCount => tabNames.length;
 
-  /// Resolves a tab [name] to its index, falling back to the default tab.
+  /// Resolves a tab [name] to its index, falling back to always-available Latest.
   int indexForName(String name) {
     final index = tabNames.indexOf(name);
     if (index >= 0) return index;
-    final fallback = tabNames.indexOf(exploreDefaultTabName);
-    return fallback >= 0 ? fallback : 0;
+    return tabNames.indexOf(exploreLatestTabName);
   }
 
   /// Resolves a tab [index] to its name, falling back to `popular`.

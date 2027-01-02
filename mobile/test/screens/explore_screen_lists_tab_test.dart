@@ -12,8 +12,8 @@ void main() {
       const state = ExploreTabsState();
 
       expect(state.tabNames, const [
-        exploreDefaultTabName,
         explorePopularTabName,
+        exploreLatestTabName,
         exploreCategoriesTabName,
         exploreListsTabName,
         exploreBadgesTabName,
@@ -21,7 +21,11 @@ void main() {
     });
 
     test('Tab name provider supports stable Explore tab identities', () {
-      final container = ProviderContainer();
+      final container = ProviderContainer(
+        overrides: [
+          exploreTabPreferenceProvider.overrideWithValue(null),
+        ],
+      );
       addTearDown(container.dispose);
 
       // Test representative tab identities without depending on tab order.
@@ -30,7 +34,7 @@ void main() {
       expect(
         container.read(exploreTabNameProvider),
         exploreDefaultTabName,
-        reason: 'New tab persists by name',
+        reason: 'For You tab persists by name',
       );
 
       container.read(exploreTabNameProvider.notifier).state =

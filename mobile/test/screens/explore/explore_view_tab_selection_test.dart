@@ -39,11 +39,14 @@ import 'package:openvine/router/routes/shell.dart';
 import 'package:openvine/screens/explore/explore_screen.dart';
 import 'package:openvine/screens/explore/explore_view.dart';
 import 'package:openvine/screens/explore/tabs/explore_lists_tab.dart';
+import 'package:openvine/services/classics_warmup.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/notification_helpers.dart';
 import 'package:openvine/services/video_event_service.dart';
+import 'package:openvine/state/video_feed_state.dart';
 import 'package:openvine/widgets/screen_frame_trace_scope.dart';
 import 'package:people_lists_repository/people_lists_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/people_lists_scope.dart';
 import '../../helpers/test_provider_overrides.dart';
@@ -51,6 +54,12 @@ import '../../helpers/test_provider_overrides.dart';
 class _MockVideoEventService extends Mock implements VideoEventService {
   @override
   Stream<void> get deletionTombstonesChanged => const Stream<void>.empty();
+}
+
+class _EmptyForYouFeed extends ForYouFeed {
+  @override
+  Future<VideoFeedState> build() async =>
+      const VideoFeedState(videos: [], hasMoreContent: false);
 }
 
 class _FakeAppForeground extends AppForeground {
@@ -268,6 +277,9 @@ void main() {
     String? requiredFeaturedFeedId,
     GoRouter? router,
     bool classicsAvailable = false,
+    bool forYouAvailable = false,
+    SharedPreferences? preferences,
+    String? viewer,
     bool funnelcakeAvailable = false,
     AppEnvironment environment = AppEnvironment.production,
     BuildConfiguration? buildConfiguration,
@@ -278,6 +290,10 @@ void main() {
   }) async {
     await tester.pumpWidget(
       testProviderScope(
+        mockSharedPreferences: preferences,
+        mockAuthService: viewer == null
+            ? null
+            : createMockAuthService(currentPublicKeyHex: viewer),
         additionalOverrides: [
           appForegroundProvider.overrideWith(_FakeAppForeground.new),
           videoEventServiceProvider.overrideWithValue(videoEventService),
@@ -287,7 +303,8 @@ void main() {
           classicVinesAvailableProvider.overrideWith(
             (ref) async => classicsAvailable,
           ),
-          forYouAvailableProvider.overrideWithValue(false),
+          forYouAvailableProvider.overrideWithValue(forYouAvailable),
+          forYouFeedProvider.overrideWith(_EmptyForYouFeed.new),
           curatedListsStateProvider.overrideWith(
             () => _FakeCuratedListsState(_stubbedListService()),
           ),
@@ -406,6 +423,78 @@ void main() {
         expect(entry.height, greaterThanOrEqualTo(48));
         expect(tester.widget<DivineButton>(entryFinder).onPressed, isNotNull);
         expect(tester.takeException(), isNull);
+      },
+    );
+  });
+
+  group('Explore opening tab', () {
+    final viewer = 'a' * 64;
+    late SharedPreferences prefs;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      prefs = await SharedPreferences.getInstance();
+    });
+
+    Future<void> open(
+      WidgetTester tester, {
+      String? link,
+      String? account,
+    }) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pumpExplore(
+        tester,
+        repository: _StagedFeaturedTabsRepository(),
+        classicsAvailable: true,
+        forYouAvailable: true,
+        preferences: prefs,
+        viewer: account ?? viewer,
+        initialTabName: link,
+      );
+    }
+
+    testWidgets(
+      'waits for Classics during warmup and never saves an automatic default',
+      (tester) async {
+        await ClassicsWarmup.enroll(prefs, viewer);
+        await open(tester);
+        expect(selectedTabName(tester), exploreClassicsTabName);
+        expect(ClassicsWarmup.activeViews(prefs, viewer), isEmpty);
+
+        final warmup = ClassicsWarmup(prefs, viewer);
+        for (var i = 0; i < 100; i++) {
+          await warmup.recordView('video-$i');
+        }
+        await warmup.close();
+        await open(tester);
+        expect(selectedTabName(tester), exploreForYouTabName);
+      },
+    );
+
+    testWidgets(
+      'restores an explicit choice per account across launches and links',
+      (tester) async {
+        await ClassicsWarmup.enroll(prefs, viewer);
+        await open(tester);
+        await tester.tap(find.text(_l10n.exploreTabCategories));
+        await tester.pumpAndSettle();
+        await open(tester, link: explorePopularTabName);
+        expect(selectedTabName(tester), explorePopularTabName);
+        await open(tester);
+        expect(selectedTabName(tester), exploreCategoriesTabName);
+        await open(tester, account: 'b' * 64);
+        expect(selectedTabName(tester), exploreForYouTabName);
+      },
+    );
+
+    testWidgets(
+      'an explicit tap on the active Classics tab survives a restart',
+      (tester) async {
+        await open(tester, link: exploreClassicsTabName);
+        await tester.tap(find.text(_l10n.exploreTabClassics));
+        await tester.pumpAndSettle();
+        await open(tester);
+        expect(selectedTabName(tester), exploreClassicsTabName);
       },
     );
   });
@@ -738,7 +827,7 @@ void main() {
   });
 
   group('Explore New Diviners rollout', () {
-    testWidgets('shows New Diviners after Latest on production by default', (
+    testWidgets('shows New Diviners after Badges on production by default', (
       tester,
     ) async {
       await pumpExplore(
@@ -751,9 +840,10 @@ void main() {
       final cubit = tester
           .element(find.byType(TabBar))
           .read<ExploreTabsCubit>();
-      final latestIndex = cubit.state.indexForName(exploreLatestTabName);
+      final badgesIndex = cubit.state.indexForName(exploreBadgesTabName);
       expect(selectedTabName(tester), exploreLatestTabName);
-      expect(cubit.state.nameForIndex(latestIndex + 1), exploreNewTabName);
+      expect(cubit.state.nameForIndex(badgesIndex + 1), exploreNewTabName);
+      await tester.ensureVisible(find.text(_l10n.exploreTabNewDiviners));
       await tester.tap(find.text(_l10n.exploreTabNewDiviners));
       await tester.pumpAndSettle();
       expect(selectedTabName(tester), exploreNewTabName);

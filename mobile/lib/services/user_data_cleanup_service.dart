@@ -48,6 +48,7 @@ import 'package:openvine/services/curated_lists/prefs_curated_list_store.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
 import 'package:openvine/services/dm_typing_preference_service.dart';
 import 'package:openvine/services/dm_video_blur_preference_service.dart';
+import 'package:openvine/services/explore_tab_preference.dart';
 import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
 import 'package:openvine/services/find_people_dismissal_store.dart';
 import 'package:openvine/services/language_preference_service.dart';
@@ -390,6 +391,7 @@ class UserDataCleanupService {
     BadgeClaimantRules.storagePrefix,
     ClassicsWarmup.storagePrefix,
     CreationPromptStore.storagePrefix,
+    ExploreTabPreference.storagePrefix,
     FindPeopleDismissalStore.storagePrefix,
     ForYouCreatorPreferences.storagePrefix,
     SeriesStartNudgeStore.storagePrefix,
@@ -585,6 +587,7 @@ class UserDataCleanupService {
     }
     await remove(ClassicsWarmup.storageKey(userPubkey));
     await remove(CreationPromptStore.storageKey(userPubkey));
+    await remove(ExploreTabPreference.storageKey(userPubkey));
     await remove(
       SharedPreferencesHashtagSubscriptionStore.storageKey(userPubkey),
     );
@@ -929,6 +932,7 @@ class UserDataCleanupService {
     if ((deleteUserData || forgetAccount) && userPubkey != null) {
       await remove(ClassicsWarmup.storageKey(userPubkey));
       await remove(CreationPromptStore.storageKey(userPubkey));
+      await remove(ExploreTabPreference.storageKey(userPubkey));
     }
     if (deleteUserData && userPubkey != null && userPubkey.isNotEmpty) {
       for (final key in ContentBlocklistRepository.localAccountKeys(

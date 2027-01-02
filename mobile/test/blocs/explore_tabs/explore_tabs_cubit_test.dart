@@ -52,8 +52,8 @@ void main() {
       expect(cubit.state.appsAvailable, isFalse);
       expect(cubit.state.newCreatorsAvailable, isFalse);
       expect(cubit.state.tabNames, const [
-        'latest',
         'popular',
+        'latest',
         'categories',
         'lists',
         'badges',
@@ -76,13 +76,13 @@ void main() {
           'tabNames',
           const [
             'classics',
-            'latest',
-            'new',
-            'popular',
-            'categories',
             'for_you',
+            'popular',
+            'latest',
+            'categories',
             'lists',
             'badges',
+            'new',
             'apps',
           ],
         ),
@@ -103,8 +103,8 @@ void main() {
         isA<ExploreTabsState>()
             .having((s) => s.seriesAvailable, 'seriesAvailable', isTrue)
             .having((s) => s.tabNames, 'tabNames', const [
-              'latest',
               'popular',
+              'latest',
               'categories',
               'lists',
               exploreSeriesTabName,
@@ -128,31 +128,25 @@ void main() {
     group('index <-> name conversion', () {
       test('shifts indices when an earlier optional tab appears', () {
         const withoutClassics = ExploreTabsState();
-        expect(withoutClassics.indexForName('popular'), 1);
-        expect(withoutClassics.indexForName(exploreLatestTabName), 0);
-        expect(withoutClassics.indexForName(explorePopularTabName), 1);
+        expect(withoutClassics.indexForName(explorePopularTabName), 0);
+        expect(withoutClassics.indexForName(exploreLatestTabName), 1);
 
         const withClassics = ExploreTabsState(classicsAvailable: true);
-        expect(withClassics.indexForName('classics'), 0);
-        expect(withClassics.indexForName('popular'), 2);
-        expect(withClassics.indexForName(exploreLatestTabName), 1);
-        expect(withClassics.indexForName(explorePopularTabName), 2);
+        expect(withClassics.indexForName(exploreClassicsTabName), 0);
+        expect(withClassics.indexForName(explorePopularTabName), 1);
+        expect(withClassics.indexForName(exploreLatestTabName), 2);
       });
 
-      test('places New right after Latest only when it is available', () {
+      test('adds New Diviners after Badges without moving the other feeds', () {
         const withoutNew = ExploreTabsState();
-        expect(withoutNew.tabNames, isNot(contains(exploreNewTabName)));
-        expect(withoutNew.indexForName(exploreLatestTabName), 0);
-
         const withNew = ExploreTabsState(newCreatorsAvailable: true);
-        expect(withNew.indexForName(exploreLatestTabName), 0);
-        expect(withNew.indexForName(exploreNewTabName), 1);
-        expect(withNew.indexForName(explorePopularTabName), 2);
+        expect(withoutNew.tabNames, isNot(contains(exploreNewTabName)));
+        expect(withNew.tabNames, [...withoutNew.tabNames, exploreNewTabName]);
       });
 
-      test('defaults to the Latest tab', () {
+      test('defaults to For You with Latest when unavailable', () {
         const state = ExploreTabsState(newCreatorsAvailable: true);
-        expect(exploreDefaultTabName, exploreLatestTabName);
+        expect(exploreDefaultTabName, exploreForYouTabName);
         expect(
           state.nameForIndex(state.indexForName(exploreDefaultTabName)),
           exploreLatestTabName,
@@ -170,9 +164,9 @@ void main() {
         ),
         expect: () => [
           isA<ExploreTabsState>().having(
-            (s) => s.tabNames.take(2),
-            'first tabs',
-            const ['latest', 'new'],
+            (s) => s.tabNames.last,
+            'last tab',
+            exploreNewTabName,
           ),
         ],
       );
@@ -278,9 +272,9 @@ void main() {
 
       test('completes when the tab Explore opened on shows its grid', () async {
         cubit
-          ..trackScreenLoad(initialTabName: exploreDefaultTabName)
+          ..trackScreenLoad(initialTabName: exploreLatestTabName)
           ..reportFeedTabShown(
-            exploreDefaultTabName,
+            exploreLatestTabName,
             itemCount: 30,
             hasMore: true,
           );
@@ -290,7 +284,7 @@ void main() {
         expect(
           recorder.loads.single,
           allOf(
-            containsPair(AnalyticsParam.tab, exploreDefaultTabName),
+            containsPair(AnalyticsParam.tab, exploreLatestTabName),
             containsPair(AnalyticsParam.itemCount, 30),
           ),
         );
@@ -307,8 +301,8 @@ void main() {
 
       test('reports failure when the tab shows its error', () async {
         cubit
-          ..trackScreenLoad(initialTabName: exploreDefaultTabName)
-          ..reportFeedTabFailed(exploreDefaultTabName);
+          ..trackScreenLoad(initialTabName: exploreLatestTabName)
+          ..reportFeedTabFailed(exploreLatestTabName);
         await pumpEventQueue();
 
         expect(recorder.results, [SurfaceLoadResult.failure]);
@@ -317,7 +311,7 @@ void main() {
       test('reports dismissed when the user leaves the tab first, and ignores '
           'the tab they moved to', () async {
         cubit
-          ..trackScreenLoad(initialTabName: exploreDefaultTabName)
+          ..trackScreenLoad(initialTabName: exploreLatestTabName)
           ..trackTabChange(explorePopularTabName)
           ..reportFeedTabShown(explorePopularTabName, itemCount: 12);
         await pumpEventQueue();
@@ -326,7 +320,7 @@ void main() {
       });
 
       test('reports dismissed when closed before the grid showed', () async {
-        cubit.trackScreenLoad(initialTabName: exploreDefaultTabName);
+        cubit.trackScreenLoad(initialTabName: exploreLatestTabName);
         await cubit.close();
         await pumpEventQueue();
 
@@ -336,7 +330,7 @@ void main() {
       test('does not time a tab that reports no grid', () async {
         cubit
           ..trackScreenLoad(initialTabName: exploreClassicsTabName)
-          ..reportFeedTabShown(exploreDefaultTabName, itemCount: 30);
+          ..reportFeedTabShown(exploreLatestTabName, itemCount: 30);
         await cubit.close();
         await pumpEventQueue();
 

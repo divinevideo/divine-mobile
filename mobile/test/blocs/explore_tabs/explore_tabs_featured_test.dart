@@ -17,25 +17,6 @@ FeaturedTabConfig _featured() {
   );
 }
 
-/// Asserts the featured tab sits right after the publication feeds (Latest,
-/// then New when shown) and right before Popular.
-void _expectBeforePopular(ExploreTabsState state) {
-  final names = state.tabNames;
-  final lastPublicationFeed = state.newCreatorsAvailable
-      ? exploreNewTabName
-      : exploreLatestTabName;
-  expect(
-    names.indexOf(exploreFeaturedTabName),
-    equals(names.indexOf(lastPublicationFeed) + 1),
-    reason: 'featured must sit immediately after $lastPublicationFeed',
-  );
-  expect(
-    names.indexOf(exploreFeaturedTabName) + 1,
-    equals(names.indexOf(explorePopularTabName)),
-    reason: 'featured must sit immediately before Popular',
-  );
-}
-
 void main() {
   group('ExploreTabsState featured tab', () {
     test('omits the tab entirely when none is configured', () {
@@ -44,38 +25,49 @@ void main() {
       expect(state.tabNames, isNot(contains(exploreFeaturedTabName)));
     });
 
-    test('sits between Latest and Popular', () {
-      _expectBeforePopular(ExploreTabsState(featuredTab: _featured()));
+    test('puts Featured between Popular and Latest with no optional feeds', () {
+      final state = ExploreTabsState(featuredTab: _featured());
+      expect(state.tabNames.take(3), ['popular', 'featured', 'latest']);
     });
 
-    test('sits between Latest and Popular when Classics is hidden', () {
-      // Classics is optional, so the slot cannot be a literal index: without
-      // it every tab shifts up one and a hard-coded 2 lands on Popular.
-      _expectBeforePopular(
-        ExploreTabsState(featuredTab: _featured()),
+    test('a reserved campaign slot holds its position when it resolves', () {
+      const state = ExploreTabsState(
+        forYouAvailable: true,
+        reserveFeaturedSlot: true,
       );
-      expect(
-        ExploreTabsState(featuredTab: _featured()).tabNames.first,
-        equals(exploreLatestTabName),
-      );
+      expect(state.tabNames.take(4), [
+        'for_you',
+        'popular',
+        'featured',
+        'latest',
+      ]);
+      expect(state.copyWith(featuredTab: _featured()).tabNames, state.tabNames);
     });
 
-    test('sits between New and Popular when New is shown', () {
-      _expectBeforePopular(
-        ExploreTabsState(newCreatorsAvailable: true, featuredTab: _featured()),
+    test('orders discovery feeds first with all optional tabs enabled', () {
+      final state = ExploreTabsState(
+        classicsAvailable: true,
+        newCreatorsAvailable: true,
+        forYouAvailable: true,
+        appsAvailable: true,
+        seriesAvailable: true,
+        challengesAvailable: true,
+        featuredTab: _featured(),
       );
-    });
-
-    test('sits between New and Popular when every optional tab is on', () {
-      _expectBeforePopular(
-        ExploreTabsState(
-          classicsAvailable: true,
-          newCreatorsAvailable: true,
-          forYouAvailable: true,
-          appsAvailable: true,
-          featuredTab: _featured(),
-        ),
-      );
+      expect(state.tabNames, [
+        'classics',
+        'for_you',
+        'popular',
+        'featured',
+        'latest',
+        'categories',
+        'lists',
+        'series',
+        'badges',
+        'new',
+        'apps',
+        'challenges',
+      ]);
     });
 
     test('counts the featured tab in the controller length', () {

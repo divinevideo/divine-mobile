@@ -115,7 +115,9 @@ class _ExploreViewState extends ConsumerState<ExploreView>
   void initState() {
     super.initState();
 
-    _pendingInitialTabName = widget.initialTabName;
+    // A remembered tab or the warmup default can also arrive asynchronously.
+    _pendingInitialTabName =
+        widget.initialTabName ?? ref.read(exploreTabNameProvider);
 
     // Only a slug the compiled tab names did not claim can be the featured
     // one; anything else was already resolved into initialTabName.
@@ -157,7 +159,7 @@ class _ExploreViewState extends ConsumerState<ExploreView>
     _tabs.trackScreenLoad(
       initialTabName: _pendingFeaturedSlug != null
           ? null
-          : _pendingInitialTabName ?? ref.read(exploreTabNameProvider),
+          : _pendingInitialTabName,
     );
 
     // Load top hashtags for trending navigation
@@ -240,17 +242,23 @@ class _ExploreViewState extends ConsumerState<ExploreView>
     // Reached by a tap and by a swipe across TabBarView, but not by the
     // programmatic resyncs — those install a fresh controller, which does not
     // notify. So this is the point where a choice is known to be the user's.
-    _spendLaunchIntent();
-
-    final index = tabController.index;
-    final tabName = _tabsState.nameForIndex(index);
-
-    // Persist the selected tab by stable name because optional tabs can shift
-    // raw indices while Explore is alive.
-    ref.read(exploreTabNameProvider.notifier).state = tabName;
-
-    // Track tab change
+    final tabName = _tabsState.nameForIndex(tabController.index);
+    _rememberSelection(tabName);
     _tabs.trackTabChange(tabName);
+  }
+
+  void _rememberSelection(String tabName) {
+    _spendLaunchIntent();
+    ref.read(exploreTabNameProvider.notifier).state = tabName;
+    final preference = ref.read(exploreTabPreferenceProvider);
+    if (preference != null) {
+      runDetached(
+        preference.select(tabName),
+        'remember Explore tab',
+        logName: 'ExploreView',
+        category: LogCategory.storage,
+      );
+    }
   }
 
   @override
@@ -305,10 +313,11 @@ class _ExploreViewState extends ConsumerState<ExploreView>
       final shouldConsumePendingFeaturedSlug =
           _pendingFeaturedSlug != null && featuredTab != null;
       final resolvedFeaturedSlug = _resolvePendingFeaturedSlug(featuredTab);
+      if (resolvedFeaturedSlug != null) {
+        _pendingInitialTabName = resolvedFeaturedSlug;
+      }
       syncTabController(
-        index: _indexForTabName(
-          previousTabName: resolvedFeaturedSlug ?? previousTabName,
-        ),
+        index: _indexForTabName(previousTabName: previousTabName),
       );
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -366,7 +375,7 @@ class _ExploreViewState extends ConsumerState<ExploreView>
   void _onTabTap(int index) {
     // Covers tapping the already-active tab, which changes no index and so
     // never reaches onTabChanged.
-    _spendLaunchIntent();
+    _rememberSelection(_tabsState.nameForIndex(index));
   }
 
   Widget _buildContent() {

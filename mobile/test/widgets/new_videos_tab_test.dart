@@ -617,7 +617,7 @@ void main() {
             sink: const NoOpAnalyticsEventSink(),
           ),
           loadTelemetry: recorder.telemetry(AnalyticsSurface.explore),
-        )..trackScreenLoad(initialTabName: exploreDefaultTabName);
+        )..trackScreenLoad(initialTabName: exploreLatestTabName);
         addTearDown(exploreTabs.close);
       });
 
