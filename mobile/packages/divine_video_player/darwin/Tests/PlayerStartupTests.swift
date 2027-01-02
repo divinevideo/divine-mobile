@@ -3,6 +3,7 @@ import CoreMedia
 import CoreVideo
 @preconcurrency import FlutterMacOS
 import Foundation
+import Network
 
 @main
 enum PlayerStartupTests {
@@ -22,6 +23,7 @@ enum PlayerStartupTests {
             await prerollsEveryLoadExceptALoopingFeedClip(mp4: mp4)
             await resetForReusePreservesPlayerAndUpdatesSourceEpoch(mp4: mp4)
             await truncatedLoopingMP4ReportsErrorInsteadOfFreezing(validMP4: mp4)
+            await droppedLoadsStopWaitingForTheServer(mp4: mp4)
             // exit(0) would skip a defer.
             try? FileManager.default.removeItem(at: mp4)
             print("Player startup tests passed")
@@ -316,6 +318,77 @@ enum PlayerStartupTests {
         )
     }
 
+    /// A swipe drops a player whose video may still be opening. That load has
+    /// to end there: left running, it takes bandwidth from the video the viewer
+    /// stopped on, and a server that never answers keeps it for a minute.
+    @MainActor
+    static func droppedLoadsStopWaitingForTheServer(mp4: URL) async {
+        let server = SilentServer()
+        defer { server.stop() }
+        // The .mp4 loads through CachingAssetLoader, the .m3u8 straight from
+        // its asset.
+        for file in ["clip.mp4", "clip.m3u8"] {
+            for drop in ["dispose", "resetForReuse", "stop", "setClips"] {
+                let messenger = TestBinaryMessenger()
+                let instance = DivineVideoPlayerInstance(
+                    messenger: messenger,
+                    playerId: 106,
+                    debugLabel: "dropped-load-test",
+                    bufferProfile: .feed,
+                    requiresExplicitPlayback: false
+                )
+                defer { instance.dispose() }
+                let channel = "divine_video_player/player_106"
+                let path = "/\(drop)/\(file)"
+                var reply: Any?
+                Task { @MainActor in
+                    reply = await messenger.invoke(
+                        channel: channel,
+                        method: "setClips",
+                        arguments: ["clips": [[
+                            "uri": "http://127.0.0.1:\(server.port)\(path)",
+                            "trimToCommonTrackEnd": true,
+                        ]]]
+                    )
+                }
+                await wait("\(path) is requested") { server.isWaiting(for: path) }
+                precondition(instance.playbackDiagnosticState.pendingLoads == 1)
+
+                switch drop {
+                case "dispose":
+                    instance.dispose()
+                case "setClips":
+                    let next = await messenger.invoke(
+                        channel: channel, method: drop, arguments: ["clips": [["uri": mp4.path]]]
+                    )
+                    precondition(!(next is FlutterError), "the newer load failed: \(String(describing: next))")
+                default:
+                    _ = await messenger.invoke(channel: channel, method: drop, arguments: nil)
+                }
+
+                await wait("the load dropped by \(drop) is answered (\(file))") { reply != nil }
+                precondition(
+                    (reply as? FlutterError)?.code == "CANCELLED",
+                    "a load dropped by \(drop) should answer CANCELLED, got \(String(describing: reply))"
+                )
+                precondition(instance.playbackDiagnosticState.pendingLoads == 0)
+                // AVFoundation closes the connections of its own loads later.
+                if file == "clip.mp4" {
+                    await wait("the download dropped by \(drop) closes") { !server.isWaiting(for: path) }
+                }
+            }
+        }
+    }
+
+    @MainActor
+    private static func wait(_ description: String, until condition: () -> Bool) async {
+        let deadline = Date().addingTimeInterval(5)
+        while !condition() {
+            precondition(Date() < deadline, "timed out: \(description)")
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+    }
+
     static func makeFastStartTestMP4(at url: URL, durationSeconds: Int) throws {
         try? FileManager.default.removeItem(at: url)
         let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
@@ -552,6 +625,49 @@ enum PlayerStartupTests {
         writer.finishWriting { sem.signal() }
         sem.wait()
         precondition(writer.status == .completed, "writer failed: \(String(describing: writer.error))")
+    }
+}
+
+/// Accepts every request and never answers it.
+private final class SilentServer: @unchecked Sendable {
+    private(set) var port: UInt16 = 0
+    private let listener: NWListener
+    private let queue = DispatchQueue(label: "SilentServer")
+    private var waiting: [(path: String, connection: NWConnection)] = []
+
+    init() {
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        listener = try! NWListener(using: parameters)
+        let ready = DispatchSemaphore(value: 0)
+        listener.stateUpdateHandler = { if case .ready = $0 { ready.signal() } }
+        listener.newConnectionHandler = { [weak self] in self?.hold($0) }
+        listener.start(queue: queue)
+        ready.wait()
+        port = listener.port!.rawValue
+    }
+
+    func isWaiting(for path: String) -> Bool {
+        queue.sync { waiting.contains { $0.path == path } }
+    }
+
+    func stop() {
+        listener.cancel()
+        queue.sync { waiting.forEach { $0.connection.cancel() } }
+    }
+
+    private func hold(_ connection: NWConnection) {
+        connection.start(queue: queue)
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] data, _, _, _ in
+            guard let self, let data else { return }
+            let path = String(decoding: data, as: UTF8.self).split(separator: " ").dropFirst().first
+            waiting.append((String(path ?? ""), connection))
+            // Returns once the client hangs up.
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 1) { [weak self] _, _, _, _ in
+                self?.waiting.removeAll { $0.connection === connection }
+                connection.cancel()
+            }
+        }
     }
 }
 
