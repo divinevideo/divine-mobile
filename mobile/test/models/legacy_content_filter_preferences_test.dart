@@ -60,6 +60,8 @@ void main() {
         'hate-speech': ContentLabel.hate,
         'recreational-drug': ContentLabel.drugs,
         'weapon': ContentLabel.violence,
+        'weapons': ContentLabel.violence,
+        'medical': ContentLabel.other,
       }.entries) {
         final policy = LegacyContentFilterPreferences.decode(
           jsonEncode({entry.key: 'hide'}),

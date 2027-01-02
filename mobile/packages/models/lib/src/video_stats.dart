@@ -937,7 +937,10 @@ String? _normalizeModerationLabel(String value) {
     case 'recreational-drug':
       return 'drugs';
     case 'weapon':
+    case 'weapons':
       return 'violence';
+    case 'medical':
+      return genericContentWarningLabel;
   }
 
   return normalized;

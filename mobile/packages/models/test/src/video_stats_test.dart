@@ -1667,6 +1667,12 @@ void main() {
         expect(stats.moderationLabels, equals(['sexual']));
       });
 
+      test('maps the moderation service names weapons and medical', () {
+        final stats = VideoStats.fromJson(buildJson(['weapons', 'medical']));
+
+        expect(stats.moderationLabels, equals(['violence', 'content-warning']));
+      });
+
       test('drops empty strings', () {
         final stats = VideoStats.fromJson(buildJson(['', '   ', 'nudity']));
 
