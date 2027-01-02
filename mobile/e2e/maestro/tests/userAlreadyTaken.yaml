@@ -6,9 +6,10 @@ appId: co.openvine.app.staging
 #Steps:
 # 1. Tap on username and input "EXISTING_USERNAME": Validate "Username already taken" is displayed
 
-- tapOn: |-
-    Username (Optional)
-    username
+# editProfile hands over with the form scrolled down to the bio.
+- scrollUntilVisible:
+    element: Username (Optional)
+    direction: UP
+- tapOn: Username (Optional)
 - inputText: ${EXISTING_USERNAME}
-- waitForAnimationToEnd
 - runFlow: ../asserts/assertUserTaken.yaml

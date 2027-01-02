@@ -1,0 +1,18 @@
+appId: co.openvine.app.staging
+---
+#Utility: from any screen of the signed-in app, remove the account from the
+#device. The teardown for a flow that ends away from the tab shell.
+#
+# removeKeys opens Settings from the profile tab, and a fullscreen video, a
+# pushed Settings page or the profile editor does not show that tab. The
+# relaunch brings the tab shell back wherever the flow stopped.
+#
+# No clearState: it signs the account out without removing its key on iOS,
+# where the keychain survives it, so nothing would be left to remove it with.
+
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "profile_tab"
+    timeout: 30000
+- runFlow: ../tests/removeKeys.yaml

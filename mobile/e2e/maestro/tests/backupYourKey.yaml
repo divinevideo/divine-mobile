@@ -36,7 +36,7 @@ onFlowComplete:
 #Steps:
 # 1. Open Settings, then Account
 # 2. Open Key Management and verify the Nostr Keys screen
-# 3. Copy the private key and verify the confirmation
+# 3. Copy the private key, authenticate and verify the confirmation
 # 4. Overwrite the clipboard with the public key
 
 # 1. Settings -> Account
@@ -63,6 +63,20 @@ onFlowComplete:
     timeout: 30000
 - tapOn:
     id: "copy_nsec_button"
+
+# The app asks the device to authenticate before the key leaves it. An iOS
+# simulator always answers with its passcode sheet, which covers the app, and
+# accepts any code.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          notVisible:
+            id: "copy_nsec_button"
+          timeout: 15000
+      - inputText: "0000"
+      - pressKey: Enter
 - runFlow: ../asserts/assertPrivKeyCopied.yaml
 
 # 4. Not optional, so a passing run proves the overwrite happened. The hook

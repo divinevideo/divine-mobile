@@ -1,5 +1,7 @@
 appId: co.openvine.app.staging
 ---
-- assertVisible:
-    text: Username already taken
-    index: 1
+# Wait in place: the result appears under the field once the check answers, and
+# scrolling for it before then runs past it.
+- extendedWaitUntil:
+    visible: Username already taken
+    timeout: 15000
