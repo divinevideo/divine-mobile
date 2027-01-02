@@ -1,15 +1,15 @@
 // ABOUTME: Content preferences screen: language, subtitles, filters and audio.
 // ABOUTME: Composes one small Cubit per independent sub-setting.
 
+import 'dart:ui';
+
 import 'package:divine_ui/divine_ui.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/audio_sharing/audio_sharing_cubit.dart';
 import 'package:openvine/blocs/language_setting/language_setting_cubit.dart';
-import 'package:openvine/blocs/music_mode/music_mode_cubit.dart';
 import 'package:openvine/blocs/subtitle_language_setting/subtitle_language_setting_cubit.dart';
 import 'package:openvine/blocs/subtitle_language_setting/subtitle_language_setting_state.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -46,16 +46,12 @@ class ContentPreferencesScreen extends ConsumerWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 600),
             child: ListView(
-              children: [
-                const ContentLanguageSetting(),
-                const SubtitleTranslationSetting(),
-                const _ContentFiltersTile(),
-                const AccountContentLabelsTile(),
-                const _AudioSharingToggle(),
-                if (!kIsWeb &&
-                    (defaultTargetPlatform == TargetPlatform.iOS ||
-                        defaultTargetPlatform == TargetPlatform.android))
-                  const MusicModeSetting(),
+              children: const [
+                ContentLanguageSetting(),
+                SubtitleTranslationSetting(),
+                _ContentFiltersTile(),
+                AccountContentLabelsTile(),
+                _AudioSharingToggle(),
               ],
             ),
           ),
@@ -287,47 +283,6 @@ class _AudioSharingToggleTile extends StatelessWidget {
       subtitle: context.l10n.contentPreferencesAudioSharingSubtitle,
       value: isEnabled,
       onChanged: (value) => context.read<AudioSharingCubit>().setEnabled(value),
-    );
-  }
-}
-
-/// Opt-in unprocessed microphone capture.
-///
-/// iOS-only for now: it maps to the recording audio-session mode, and no
-/// other platform acts on the preference yet (#7796).
-class MusicModeSetting extends ConsumerWidget {
-  const MusicModeSetting({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final service = ref.watch(musicModePreferenceServiceProvider);
-    return BlocProvider(
-      key: ValueKey(service),
-      create: (_) => MusicModeCubit(service: service)..load(),
-      child: const _MusicModeSettingTile(),
-    );
-  }
-}
-
-class _MusicModeSettingTile extends StatelessWidget {
-  const _MusicModeSettingTile();
-
-  @override
-  Widget build(BuildContext context) {
-    final isEnabled = context.select(
-      (MusicModeCubit cubit) => cubit.state.isEnabled,
-    );
-    return SettingsSearchTarget(
-      id: SettingsSearchItem.contentPreferencesMusicMode.name,
-      child: DivineSwitchTile(
-        leadingIcon: DivineIconName.waveform,
-        title: SettingsSearchItem.contentPreferencesMusicMode.title(
-          context.l10n,
-        ),
-        subtitle: context.l10n.contentPreferencesMusicModeSubtitle,
-        value: isEnabled,
-        onChanged: (value) => context.read<MusicModeCubit>().setEnabled(value),
-      ),
     );
   }
 }

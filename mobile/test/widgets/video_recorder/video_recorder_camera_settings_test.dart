@@ -12,7 +12,9 @@ import 'package:divine_camera/divine_camera.dart'
         DivineAudioInputType,
         DivineWhiteBalanceMode;
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -21,13 +23,19 @@ import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
+import 'package:openvine/providers/permissions_providers.dart';
+import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_camera_settings.dart';
+import 'package:permissions_service/permissions_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/scroll.dart';
 
 class _MockVideoRecorderBloc
     extends MockBloc<VideoRecorderEvent, VideoRecorderBlocState>
     implements VideoRecorderBloc {}
+
+class _MockPermissionsService extends Mock implements PermissionsService {}
 
 const _previewLabel = 'Camera preview';
 
@@ -85,9 +93,12 @@ void main() {
 
   group(VideoRecorderCameraSettingsLayer, () {
     late _MockVideoRecorderBloc recorderBloc;
+    late SharedPreferences sharedPreferences;
 
-    setUp(() {
+    setUp(() async {
       recorderBloc = _MockVideoRecorderBloc();
+      SharedPreferences.setMockInitialValues({});
+      sharedPreferences = await SharedPreferences.getInstance();
     });
 
     Widget buildWidget({
@@ -121,26 +132,34 @@ void main() {
           selectedAudioInputId: selectedAudioInputId,
         ),
       );
-      return BlocProvider<VideoRecorderBloc>.value(
-        value: recorderBloc,
-        child: MaterialApp(
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: Stack(
-              fit: StackFit.expand,
-              children: [
-                // The camera preview: outside the hidden chrome, tappable.
-                Semantics(
-                  label: _previewLabel,
-                  button: true,
-                  child: const SizedBox.expand(),
-                ),
-                const HiddenWhileCameraSettingsOpen(child: Text('Record')),
-                Positioned.fill(
-                  child: VideoRecorderCameraSettingsLayer(hasSound: hasSound),
-                ),
-              ],
+      return ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+          permissionsServiceProvider.overrideWithValue(
+            _MockPermissionsService(),
+          ),
+        ],
+        child: BlocProvider<VideoRecorderBloc>.value(
+          value: recorderBloc,
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Stack(
+                fit: StackFit.expand,
+                children: [
+                  // The camera preview: outside the hidden chrome, tappable.
+                  Semantics(
+                    label: _previewLabel,
+                    button: true,
+                    child: const SizedBox.expand(),
+                  ),
+                  const HiddenWhileCameraSettingsOpen(child: Text('Record')),
+                  Positioned.fill(
+                    child: VideoRecorderCameraSettingsLayer(hasSound: hasSound),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -542,6 +561,85 @@ void main() {
         ]) {
           expect(find.text(text), findsOneWidget, reason: text);
         }
+      });
+
+      group('recording choices', () {
+        Future<void> pumpToEnd(WidgetTester tester, Widget page) async {
+          // Tall enough to build the whole list at once.
+          tester.view.physicalSize = const Size(800, 4000);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          await tester.pumpWidget(page);
+          await tester.pumpAndSettle();
+        }
+
+        testWidgets('shows all four on a phone', (tester) async {
+          await pumpToEnd(tester, buildWidget());
+
+          for (final title in [
+            l10n.contentPreferencesMusicMode,
+            l10n.generalSettingsHoldToRecord,
+            l10n.settingsMirrorFrontCamera,
+            l10n.settingsBackUpRecordings,
+          ]) {
+            expect(find.text(title), findsOneWidget, reason: title);
+          }
+        });
+
+        testWidgets('leaves hold to record and music mode out of stop '
+            'motion', (tester) async {
+          await pumpToEnd(
+            tester,
+            buildWidget(recorderMode: VideoRecorderMode.stopMotion),
+          );
+
+          expect(find.text(l10n.generalSettingsHoldToRecord), findsNothing);
+          expect(find.text(l10n.contentPreferencesMusicMode), findsNothing);
+          expect(find.text(l10n.settingsMirrorFrontCamera), findsOneWidget);
+        });
+
+        testWidgets('offers only hold to record on a Mac', (tester) async {
+          debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+          try {
+            await pumpToEnd(tester, buildWidget());
+
+            expect(find.text(l10n.generalSettingsHoldToRecord), findsOneWidget);
+            for (final title in [
+              l10n.contentPreferencesMusicMode,
+              l10n.settingsMirrorFrontCamera,
+              l10n.settingsBackUpRecordings,
+            ]) {
+              expect(find.text(title), findsNothing, reason: title);
+            }
+          } finally {
+            debugDefaultTargetPlatformOverride = null;
+          }
+        });
+
+        testWidgets('each switch asks the recorder for its choice', (
+          tester,
+        ) async {
+          await pumpToEnd(tester, buildWidget());
+
+          for (final (title, event) in [
+            (
+              l10n.contentPreferencesMusicMode,
+              const VideoRecorderMusicModeChanged(enabled: true),
+            ),
+            (
+              l10n.generalSettingsHoldToRecord,
+              const VideoRecorderHoldToRecordChanged(enabled: true),
+            ),
+            (
+              l10n.settingsMirrorFrontCamera,
+              const VideoRecorderFrontCameraMirrorChanged(enabled: true),
+            ),
+          ]) {
+            await tester.tap(find.text(title));
+            await tester.pump();
+            verify(() => recorderBloc.add(event)).called(1);
+          }
+        });
       });
 
       testWidgets('names the white balance preset in use', (tester) async {
@@ -1189,15 +1287,17 @@ void main() {
         await tester.pumpAndSettle();
         final contrast = sliderWith(SemanticIds.cameraSettingsContrastSlider);
         await scrollUntilTappable(tester, contrast, 100);
-        // The row right above the Look, so it is still built.
-        final filters = find.text(l10n.videoRecorderCameraSettingsFiltersLabel);
+        // The row right below, so it is built too.
+        final saturation = sliderWith(
+          SemanticIds.cameraSettingsSaturationSlider,
+        );
 
         final gesture = await tester.startGesture(tester.getCenter(contrast));
         await gesture.moveBy(const Offset(80, 0));
         await tester.pumpAndSettle();
 
         expect(opacityOf(tester, contrast), 1);
-        expect(opacityOf(tester, filters), 0);
+        expect(opacityOf(tester, saturation), 0);
         expect(
           appliedLooks().last.contrast,
           greaterThan(0),
@@ -1207,7 +1307,7 @@ void main() {
         await gesture.up();
         await tester.pumpAndSettle();
 
-        expect(opacityOf(tester, filters), 1);
+        expect(opacityOf(tester, saturation), 1);
       });
 
       testWidgets('dragging sharpness keeps the page in place', (

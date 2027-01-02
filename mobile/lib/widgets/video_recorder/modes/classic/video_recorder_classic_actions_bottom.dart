@@ -82,6 +82,16 @@ class VideoRecorderClassicActionsBottom extends StatelessWidget {
               type: .ghostSecondary,
               onPressed: () => showVideoRecorderGhostFrameMenu(context),
             ),
+            DivineIconButton(
+              icon: .gear,
+              semanticLabel: l10n.videoRecorderOpenCameraSettingsLabel,
+              semanticIdentifier: SemanticIds.cameraSettingsButton,
+              size: .small,
+              type: .ghostSecondary,
+              onPressed: () => context.read<VideoRecorderBloc>().add(
+                const VideoRecorderCameraSettingsOpened(),
+              ),
+            ),
           ],
         ),
       ),

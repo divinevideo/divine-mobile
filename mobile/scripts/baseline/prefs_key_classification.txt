@@ -34,7 +34,6 @@ divine_moderation_resolved_pubkey
 gallery_permission_dismissed_forever
 geo_block_status
 geo_block_timestamp
-hold_to_record_enabled
 keycast_session
 known_accounts # holds every account on the device by design; sweeping it would sign everyone out
 last_used_npub # session marker for the login screen, not account data
@@ -42,7 +41,6 @@ library_clip_grid_columns
 library_clip_sort
 log_level_preference
 minor_account_review_override
-music_mode_enabled
 nip89_client_tag_enabled
 nostr_app_directory_cache
 nostr_app_directory_etag

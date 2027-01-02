@@ -5,12 +5,12 @@ import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
-import 'package:openvine/providers/preferences_providers.dart';
 import 'package:openvine/widgets/video_recorder/modes/classic/video_recorder_classic_actions_bottom.dart';
 import 'package:openvine/widgets/video_recorder/modes/classic/video_recorder_classic_actions_top.dart';
 import 'package:openvine/widgets/video_recorder/modes/classic/video_recorder_classic_top_bar.dart';
 import 'package:openvine/widgets/video_recorder/preview/video_recorder_camera_preview.dart';
 import 'package:openvine/widgets/video_recorder/shutter_gesture_detector.dart';
+import 'package:openvine/widgets/video_recorder/video_recorder_camera_settings.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_shutter_hint.dart';
 
 class VideoRecorderClassicStack extends ConsumerWidget {
@@ -25,6 +25,7 @@ class VideoRecorderClassicStack extends ConsumerWidget {
         isCameraInitialized: b.state.isCameraInitialized,
         recorderMode: b.state.recorderMode,
         hasRecordingLimit: b.state.hasRecordingLimit,
+        isHoldToRecordEnabled: b.state.isHoldToRecordEnabled,
       ),
     );
 
@@ -40,17 +41,13 @@ class VideoRecorderClassicStack extends ConsumerWidget {
             (hasRemainingDuration || !state.hasRecordingLimit)) ||
         state.isRecording;
 
-    final startsRecordingOnPressDown = ref.watch(
-      holdToRecordPreferenceServiceProvider.select(
-        (service) => service.isHoldToRecordEnabled,
-      ),
-    );
-
     return SafeArea(
       bottom: false,
       child: Column(
         children: [
-          const VideoRecorderClassicTopBar(),
+          const HiddenWhileCameraSettingsOpen(
+            child: VideoRecorderClassicTopBar(),
+          ),
 
           Expanded(
             child: Column(
@@ -58,7 +55,9 @@ class VideoRecorderClassicStack extends ConsumerWidget {
               mainAxisAlignment: .center,
               spacing: 30,
               children: [
-                const VideoRecorderClassicActionsTop(),
+                const HiddenWhileCameraSettingsOpen(
+                  child: VideoRecorderClassicActionsTop(),
+                ),
 
                 // Camera preview (includes ghost frame)
                 Flexible(
@@ -87,7 +86,7 @@ class VideoRecorderClassicStack extends ConsumerWidget {
                             isRecording: state.isRecording,
                             behavior: .opaque,
                             startsRecordingOnPressDown:
-                                startsRecordingOnPressDown,
+                                state.isHoldToRecordEnabled,
                             onTapToggle: () =>
                                 context.read<VideoRecorderBloc>().add(
                                   const VideoRecorderRecordingToggleRequested(),
@@ -111,7 +110,9 @@ class VideoRecorderClassicStack extends ConsumerWidget {
                           alignment: .bottomCenter,
                           child: Padding(
                             padding: .only(bottom: 16),
-                            child: VideoRecorderShutterHint(),
+                            child: HiddenWhileCameraSettingsOpen(
+                              child: VideoRecorderShutterHint(),
+                            ),
                           ),
                         ),
                       ],
@@ -119,7 +120,9 @@ class VideoRecorderClassicStack extends ConsumerWidget {
                   ),
                 ),
 
-                const VideoRecorderClassicActionsBottom(),
+                const HiddenWhileCameraSettingsOpen(
+                  child: VideoRecorderClassicActionsBottom(),
+                ),
               ],
             ),
           ),

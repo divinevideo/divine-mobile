@@ -17,8 +17,9 @@ tags:
 # emulator (which has a virtual scene camera) or on a device.
 #
 # Tap-to-toggle is the default; hold-to-record is opt-in
-# (`HoldToRecordPreferenceService` defaults to false). A run against a device
-# where a previous session enabled it will hang on the first assertion.
+# (`hold_to_record_enabled` in `VideoRecorderBloc` defaults to false). A run
+# against a device where a previous session enabled it will hang on the first
+# assertion.
 #Steps:
 # 1. Tap the preview: recording starts and the top-bar chrome fades out
 # 2. Tap it again: recording stops and the session holds one clip

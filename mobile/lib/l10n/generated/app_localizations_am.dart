@@ -10523,6 +10523,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoRecorderCameraSettingsMicrophoneSection => 'ማይክሮፎን';
 
   @override
+  String get videoRecorderCameraSettingsRecordingSection => 'ቀረጻ';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneAutomatic => 'ራስ-ሰር';
 
   @override
@@ -18442,7 +18445,7 @@ class AppLocalizationsAm extends AppLocalizations {
       'ቋንቋ፣ ንዑስ ርዕሶች፣ የቪዲዮ አቀማመጥ እና ማጣሪያዎች';
 
   @override
-  String get settingsCreateShareSubtitle => 'ቀረጻ፣ ማተም እና የፈጣሪ መሣሪያዎች';
+  String get settingsCreateShareSubtitle => 'ማተም እና የፈጣሪ መሣሪያዎች';
 
   @override
   String get settingsPrivacySafetySubtitle => 'የአጠቃቀም ውሂብ፣ ሞደሬሽን እና የታገዱ መለያዎች';

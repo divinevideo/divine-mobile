@@ -477,8 +477,12 @@ final class VideoRecorderFocusPeakingChanged extends VideoRecorderEvent {
 
 /// Puts every value on the camera settings page back to its default: the
 /// picture settings to auto, the look to none and the filters off where the
-/// page shows them, the level and the low-light boost off, and the
-/// microphone back to the camera's pick.
+/// page shows them, the level and the low-light boost off, the microphone
+/// back to the camera's pick, and hold to record, music mode and mirroring
+/// off. What the page hides in the current mode keeps its value.
+///
+/// The gallery backup stays as it is: it decides where recordings are kept,
+/// and turning it off unnoticed would leave the next ones without a copy.
 final class VideoRecorderCameraSettingsReset extends VideoRecorderEvent {
   const VideoRecorderCameraSettingsReset();
 }
@@ -518,6 +522,38 @@ final class VideoRecorderAudioInputSelected extends VideoRecorderEvent {
 /// Turns the low-light boost on or off, from the camera settings page.
 final class VideoRecorderLowLightBoostChanged extends VideoRecorderEvent {
   const VideoRecorderLowLightBoostChanged({required this.enabled});
+
+  final bool enabled;
+
+  @override
+  List<Object?> get props => [enabled];
+}
+
+/// Records only while the shutter is held, or from one tap to the next.
+final class VideoRecorderHoldToRecordChanged extends VideoRecorderEvent {
+  const VideoRecorderHoldToRecordChanged({required this.enabled});
+
+  final bool enabled;
+
+  @override
+  List<Object?> get props => [enabled];
+}
+
+/// Records the microphone without the speech-tuned noise suppression, which
+/// otherwise gates a sustained instrument away as noise, or with it again.
+final class VideoRecorderMusicModeChanged extends VideoRecorderEvent {
+  const VideoRecorderMusicModeChanged({required this.enabled});
+
+  final bool enabled;
+
+  @override
+  List<Object?> get props => [enabled];
+}
+
+/// Saves what the front camera films mirrored, the way the viewfinder shows
+/// it, or the way other people see the person filming.
+final class VideoRecorderFrontCameraMirrorChanged extends VideoRecorderEvent {
+  const VideoRecorderFrontCameraMirrorChanged({required this.enabled});
 
   final bool enabled;
 

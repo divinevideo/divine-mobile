@@ -182,6 +182,23 @@ abstract class DivineCameraPlatform extends PlatformInterface {
     );
   }
 
+  /// Captures the microphone without the platform's speech-tuned processing,
+  /// or with it again. Returns whether the platform took the choice.
+  Future<bool> setPreferUnprocessedAudio({required bool enabled}) {
+    throw UnimplementedError(
+      'setPreferUnprocessedAudio() has not been implemented.',
+    );
+  }
+
+  /// Mirrors what the front camera records, or stops mirroring it.
+  ///
+  /// Returns the new camera state.
+  Future<CameraState> setMirrorFrontCameraOutput({required bool enabled}) {
+    throw UnimplementedError(
+      'setMirrorFrontCameraOutput() has not been implemented.',
+    );
+  }
+
   /// Turns slow motion on at [frameRate], or off when it is null.
   ///
   /// [frameRate] must be one of [CameraState.slowMotionFrameRates]. While on,

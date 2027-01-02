@@ -18,6 +18,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_recorder/capture_look.dart';
+import 'package:openvine/models/video_recorder/video_recorder_flash_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_state.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
@@ -35,6 +36,9 @@ class _MockLowLightCameraService extends Mock
 
 class _MockMicrophoneCameraService extends Mock
     implements CameraService, AudioInputSelection {}
+
+class _MockRecordingOutputCameraService extends Mock
+    implements CameraService, RecordingOutputControl, SlowMotionCapture {}
 
 const _builtIn = CameraAudioInput(
   id: 'builtIn',
@@ -102,6 +106,25 @@ void main() {
       readSharedPreferences: () => prefs,
       cameraService: cameraService ?? camera,
     )..emit(state);
+
+    /// An open camera that takes every recording choice and offers no slow
+    /// motion.
+    void stubOutputCamera(_MockRecordingOutputCameraService outputCamera) {
+      when(outputCamera.dispose).thenAnswer((_) async {});
+      when(() => outputCamera.isInitialized).thenReturn(true);
+      when(() => outputCamera.slowMotionFrameRates).thenReturn(const []);
+      when(() => outputCamera.slowMotionFrameRate).thenReturn(null);
+      when(
+        () => outputCamera.setPreferUnprocessedAudio(
+          enabled: any(named: 'enabled'),
+        ),
+      ).thenAnswer((_) async => true);
+      when(
+        () => outputCamera.setMirrorFrontCameraOutput(
+          enabled: any(named: 'enabled'),
+        ),
+      ).thenAnswer((_) async => true);
+    }
 
     group(VideoRecorderCameraSettingsOpened, () {
       void stubRefresh(CameraPictureCapabilities capabilities) {
@@ -171,10 +194,10 @@ void main() {
         expect(bloc.state.isCameraSettingsOpen, isTrue);
       });
 
-      test('stays closed when the camera supports no setting', () async {
+      test('stays closed in a mode that does not film', () async {
         final bloc = buildBloc(
           const VideoRecorderBlocState(
-            recorderMode: VideoRecorderMode.classic,
+            recorderMode: VideoRecorderMode.upload,
           ),
         );
         addTearDown(bloc.close);
@@ -655,6 +678,302 @@ void main() {
         // Back in capture mode, the look is as it was set.
         expect(bloc.state.pictureSettings, const CameraPictureSettings());
         expect(bloc.state.captureLook, look);
+      });
+
+      test('turns hold to record, music mode and mirroring off', () async {
+        final outputCamera = _MockRecordingOutputCameraService();
+        stubOutputCamera(outputCamera);
+        when(
+          () => outputCamera.pictureSettings,
+        ).thenReturn(const CameraPictureSettings());
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(
+            showGridLines: true,
+            isHoldToRecordEnabled: true,
+            isMusicModeEnabled: true,
+            isFrontCameraMirrored: true,
+          ),
+          cameraService: outputCamera,
+        );
+        addTearDown(bloc.close);
+        expect(bloc.state.isCameraSettingsCustomized, isTrue);
+
+        bloc.add(const VideoRecorderCameraSettingsReset());
+        await pumpEventQueue();
+
+        expect(bloc.state.isHoldToRecordEnabled, isFalse);
+        expect(bloc.state.isMusicModeEnabled, isFalse);
+        expect(bloc.state.isFrontCameraMirrored, isFalse);
+        expect(bloc.state.isCameraSettingsCustomized, isFalse);
+        for (final key in [
+          VideoRecorderBloc.holdToRecordPrefsKey,
+          VideoRecorderBloc.musicModePrefsKey,
+          VideoRecorderBloc.frontCameraMirrorPrefsKey,
+        ]) {
+          verify(() => prefs.setBool(key, false)).called(1);
+        }
+      });
+
+      test('keeps hold to record and music mode in stop motion, which does '
+          'not show them', () async {
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(
+            recorderMode: VideoRecorderMode.stopMotion,
+            showGridLines: true,
+            isHoldToRecordEnabled: true,
+            isMusicModeEnabled: true,
+          ),
+        );
+        addTearDown(bloc.close);
+        expect(bloc.state.isCameraSettingsCustomized, isFalse);
+
+        bloc.add(const VideoRecorderCameraSettingsReset());
+        await pumpEventQueue();
+
+        expect(bloc.state.isHoldToRecordEnabled, isTrue);
+        expect(bloc.state.isMusicModeEnabled, isTrue);
+      });
+    });
+
+    group(VideoRecorderHoldToRecordChanged, () {
+      test('shows and remembers the choice', () async {
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(showGridLines: true),
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderHoldToRecordChanged(enabled: true));
+        await pumpEventQueue();
+
+        expect(bloc.state.isHoldToRecordEnabled, isTrue);
+        expect(bloc.state.isCameraSettingsCustomized, isTrue);
+        verify(
+          () => prefs.setBool(VideoRecorderBloc.holdToRecordPrefsKey, true),
+        ).called(1);
+      });
+
+      test('changes nothing under a running take', () async {
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(
+            recordingState: VideoRecorderState.recording,
+          ),
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderHoldToRecordChanged(enabled: true));
+        await pumpEventQueue();
+
+        expect(bloc.state.isHoldToRecordEnabled, isFalse);
+        verifyNever(() => prefs.setBool(any(), any()));
+      });
+    });
+
+    group(VideoRecorderMusicModeChanged, () {
+      late _MockRecordingOutputCameraService outputCamera;
+
+      setUp(() {
+        outputCamera = _MockRecordingOutputCameraService();
+        stubOutputCamera(outputCamera);
+      });
+
+      test('remembers the choice and hands it to the open camera', () async {
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(showGridLines: true),
+          cameraService: outputCamera,
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderMusicModeChanged(enabled: true));
+        await pumpEventQueue();
+
+        expect(bloc.state.isMusicModeEnabled, isTrue);
+        expect(bloc.state.isCameraSettingsCustomized, isTrue);
+        verify(
+          () => prefs.setBool(VideoRecorderBloc.musicModePrefsKey, true),
+        ).called(1);
+        verify(
+          () => outputCamera.setPreferUnprocessedAudio(enabled: true),
+        ).called(1);
+      });
+
+      test('takes the choice back when the camera refuses it', () async {
+        when(
+          () => outputCamera.setPreferUnprocessedAudio(enabled: true),
+        ).thenAnswer((_) async => false);
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(),
+          cameraService: outputCamera,
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderMusicModeChanged(enabled: true));
+        await pumpEventQueue();
+
+        expect(bloc.state.isMusicModeEnabled, isFalse);
+        verifyInOrder([
+          () => prefs.setBool(VideoRecorderBloc.musicModePrefsKey, true),
+          () => prefs.setBool(VideoRecorderBloc.musicModePrefsKey, false),
+        ]);
+      });
+
+      test('only remembers the choice while the camera is closed', () async {
+        when(() => outputCamera.isInitialized).thenReturn(false);
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(),
+          cameraService: outputCamera,
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderMusicModeChanged(enabled: true));
+        await pumpEventQueue();
+
+        expect(bloc.state.isMusicModeEnabled, isTrue);
+        verify(
+          () => prefs.setBool(VideoRecorderBloc.musicModePrefsKey, true),
+        ).called(1);
+        verifyNever(
+          () => outputCamera.setPreferUnprocessedAudio(
+            enabled: any(named: 'enabled'),
+          ),
+        );
+      });
+    });
+
+    group(VideoRecorderFrontCameraMirrorChanged, () {
+      late _MockRecordingOutputCameraService outputCamera;
+
+      setUp(() {
+        outputCamera = _MockRecordingOutputCameraService();
+        stubOutputCamera(outputCamera);
+      });
+
+      test('mirrors the open camera and keeps zoom and flash', () async {
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(
+            zoomLevel: 2,
+            flashMode: DivineFlashMode.auto,
+            cameraRebuildCount: 3,
+            isCameraSettingsOpen: true,
+          ),
+          cameraService: outputCamera,
+        );
+        addTearDown(bloc.close);
+        final switching = <bool>[];
+        final subscription = bloc.stream.listen(
+          (state) => switching.add(state.isSwitchingCamera),
+        );
+        addTearDown(subscription.cancel);
+
+        bloc.add(const VideoRecorderFrontCameraMirrorChanged(enabled: true));
+        await pumpEventQueue();
+
+        expect(switching, equals([true, false]));
+        expect(bloc.state.isFrontCameraMirrored, isTrue);
+        expect(bloc.state.cameraRebuildCount, 4);
+        expect(bloc.state.zoomLevel, 2);
+        expect(bloc.state.flashMode, DivineFlashMode.auto);
+        expect(bloc.state.isCameraSettingsOpen, isTrue);
+        verify(
+          () =>
+              prefs.setBool(VideoRecorderBloc.frontCameraMirrorPrefsKey, true),
+        ).called(1);
+        verify(
+          () => outputCamera.setMirrorFrontCameraOutput(enabled: true),
+        ).called(1);
+      });
+
+      test('takes the choice back when the camera refuses it', () async {
+        when(
+          () => outputCamera.setMirrorFrontCameraOutput(enabled: true),
+        ).thenAnswer((_) async => false);
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(),
+          cameraService: outputCamera,
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderFrontCameraMirrorChanged(enabled: true));
+        await pumpEventQueue();
+
+        expect(bloc.state.isFrontCameraMirrored, isFalse);
+        expect(bloc.state.isSwitchingCamera, isFalse);
+        verifyInOrder([
+          () =>
+              prefs.setBool(VideoRecorderBloc.frontCameraMirrorPrefsKey, true),
+          () =>
+              prefs.setBool(VideoRecorderBloc.frontCameraMirrorPrefsKey, false),
+        ]);
+      });
+
+      test(
+        'clears isSwitchingCamera when saving the preference throws',
+        () async {
+          when(
+            () => prefs.setBool(
+              VideoRecorderBloc.frontCameraMirrorPrefsKey,
+              true,
+            ),
+          ).thenAnswer((_) => Future<bool>.error(Exception('disk full')));
+
+          late VideoRecorderBloc bloc;
+          await runZonedGuarded(() async {
+            bloc = buildBloc(
+              const VideoRecorderBlocState(),
+              cameraService: outputCamera,
+            );
+            bloc.add(
+              const VideoRecorderFrontCameraMirrorChanged(enabled: true),
+            );
+            await pumpEventQueue();
+          }, (_, _) {});
+          addTearDown(bloc.close);
+
+          expect(bloc.state.isFrontCameraMirrored, isFalse);
+          expect(bloc.state.isSwitchingCamera, isFalse);
+        },
+      );
+
+      test('a slow-motion rate the mirrored camera cannot record goes back '
+          'to normal speed', () async {
+        // Android drops the rate as it rebinds the mirrored front camera.
+        when(
+          () => outputCamera.slowMotionFrameRates,
+        ).thenReturn(const [60]);
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(
+            slowMotionFrameRates: [60, 240],
+            slowMotionFrameRate: 240,
+            chosenSlowMotionFrameRate: 240,
+          ),
+          cameraService: outputCamera,
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderFrontCameraMirrorChanged(enabled: true));
+        await pumpEventQueue();
+
+        expect(bloc.state.slowMotionFrameRates, const [60]);
+        expect(bloc.state.slowMotionFrameRate, isNull);
+      });
+
+      test('changes nothing under a running take', () async {
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(
+            recordingState: VideoRecorderState.recording,
+          ),
+          cameraService: outputCamera,
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderFrontCameraMirrorChanged(enabled: true));
+        await pumpEventQueue();
+
+        expect(bloc.state.isFrontCameraMirrored, isFalse);
+        verifyNever(
+          () => outputCamera.setMirrorFrontCameraOutput(
+            enabled: any(named: 'enabled'),
+          ),
+        );
       });
     });
 
@@ -1194,6 +1513,9 @@ void main() {
                 pictureSettings: _locked,
                 pictureCapabilities: _capabilities,
                 isCameraSettingsOpen: true,
+                isHoldToRecordEnabled: true,
+                isMusicModeEnabled: true,
+                isFrontCameraMirrored: true,
               ),
             );
         addTearDown(bloc.close);
@@ -1203,6 +1525,9 @@ void main() {
 
         expect(bloc.state.pictureSettings, const CameraPictureSettings());
         expect(bloc.state.isCameraSettingsOpen, isTrue);
+        expect(bloc.state.isHoldToRecordEnabled, isTrue);
+        expect(bloc.state.isMusicModeEnabled, isTrue);
+        expect(bloc.state.isFrontCameraMirrored, isTrue);
       });
     });
   });

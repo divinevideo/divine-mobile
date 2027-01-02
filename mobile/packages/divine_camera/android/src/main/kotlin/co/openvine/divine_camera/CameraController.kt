@@ -2812,18 +2812,127 @@ class CameraController(
             name = "DivineCamera.Audio"
         )
         updateBluetoothScoLink()
+        rebuildRecorderForAudio("the microphone changed")
+        return true
+    }
+
+    /**
+     * Captures the microphone without the platform's speech-tuned processing,
+     * or with it again. Like a microphone change, it rebuilds the recorder.
+     */
+    fun setPreferUnprocessedAudio(enabled: Boolean) {
+        if (enabled == prefersUnprocessedAudio) return
+        prefersUnprocessedAudio = enabled
+        rebuildRecorderForAudio("the audio processing changed")
+    }
+
+    /**
+     * Rebuilds the recorder so it resolves its audio source again, now or,
+     * while a take runs, before the next one.
+     */
+    private fun rebuildRecorderForAudio(reason: String) {
         val provider = cameraProvider
         if (isRecording || recording != null || provider == null || camera == null) {
             recorderNeedsReplacement = true
-            return true
+            return
         }
         try {
-            replaceRecorder(provider, reason = "the microphone changed")
+            replaceRecorder(provider, reason)
         } catch (e: Exception) {
-            DivineCameraLog.e(TAG, "Failed to rebuild the recorder for the microphone", e)
+            DivineCameraLog.e(TAG, "Failed to rebuild the recorder: $reason", e)
             recorderNeedsReplacement = true
         }
-        return true
+    }
+
+    /**
+     * Mirrors what the front camera records, or stops mirroring it. CameraX
+     * fixes the mirroring when it builds a video capture, so a bound front
+     * camera is rebound. Completes once it delivers frames again.
+     */
+    fun setMirrorFrontCameraOutput(
+        enabled: Boolean,
+        callback: (Map<String, Any?>?, String?) -> Unit
+    ) {
+        if (enabled == mirrorFrontCameraOutput) {
+            callback(getCameraState(), null)
+            return
+        }
+        if (isRecording || recording != null) {
+            callback(null, "Cannot change mirroring while recording")
+            return
+        }
+        mirrorFrontCameraOutput = enabled
+        DivineCameraLog.info(
+            "Front camera mirroring ${if (enabled) "on" else "off"}",
+            name = "DivineCamera.Recording"
+        )
+        val provider = cameraProvider
+        if (isDualCameraEnabled && provider != null) {
+            // One of the two is the front camera, whichever one leads.
+            try {
+                replaceRecorder(provider, reason = "the mirroring changed")
+            } catch (e: Exception) {
+                DivineCameraLog.e(TAG, "Failed to rebind for the mirroring", e)
+                mirrorFrontCameraOutput = !enabled
+                recorderNeedsReplacement = true
+                callback(null, "Failed to change mirroring: ${e.message}")
+                return
+            }
+            completeOnSettledFrames(callback)
+            return
+        }
+        // Not bound yet, or the back camera runs: the next bind applies it.
+        if (camera == null || isAutoSwitching ||
+            currentLens != CameraSelector.LENS_FACING_FRONT
+        ) {
+            callback(getCameraState(), null)
+            return
+        }
+        // switchCamera disables the screen flash first; keep a lit front torch
+        // on across this rebind since the recorder keeps flashMode as torch.
+        val restoreScreenFlash = isTorchEnabled &&
+            currentLens == CameraSelector.LENS_FACING_FRONT
+        rebindKeepingZoom(
+            onBound = {
+                if (restoreScreenFlash &&
+                    isTorchEnabled &&
+                    currentLens == CameraSelector.LENS_FACING_FRONT
+                ) {
+                    enableScreenFlash()
+                }
+            }
+        ) { state, error ->
+            // Dart keeps the old choice on an error, so this side must too.
+            if (error != null) {
+                mirrorFrontCameraOutput = !enabled
+                if (restoreScreenFlash &&
+                    isTorchEnabled &&
+                    currentLens == CameraSelector.LENS_FACING_FRONT
+                ) {
+                    enableScreenFlash()
+                }
+            }
+            callback(state, error)
+        }
+    }
+
+    /** Binds the current lens again like a stabilization change, keeping the zoom. */
+    private fun rebindKeepingZoom(
+        onBound: (() -> Unit)? = null,
+        callback: (Map<String, Any?>?, String?) -> Unit
+    ) {
+        val zoomToRestore =
+            if (autoLensSwitchEnabled) virtualCurrentZoom else currentZoom
+        switchCamera(
+            currentLensType,
+            onBound = {
+                if (zoomToRestore != 1.0f) {
+                    setZoomLevel(zoomToRestore)
+                }
+                onBound?.invoke()
+            },
+            callback = callback
+        )
     }
 
     /**
@@ -3907,20 +4016,12 @@ class CameraController(
         selector: CameraSelector
     ): List<Int> {
         val (info, id) = slowMotionCameraId(provider, selector) ?: return emptyList()
-        slowMotionFrameRatesByCamera[id]?.let { return it }
+        if (id in slowMotionFrameRatesByCamera) return offeredSlowMotionFrameRates(info, id)
         val unboundPreview = preview ?: return emptyList()
         val unboundCapture = videoCapture ?: return emptyList()
         val cameraXRates = SlowMotion.supportedFrameRates(info, unboundPreview, unboundCapture)
-        // The Camera2 path cannot mirror, so a mirrored front camera keeps
-        // to what CameraX records.
-        val mirrors = mirrorFrontCameraOutput &&
-            info.lensFacing == CameraSelector.LENS_FACING_FRONT
-        val highSpeedConfigs = if (mirrors) {
-            emptyMap()
-        } else {
-            HighSpeedCamera.configs(context, id, highSpeedMaxSize())
-                .filterKeys { it !in cameraXRates }
-        }
+        val highSpeedConfigs = HighSpeedCamera.configs(context, id, highSpeedMaxSize())
+            .filterKeys { it !in cameraXRates }
         highSpeedConfigsByCamera[id] = highSpeedConfigs
         val rates = (cameraXRates + highSpeedConfigs.keys).distinct().sorted()
         DivineCameraLog.info(
@@ -3929,7 +4030,18 @@ class CameraController(
             name = "DivineCamera.SlowMotion"
         )
         slowMotionFrameRatesByCamera[id] = rates
-        return rates
+        return offeredSlowMotionFrameRates(info, id)
+    }
+
+    /**
+     * The measured rates camera [id] can record at now. The Camera2 path
+     * cannot mirror, so a mirrored front camera keeps to what CameraX records.
+     */
+    private fun offeredSlowMotionFrameRates(info: CameraInfo, id: String): List<Int> {
+        val rates = slowMotionFrameRatesByCamera[id].orEmpty()
+        val mirrors = mirrorFrontCameraOutput &&
+            info.lensFacing == CameraSelector.LENS_FACING_FRONT
+        return if (mirrors) rates - highSpeedConfigsByCamera[id].orEmpty().keys else rates
     }
 
     /**
@@ -4042,8 +4154,9 @@ class CameraController(
 
     /** The slow-motion rates of the bound main camera, empty before a bind. */
     private fun currentSlowMotionFrameRates(): List<Int> {
-        val id = camera?.let { cameraIdOf(it) } ?: return emptyList()
-        return slowMotionFrameRatesByCamera[id].orEmpty()
+        val cam = camera ?: return emptyList()
+        val id = cameraIdOf(cam) ?: return emptyList()
+        return offeredSlowMotionFrameRates(cam.cameraInfo, id)
     }
 
     /**
@@ -4085,17 +4198,7 @@ class CameraController(
             return
         }
 
-        // Rebinds like a stabilization change, keeping the zoom.
-        val zoomToRestore =
-            if (autoLensSwitchEnabled) virtualCurrentZoom else currentZoom
-        switchCamera(
-            currentLensType,
-            onBound = {
-                if (zoomToRestore != 1.0f) {
-                    setZoomLevel(zoomToRestore)
-                }
-            }
-        ) { state, error -> callback(state, error) }
+        rebindKeepingZoom(callback = callback)
     }
 
     /**

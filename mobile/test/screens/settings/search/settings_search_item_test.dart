@@ -168,8 +168,6 @@ void main() {
         'lib/screens/settings/content_preferences_screen.dart',
         'lib/screens/settings/account_content_labels_tile.dart',
         'lib/screens/settings/appearance_settings_screen.dart',
-        'lib/screens/settings/mirror_front_camera_setting.dart',
-        'lib/screens/settings/recording_gallery_backup_setting.dart',
         'lib/screens/settings/remix_setting.dart',
         'lib/screens/settings/privacy_settings_screen.dart',
         'lib/screens/settings/nostr_settings_screen.dart',

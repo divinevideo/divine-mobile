@@ -23,7 +23,8 @@ class CameraMobileService extends CameraService
         SlowMotionCapture,
         CameraLevelSensor,
         LowLightBoostControl,
-        AudioInputSelection {
+        AudioInputSelection,
+        RecordingOutputControl {
   /// Creates a mobile camera service instance.
   CameraMobileService({
     required super.onUpdateState,
@@ -541,6 +542,43 @@ class CameraMobileService extends CameraService
         stackTrace: stackTrace,
       );
       return false;
+    }
+  }
+
+  @override
+  Future<bool> setPreferUnprocessedAudio({required bool enabled}) async {
+    try {
+      return await _camera.setPreferUnprocessedAudio(enabled: enabled);
+    } catch (e, stackTrace) {
+      Log.error(
+        'Failed to change the audio processing: $e',
+        name: 'CameraMobileService',
+        category: LogCategory.video,
+        error: e,
+        stackTrace: stackTrace,
+      );
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> setMirrorFrontCameraOutput({required bool enabled}) async {
+    if (!_isInitialized) return false;
+    // Android rebinds the camera for it, like a lens switch.
+    _isSwitchingCamera = true;
+    try {
+      return await _camera.setMirrorFrontCameraOutput(enabled: enabled);
+    } catch (e, stackTrace) {
+      Log.error(
+        'Failed to change the front camera mirroring: $e',
+        name: 'CameraMobileService',
+        category: LogCategory.video,
+        error: e,
+        stackTrace: stackTrace,
+      );
+      return false;
+    } finally {
+      _isSwitchingCamera = false;
     }
   }
 

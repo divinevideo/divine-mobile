@@ -11032,6 +11032,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoRecorderCameraSettingsMicrophoneSection => 'మైక్రోఫోన్';
 
   @override
+  String get videoRecorderCameraSettingsRecordingSection => 'రికార్డింగ్';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneAutomatic => 'ఆటోమేటిక్';
 
   @override
@@ -19245,8 +19248,7 @@ class AppLocalizationsTe extends AppLocalizations {
       'భాష, శీర్షికలు, వీడియో అమరిక, ఫిల్టర్లు';
 
   @override
-  String get settingsCreateShareSubtitle =>
-      'రికార్డింగ్, ప్రచురణ, సృష్టికర్త సాధనాలు';
+  String get settingsCreateShareSubtitle => 'ప్రచురణ, సృష్టికర్త సాధనాలు';
 
   @override
   String get settingsPrivacySafetySubtitle =>

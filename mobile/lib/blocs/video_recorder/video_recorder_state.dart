@@ -105,6 +105,9 @@ class VideoRecorderBlocState extends Equatable {
     this.isLowLightBoostEnabled = false,
     this.audioInputs = const [],
     this.selectedAudioInputId,
+    this.isHoldToRecordEnabled = false,
+    this.isMusicModeEnabled = false,
+    this.isFrontCameraMirrored = false,
     this.isActionRailExpanded = false,
     this.isCameraSettingsOpen = false,
     this.isFocusPeaking = false,
@@ -340,6 +343,21 @@ class VideoRecorderBlocState extends Equatable {
   /// let the camera pick. Kept until the recorder closes, and dropped when
   /// the microphone is no longer connected.
   final String? selectedAudioInputId;
+
+  /// Whether the shutter records only while it is held. Persisted per
+  /// device, and ignored where [offersHoldToRecord] is false.
+  final bool isHoldToRecordEnabled;
+
+  /// Whether the microphone is recorded without the platform's speech-tuned
+  /// noise suppression. Persisted per device, and without effect where
+  /// [offersMusicMode] is false. Off by default: the processing keeps
+  /// talking clips clean, but flattens instruments (#7796).
+  final bool isMusicModeEnabled;
+
+  /// Whether front camera footage is saved mirrored, as the viewfinder shows
+  /// it. Persisted per device. Off by default: a mirrored clip shows any
+  /// text in the shot backwards.
+  final bool isFrontCameraMirrored;
 
   /// Whether the capture rail lists every control with its name, rather than
   /// only flash, lens and aspect ratio.
@@ -581,14 +599,19 @@ class VideoRecorderBlocState extends Equatable {
   int get slowMotionFactor =>
       (slowMotionFrameRate ?? recordingFrameRate) ~/ recordingFrameRate;
 
-  /// Whether the camera settings control shows: the mode offers a look or
-  /// slow motion, the active camera supports at least one picture setting,
-  /// or the device can show the level.
-  bool get offersCameraSettings =>
-      offersCaptureLook ||
-      supportsSlowMotion ||
-      pictureCapabilities.hasAny ||
-      isLevelSupported;
+  /// Whether the shutter can record while held: every mode that films, but
+  /// not stop motion, which takes a still per tap.
+  bool get offersHoldToRecord =>
+      recorderMode.recordsVideo && !recorderMode.capturesStills;
+
+  /// Whether the mode records a sound that [isMusicModeEnabled] changes:
+  /// stop motion has none.
+  bool get offersMusicMode =>
+      recorderMode.recordsVideo && !recorderMode.capturesStills;
+
+  /// Whether the camera settings control shows. Every mode that films has
+  /// something to set there, whatever the camera supports.
+  bool get offersCameraSettings => recorderMode.recordsVideo;
 
   /// Whether the camera settings page offers [captureLook].
   ///
@@ -622,8 +645,8 @@ class VideoRecorderBlocState extends Equatable {
   /// a swipe across the viewfinder.
   bool get offersFilters => showFilters && offersCaptureLook;
 
-  /// Whether any value on the camera settings page differs from its default,
-  /// so there is something to reset.
+  /// Whether any value [VideoRecorderCameraSettingsReset] resets differs
+  /// from its default.
   bool get isCameraSettingsCustomized =>
       pictureSettings.isCustomized ||
       isGridHidden ||
@@ -631,6 +654,9 @@ class VideoRecorderBlocState extends Equatable {
       offersFilters ||
       isLowLightBoostEnabled ||
       selectedAudioInputId != null ||
+      (offersHoldToRecord && isHoldToRecordEnabled) ||
+      (offersMusicMode && isMusicModeEnabled) ||
+      isFrontCameraMirrored ||
       activeCaptureLook != null ||
       chosenSlowMotionFrameRate != null;
 
@@ -743,6 +769,9 @@ class VideoRecorderBlocState extends Equatable {
     bool? isLowLightBoostEnabled,
     List<CameraAudioInput>? audioInputs,
     String? selectedAudioInputId,
+    bool? isHoldToRecordEnabled,
+    bool? isMusicModeEnabled,
+    bool? isFrontCameraMirrored,
     bool clearSelectedAudioInputId = false,
     bool? isActionRailExpanded,
     bool? isCameraSettingsOpen,
@@ -845,6 +874,11 @@ class VideoRecorderBlocState extends Equatable {
       selectedAudioInputId: clearSelectedAudioInputId
           ? null
           : selectedAudioInputId ?? this.selectedAudioInputId,
+      isHoldToRecordEnabled:
+          isHoldToRecordEnabled ?? this.isHoldToRecordEnabled,
+      isMusicModeEnabled: isMusicModeEnabled ?? this.isMusicModeEnabled,
+      isFrontCameraMirrored:
+          isFrontCameraMirrored ?? this.isFrontCameraMirrored,
       isActionRailExpanded: isActionRailExpanded ?? this.isActionRailExpanded,
       isCameraSettingsOpen: isCameraSettingsOpen ?? this.isCameraSettingsOpen,
       isFocusPeaking: isFocusPeaking ?? this.isFocusPeaking,
@@ -940,6 +974,9 @@ class VideoRecorderBlocState extends Equatable {
     isLowLightBoostEnabled,
     audioInputs,
     selectedAudioInputId,
+    isHoldToRecordEnabled,
+    isMusicModeEnabled,
+    isFrontCameraMirrored,
     isActionRailExpanded,
     isCameraSettingsOpen,
     isFocusPeaking,

@@ -391,6 +391,32 @@ class MethodChannelDivineCamera extends DivineCameraPlatform {
   }
 
   @override
+  Future<bool> setPreferUnprocessedAudio({required bool enabled}) async {
+    final applied = await methodChannel.invokeMethod<bool>(
+      'setPreferUnprocessedAudio',
+      {'enabled': enabled},
+    );
+    return applied ?? false;
+  }
+
+  @override
+  Future<CameraState> setMirrorFrontCameraOutput({
+    required bool enabled,
+  }) async {
+    final result = await methodChannel.invokeMapMethod<dynamic, dynamic>(
+      'setMirrorFrontCameraOutput',
+      {'enabled': enabled},
+    );
+    if (result == null) {
+      throw PlatformException(
+        code: 'MIRROR_FAILED',
+        message: 'Failed to change the front camera mirroring',
+      );
+    }
+    return CameraState.fromMap(result);
+  }
+
+  @override
   Future<CameraState> setSlowMotionFrameRate(int? frameRate) async {
     final result = await methodChannel.invokeMapMethod<dynamic, dynamic>(
       'setSlowMotionFrameRate',

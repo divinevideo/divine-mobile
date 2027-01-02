@@ -335,11 +335,11 @@ Capture only:
   hint why. Reproduced on the iOS Simulator with the key left on `classic`.
   Selecting it there is not a one-liner: the wheel is a lazy `ListView`, so
   from Classic the Capture entry is not rendered at all.
-- **Tap-to-toggle recording.** `HoldToRecordPreferenceService` defaults to
-  false. On a device where a previous session turned hold-to-record on, the
-  first tap does nothing and `captureModeRecordClip` fails on its wait.
-  Stop-motion is immune: the record button disables long-press outright for any
-  mode that captures stills.
+- **Tap-to-toggle recording.** Hold-to-record (`hold_to_record_enabled` in
+  `VideoRecorderBloc`) defaults to false. On a device where a previous session
+  turned hold-to-record on, the first tap does nothing and
+  `captureModeRecordClip` fails on its wait. Stop-motion is immune: the record
+  button disables long-press outright for any mode that captures stills.
 
 Capture's sound:
 

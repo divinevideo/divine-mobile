@@ -9,16 +9,16 @@ import 'package:mocktail/mocktail.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/permissions_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
-import 'package:openvine/screens/settings/recording_gallery_backup_setting.dart';
 import 'package:openvine/services/gallery_save_service.dart';
 import 'package:openvine/services/recording_gallery_backup_preference_service.dart';
+import 'package:openvine/widgets/video_recorder/video_recorder_gallery_backup_tile.dart';
 import 'package:permissions_service/permissions_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockPermissionsService extends Mock implements PermissionsService {}
 
 void main() {
-  group(RecordingGalleryBackupSetting, () {
+  group(VideoRecorderGalleryBackupTile, () {
     final l10n = lookupAppLocalizations(const Locale('en'));
     late SharedPreferences sharedPreferences;
     late _MockPermissionsService permissions;
@@ -38,7 +38,7 @@ void main() {
         theme: VineTheme.theme,
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: const Scaffold(body: RecordingGalleryBackupSetting()),
+        home: const Scaffold(body: VideoRecorderGalleryBackupTile()),
       ),
     );
 

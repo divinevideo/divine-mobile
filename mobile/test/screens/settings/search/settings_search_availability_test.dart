@@ -94,10 +94,6 @@ void main() {
               available.contains(SettingsSearchRequirement.credentials),
               signedIn,
             );
-            expect(
-              available.contains(SettingsSearchRequirement.mobile),
-              platform == TargetPlatform.android,
-            );
             for (final hidden in [
               SettingsSearchRequirement.crossposting,
               SettingsSearchRequirement.bluesky,

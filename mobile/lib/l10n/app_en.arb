@@ -553,7 +553,7 @@
   "contentPreferencesMusicMode": "Music mode",
   "contentPreferencesMusicModeSubtitle": "Skips the noise cleanup that flattens instruments. Better for music, rougher on voices.",
   "@contentPreferencesMusicModeSubtitle": {
-    "description": "Explains the trade-off behind the Music mode switch in Settings -> Content Preferences. Enabling it drops the platform's speech-tuned noise suppression, so instruments keep their real level but spoken audio loses the cleanup that flatters it."
+    "description": "Explains the trade-off behind the Music mode switch on the recorder's camera settings page. Enabling it drops the platform's speech-tuned noise suppression, so instruments keep their real level but spoken audio loses the cleanup that flatters it."
   },
   "contentPreferencesAccountLabels": "Account Labels",
   "contentPreferencesAccountLabelsEmpty": "Self-label your content",
@@ -8643,6 +8643,10 @@
   "@videoRecorderCameraSettingsMicrophoneSection": {
     "description": "Section header on the camera settings page above the list of microphones the video can be recorded with."
   },
+  "videoRecorderCameraSettingsRecordingSection": "Recording",
+  "@videoRecorderCameraSettingsRecordingSection": {
+    "description": "Section header on the camera settings page above hold to record, front camera mirroring and the gallery backup."
+  },
   "videoRecorderCameraSettingsMicrophoneAutomatic": "Automatic",
   "@videoRecorderCameraSettingsMicrophoneAutomatic": {
     "description": "First choice in the microphone list on the camera settings page: the camera picks the microphone itself."
@@ -14796,7 +14800,7 @@
   "generalSettingsHoldToRecordSubtitle": "Start recording when you press and hold, then stop when you release",
   "settingsBackUpRecordings": "Back up recordings to your gallery",
   "@settingsBackUpRecordings": {
-    "description": "Title of the Create & Share setting that saves a copy of every new camera recording to the device gallery (#10067)."
+    "description": "Title of the switch on the recorder's camera settings page that saves a copy of every new camera recording to the device gallery (#10067)."
   },
   "settingsBackUpRecordingsSubtitle": "Keeps a copy of each new recording in your gallery. Other apps and cloud photo backups can see it there.",
   "@settingsBackUpRecordingsSubtitle": {
@@ -14804,7 +14808,7 @@
   },
   "settingsMirrorFrontCamera": "Mirror front camera",
   "@settingsMirrorFrontCamera": {
-    "description": "Title of the Create & Share setting that saves front camera recordings mirrored, the way the camera preview shows them. Off by default, which saves them the way other people see the person filming."
+    "description": "Title of the switch on the recorder's camera settings page that saves front camera recordings mirrored, the way the camera preview shows them. Off by default, which saves them the way other people see the person filming."
   },
   "settingsMirrorFrontCameraSubtitle": "Saves front camera clips the way the preview shows them. Text in the shot reads backwards.",
   "@settingsMirrorFrontCameraSubtitle": {
@@ -16998,7 +17002,7 @@
   "settingsAdvancedSection": "Advanced",
   "settingsAccountSubtitle": "Sign-in, identity, keys, and account data",
   "settingsWhatYouSeeSubtitle": "Language, captions, video layout, and filters",
-  "settingsCreateShareSubtitle": "Recording, publishing, and creator tools",
+  "settingsCreateShareSubtitle": "Publishing and creator tools",
   "settingsPrivacySafetySubtitle": "Usage data, moderation, and blocked accounts",
   "settingsAppPreferencesSubtitle": "Appearance, language, storage, and advanced options",
   "settingsConnectionsSubtitle": "Apps, relays, media servers, and permissions",

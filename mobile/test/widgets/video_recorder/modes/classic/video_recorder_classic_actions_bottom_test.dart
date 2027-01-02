@@ -95,11 +95,27 @@ void main() {
         expect(find.byType(VideoRecorderClassicActionsBottom), findsOneWidget);
       });
 
-      testWidgets('renders three action buttons', (tester) async {
+      testWidgets('renders four action buttons', (tester) async {
         await tester.pumpWidget(buildWidget());
         await tester.pumpAndSettle();
 
-        expect(find.byType(DivineIconButton), findsNWidgets(3));
+        expect(find.byType(DivineIconButton), findsNWidgets(4));
+      });
+    });
+
+    group('interactions', () {
+      testWidgets('the gear opens the camera settings', (tester) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.bySemanticsLabel(l10n.videoRecorderOpenCameraSettingsLabel),
+        );
+        await tester.pump();
+
+        verify(
+          () => recorderBloc.add(const VideoRecorderCameraSettingsOpened()),
+        ).called(1);
       });
     });
 

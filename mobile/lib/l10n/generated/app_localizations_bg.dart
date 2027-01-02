@@ -10855,6 +10855,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoRecorderCameraSettingsMicrophoneSection => 'Микрофон';
 
   @override
+  String get videoRecorderCameraSettingsRecordingSection => 'Записване';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Автоматично';
 
   @override
@@ -19012,7 +19015,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get settingsCreateShareSubtitle =>
-      'Записване, публикуване и инструменти за творци';
+      'Публикуване и инструменти за творци';
 
   @override
   String get settingsPrivacySafetySubtitle =>

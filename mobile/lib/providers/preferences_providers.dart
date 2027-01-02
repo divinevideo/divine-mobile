@@ -14,11 +14,8 @@ import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/services/audio_sharing_preference_service.dart';
 import 'package:openvine/services/dm_typing_preference_service.dart';
 import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
-import 'package:openvine/services/front_camera_mirror_preference_service.dart';
-import 'package:openvine/services/hold_to_record_preference_service.dart';
 import 'package:openvine/services/language_preference_service.dart';
 import 'package:openvine/services/messages_preference_service.dart';
-import 'package:openvine/services/music_mode_preference_service.dart';
 import 'package:openvine/services/nostr_signature_verification_preference_service.dart';
 import 'package:openvine/services/recording_gallery_backup_preference_service.dart';
 import 'package:openvine/services/stats_visibility_preferences.dart';
@@ -64,36 +61,12 @@ AudioSharingPreferenceService audioSharingPreferenceService(Ref ref) {
   return service;
 }
 
-final holdToRecordPreferenceServiceProvider =
-    Provider<HoldToRecordPreferenceService>((ref) {
-      final prefs = ref.watch(sharedPreferencesProvider);
-      return HoldToRecordPreferenceService(prefs);
-    });
-
-/// Music mode preference service: whether recordings capture the microphone
-/// without the platform's speech-tuned cleanup. Non-autoDispose so the
-/// setting outlives the settings screen that wrote it.
-final musicModePreferenceServiceProvider = Provider<MusicModePreferenceService>(
-  (ref) {
-    final prefs = ref.watch(sharedPreferencesProvider);
-    return MusicModePreferenceService(prefs);
-  },
-);
-
 /// Whether new camera recordings are backed up to the gallery (#10067).
-/// Non-autoDispose so the setting outlives the settings screen that wrote it.
+/// Non-autoDispose so the setting outlives the recorder that wrote it.
 final recordingGalleryBackupPreferenceServiceProvider =
     Provider<RecordingGalleryBackupPreferenceService>((ref) {
       final prefs = ref.watch(sharedPreferencesProvider);
       return RecordingGalleryBackupPreferenceService(prefs);
-    });
-
-/// Whether front camera recordings are saved mirrored, as previewed.
-/// Non-autoDispose so the setting outlives the settings screen that wrote it.
-final frontCameraMirrorPreferenceServiceProvider =
-    Provider<FrontCameraMirrorPreferenceService>((ref) {
-      final prefs = ref.watch(sharedPreferencesProvider);
-      return FrontCameraMirrorPreferenceService(prefs);
     });
 
 final nostrSignatureVerificationPreferenceServiceProvider =

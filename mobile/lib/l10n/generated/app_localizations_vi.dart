@@ -10705,6 +10705,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoRecorderCameraSettingsMicrophoneSection => 'Micrô';
 
   @override
+  String get videoRecorderCameraSettingsRecordingSection => 'Quay video';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Tự động';
 
   @override
@@ -18764,8 +18767,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Ngôn ngữ, phụ đề, bố cục video và bộ lọc';
 
   @override
-  String get settingsCreateShareSubtitle =>
-      'Quay video, đăng tải và công cụ sáng tạo';
+  String get settingsCreateShareSubtitle => 'Đăng tải và công cụ sáng tạo';
 
   @override
   String get settingsPrivacySafetySubtitle =>

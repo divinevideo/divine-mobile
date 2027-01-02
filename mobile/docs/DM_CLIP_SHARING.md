@@ -370,12 +370,12 @@ library.
 
 ## Backing up new recordings
 
-Settings → Create & Share → **Back up recordings to your gallery** (#10067)
+**Back up recordings to your gallery** in the recorder's camera settings (#10067)
 saves a copy of every new camera recording to the gallery, so the phone's own
 backup keeps it and the gallery import above can bring it back after a lost
 phone, a reinstall or cleared app data. It is off by default: clips are
 private until posted, and a copy in the gallery is visible to other apps with
-media access and to cloud photo backups, which the setting says. Turning it on
+media access and to cloud photo backups, which the switch says. Turning it on
 asks for the gallery permission right there, since the copies are written in
 the background, where a prompt would come out of nowhere. Like the import, it
 is offered on Android and iOS only.
