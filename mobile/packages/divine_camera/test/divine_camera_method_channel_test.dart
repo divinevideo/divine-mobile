@@ -369,6 +369,62 @@ void main() {
       expect(await platform.setAudioInput(null), isFalse);
     });
 
+    test('setPreferUnprocessedAudio sends the choice', () async {
+      Map<dynamic, dynamic>? sentArgs;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (methodCall) async {
+            if (methodCall.method == 'setPreferUnprocessedAudio') {
+              sentArgs = methodCall.arguments as Map<dynamic, dynamic>?;
+              return true;
+            }
+            return null;
+          });
+
+      expect(await platform.setPreferUnprocessedAudio(enabled: true), isTrue);
+      expect(sentArgs, {'enabled': true});
+    });
+
+    test('setPreferUnprocessedAudio reads no answer as not applied', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (methodCall) async => null);
+
+      expect(await platform.setPreferUnprocessedAudio(enabled: true), isFalse);
+    });
+
+    test('setMirrorFrontCameraOutput sends the choice and reads the '
+        'state', () async {
+      Map<dynamic, dynamic>? sentArgs;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (methodCall) async {
+            if (methodCall.method == 'setMirrorFrontCameraOutput') {
+              sentArgs = methodCall.arguments as Map<dynamic, dynamic>?;
+              return {'isInitialized': true, 'lens': 'front'};
+            }
+            return null;
+          });
+
+      final state = await platform.setMirrorFrontCameraOutput(enabled: true);
+
+      expect(state.lens, DivineCameraLens.front);
+      expect(sentArgs, {'enabled': true});
+    });
+
+    test('setMirrorFrontCameraOutput throws when result is null', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (methodCall) async => null);
+
+      await expectLater(
+        platform.setMirrorFrontCameraOutput(enabled: true),
+        throwsA(
+          isA<PlatformException>().having(
+            (e) => e.code,
+            'code',
+            'MIRROR_FAILED',
+          ),
+        ),
+      );
+    });
+
     test('setLowLightBoostEnabled returns null without a camera', () async {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (methodCall) async => null);

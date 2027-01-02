@@ -59,6 +59,15 @@ class MockDivineCameraPlatform
   Future<bool> setAudioInput(String? id) async => false;
 
   @override
+  Future<bool> setPreferUnprocessedAudio({required bool enabled}) async =>
+      false;
+
+  @override
+  Future<CameraState> setMirrorFrontCameraOutput({
+    required bool enabled,
+  }) async => const CameraState();
+
+  @override
   Future<void> updateRemoteRecorderState(RemoteRecorderState? state) async {}
 
   @override

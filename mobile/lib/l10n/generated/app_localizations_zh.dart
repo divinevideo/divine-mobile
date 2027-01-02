@@ -10124,6 +10124,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoRecorderCameraSettingsMicrophoneSection => '麦克风';
 
   @override
+  String get videoRecorderCameraSettingsRecordingSection => '录制';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneAutomatic => '自动';
 
   @override
@@ -17760,7 +17763,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsWhatYouSeeSubtitle => '语言、字幕、视频布局和过滤器';
 
   @override
-  String get settingsCreateShareSubtitle => '录制、发布和创作者工具';
+  String get settingsCreateShareSubtitle => '发布和创作者工具';
 
   @override
   String get settingsPrivacySafetySubtitle => '使用数据、内容审核和已屏蔽账号';

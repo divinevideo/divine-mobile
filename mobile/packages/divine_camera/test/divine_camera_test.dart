@@ -110,6 +110,30 @@ class MockDivineCameraPlatform
     return true;
   }
 
+  /// The `enabled` argument of every [setPreferUnprocessedAudio] call.
+  final List<bool> unprocessedAudioCalls = [];
+
+  @override
+  Future<bool> setPreferUnprocessedAudio({required bool enabled}) async {
+    unprocessedAudioCalls.add(enabled);
+    return true;
+  }
+
+  /// The `enabled` argument of every [setMirrorFrontCameraOutput] call.
+  final List<bool> mirrorCalls = [];
+
+  /// Whether [setMirrorFrontCameraOutput] throws, as a failed rebind does.
+  bool throwOnSetMirror = false;
+
+  @override
+  Future<CameraState> setMirrorFrontCameraOutput({
+    required bool enabled,
+  }) async {
+    mirrorCalls.add(enabled);
+    if (throwOnSetMirror) throw PlatformException(code: 'MIRROR_ERROR');
+    return _state;
+  }
+
   /// The last low-light boost choice handed to the platform.
   bool? lowLightBoostEnabled;
 
@@ -444,6 +468,20 @@ void main() {
       test('setAudioInput throws', () {
         expect(
           () => basePlatform.setAudioInput(null),
+          throwsUnimplementedError,
+        );
+      });
+
+      test('setPreferUnprocessedAudio throws', () {
+        expect(
+          () => basePlatform.setPreferUnprocessedAudio(enabled: true),
+          throwsUnimplementedError,
+        );
+      });
+
+      test('setMirrorFrontCameraOutput throws', () {
+        expect(
+          () => basePlatform.setMirrorFrontCameraOutput(enabled: true),
           throwsUnimplementedError,
         );
       });
@@ -1582,6 +1620,83 @@ void main() {
         expect(await DivineCamera.instance.getAudioInputs(), isEmpty);
         expect(await DivineCamera.instance.setAudioInput(null), isFalse);
         expect(mockPlatform.chosenAudioInput, 'none');
+      });
+    });
+
+    group('setPreferUnprocessedAudio', () {
+      test('hands the choice to a running camera', () async {
+        await DivineCamera.instance.initialize();
+
+        expect(
+          await DivineCamera.instance.setPreferUnprocessedAudio(enabled: true),
+          isTrue,
+        );
+        expect(mockPlatform.unprocessedAudioCalls, equals([true]));
+      });
+
+      test('does nothing before the camera runs', () async {
+        expect(
+          await DivineCamera.instance.setPreferUnprocessedAudio(enabled: true),
+          isFalse,
+        );
+        expect(mockPlatform.unprocessedAudioCalls, isEmpty);
+      });
+    });
+
+    group('setMirrorFrontCameraOutput', () {
+      test('mirrors a running camera and holds the preview frame', () async {
+        await DivineCamera.instance.initialize();
+        final switching = <bool>[];
+        DivineCamera.instance.onStateChanged = (state) {
+          switching.add(state.isSwitchingCamera);
+        };
+
+        final applied = await DivineCamera.instance.setMirrorFrontCameraOutput(
+          enabled: true,
+        );
+
+        expect(applied, isTrue);
+        expect(DivineCamera.instance.mirrorFrontCameraOutput, isTrue);
+        expect(switching, equals([true, false]));
+      });
+
+      test('asks the platform nothing when it already mirrors', () async {
+        await DivineCamera.instance.initialize(mirrorFrontCameraOutput: true);
+
+        expect(
+          await DivineCamera.instance.setMirrorFrontCameraOutput(enabled: true),
+          isTrue,
+        );
+        expect(mockPlatform.mirrorCalls, isEmpty);
+      });
+
+      test('refuses before the camera runs and while recording', () async {
+        expect(
+          await DivineCamera.instance.setMirrorFrontCameraOutput(enabled: true),
+          isFalse,
+        );
+
+        await DivineCamera.instance.initialize();
+        await DivineCamera.instance.startRecording();
+
+        expect(
+          await DivineCamera.instance.setMirrorFrontCameraOutput(enabled: true),
+          isFalse,
+        );
+        expect(mockPlatform.mirrorCalls, isEmpty);
+      });
+
+      test('keeps the old choice when the platform fails', () async {
+        await DivineCamera.instance.initialize();
+        mockPlatform.throwOnSetMirror = true;
+
+        await expectLater(
+          DivineCamera.instance.setMirrorFrontCameraOutput(enabled: true),
+          throwsA(isA<PlatformException>()),
+        );
+
+        expect(DivineCamera.instance.mirrorFrontCameraOutput, isFalse);
+        expect(DivineCamera.instance.isSwitchingCamera, isFalse);
       });
     });
 

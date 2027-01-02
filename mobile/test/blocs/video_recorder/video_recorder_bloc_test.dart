@@ -28,8 +28,6 @@ import 'package:openvine/models/video_recorder/video_recorder_state.dart';
 import 'package:openvine/models/video_recorder/video_recorder_timer_duration.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
-import 'package:openvine/services/front_camera_mirror_preference_service.dart';
-import 'package:openvine/services/music_mode_preference_service.dart';
 import 'package:openvine/services/performance_monitoring_service.dart';
 import 'package:openvine/services/video_recorder/camera/camera_base_service.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -6009,7 +6007,7 @@ void main() {
         'asks for unprocessed capture when Music mode is on',
         setUp: () {
           when(
-            () => prefs.getBool(MusicModePreferenceService.prefsKey),
+            () => prefs.getBool(VideoRecorderBloc.musicModePrefsKey),
           ).thenReturn(true);
         },
         build: buildBloc,
@@ -6055,7 +6053,7 @@ void main() {
         'opens the camera mirrored when Mirror front camera is on',
         setUp: () {
           when(
-            () => prefs.getBool(FrontCameraMirrorPreferenceService.prefsKey),
+            () => prefs.getBool(VideoRecorderBloc.frontCameraMirrorPrefsKey),
           ).thenReturn(true);
         },
         build: buildBloc,

@@ -8,7 +8,7 @@ import 'package:openvine/services/gallery_save_service.dart';
 import 'package:openvine/services/recording_gallery_backup_preference_service.dart';
 import 'package:permissions_service/permissions_service.dart';
 
-/// Cubit backing the gallery backup toggle in the Create & Share settings.
+/// Cubit backing the gallery backup toggle on the camera settings page.
 ///
 /// The backups run after a take, where a permission prompt would come out of
 /// nowhere, so the permission is asked for here instead. The setting stays

@@ -10260,6 +10260,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoRecorderCameraSettingsMicrophoneSection => '마이크';
 
   @override
+  String get videoRecorderCameraSettingsRecordingSection => '녹화';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneAutomatic => '자동';
 
   @override
@@ -18019,7 +18022,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsWhatYouSeeSubtitle => '언어, 자막, 동영상 표시 및 필터';
 
   @override
-  String get settingsCreateShareSubtitle => '녹화, 게시 및 크리에이터 도구';
+  String get settingsCreateShareSubtitle => '게시 및 크리에이터 도구';
 
   @override
   String get settingsPrivacySafetySubtitle => '사용 데이터, 콘텐츠 관리 및 차단한 계정';

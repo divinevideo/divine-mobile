@@ -10998,6 +10998,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoRecorderCameraSettingsMicrophoneSection => 'Microfon';
 
   @override
+  String get videoRecorderCameraSettingsRecordingSection => 'Înregistrare';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Automat';
 
   @override
@@ -19211,7 +19214,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get settingsCreateShareSubtitle =>
-      'Înregistrare, publicare și instrumente pentru creatori';
+      'Publicare și instrumente pentru creatori';
 
   @override
   String get settingsPrivacySafetySubtitle =>

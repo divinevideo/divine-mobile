@@ -26,9 +26,7 @@ import 'package:openvine/screens/settings/content_preferences_screen.dart';
 import 'package:openvine/screens/settings/crossposting_settings_screen.dart';
 import 'package:openvine/screens/settings/general_settings_screen.dart';
 import 'package:openvine/screens/settings/legal_screen.dart';
-import 'package:openvine/screens/settings/mirror_front_camera_setting.dart';
 import 'package:openvine/screens/settings/monetization_links_settings_screen.dart';
-import 'package:openvine/screens/settings/recording_gallery_backup_setting.dart';
 import 'package:openvine/screens/settings/remix_setting.dart';
 import 'package:openvine/screens/settings/search/settings_search_availability.dart';
 import 'package:openvine/screens/settings/search/settings_search_item.dart';
@@ -114,24 +112,13 @@ class CreatingSettingsScreen extends ConsumerWidget {
     final crosspostingEnabled = ref.watch(
       settingsSearchRequirementProvider(SettingsSearchRequirement.crossposting),
     );
-    final mobileControls = ref.watch(
-      settingsSearchRequirementProvider(SettingsSearchRequirement.mobile),
-    );
     return _SettingsCategoryScaffold(
       title: context.l10n.settingsCreateShareTitle,
       children: [
         DivineSectionHeader(context.l10n.generalSettingsSectionCreating),
-        const HoldToRecordSetting(),
-        if (mobileControls) ...[
-          const MirrorFrontCameraSetting(),
-          const MusicModeSetting(),
-        ],
         const AudioSharingSetting(),
         // Stored in the account's kind 0, so it needs a signed-in account.
         if (isAuthenticated) const RemixSetting(),
-        // Android and iOS only, like the gallery import that brings the
-        // copies back.
-        if (mobileControls) const RecordingGalleryBackupSetting(),
         if (crosspostingEnabled || blueskyEnabled)
           DivineSectionHeader(context.l10n.generalSettingsSectionIntegrations),
         if (crosspostingEnabled)

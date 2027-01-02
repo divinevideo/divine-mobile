@@ -47,6 +47,7 @@ void main() {
       bool isIntervalCaptureRunning = false,
       List<DivineVideoClip>? clips,
       Stream<VideoRecorderBlocState>? stateChanges,
+      bool isHoldToRecordEnabled = false,
     }) {
       final initialState = VideoRecorderBlocState(
         recordingState: recordingState,
@@ -55,6 +56,7 @@ void main() {
         isCameraInitialized: isCameraInitialized,
         recorderMode: recorderMode,
         isIntervalCaptureRunning: isIntervalCaptureRunning,
+        isHoldToRecordEnabled: isHoldToRecordEnabled,
       );
       if (stateChanges != null) {
         whenListen(recorderBloc, stateChanges, initialState: initialState);
@@ -452,15 +454,7 @@ void main() {
       testWidgets(
         'hold-to-record preference starts on press-down and stops on release',
         (tester) async {
-          await sharedPreferences.setBool('hold_to_record_enabled', true);
-          when(() => recorderBloc.state).thenReturn(
-            const VideoRecorderBlocState(
-              canRecord: true,
-              isCameraInitialized: true,
-            ),
-          );
-
-          await tester.pumpWidget(buildWidget());
+          await tester.pumpWidget(buildWidget(isHoldToRecordEnabled: true));
           await tester.pumpAndSettle();
 
           final gesture = await tester.startGesture(
@@ -490,15 +484,7 @@ void main() {
         'screen-reader activation toggles recording with hold-to-record on',
         (tester) async {
           final semantics = tester.ensureSemantics();
-          await sharedPreferences.setBool('hold_to_record_enabled', true);
-          when(() => recorderBloc.state).thenReturn(
-            const VideoRecorderBlocState(
-              canRecord: true,
-              isCameraInitialized: true,
-            ),
-          );
-
-          await tester.pumpWidget(buildWidget());
+          await tester.pumpWidget(buildWidget(isHoldToRecordEnabled: true));
           await tester.pumpAndSettle();
 
           final node = tester.getSemantics(find.byType(RecordButton));

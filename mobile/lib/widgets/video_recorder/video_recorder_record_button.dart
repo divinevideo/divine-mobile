@@ -7,7 +7,6 @@ import 'package:openvine/config/screenshot_mode.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
-import 'package:openvine/providers/preferences_providers.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/video_recorder/shutter_gesture_detector.dart';
 
@@ -33,6 +32,7 @@ class RecordButton extends ConsumerWidget {
         isCameraInitialized: b.state.isCameraInitialized,
         recorderMode: b.state.recorderMode,
         hasRecordingLimit: b.state.hasRecordingLimit,
+        isHoldToRecordEnabled: b.state.isHoldToRecordEnabled,
       ),
     );
 
@@ -41,18 +41,13 @@ class RecordButton extends ConsumerWidget {
         (p) => p.remainingDuration > const Duration(milliseconds: 30),
       ),
     );
-    final startsRecordingOnPressDown = ref.watch(
-      holdToRecordPreferenceServiceProvider.select(
-        (service) => service.isHoldToRecordEnabled,
-      ),
-    );
 
     // Stop-motion captures a still per tap; long-press / hold-to-record would
     // (wrongly) try to start a video recording, so it is disabled.
     final isLongPressSupported =
         state.timerDuration == .off && !state.recorderMode.capturesStills;
     final canStartRecordingOnPressDown =
-        isLongPressSupported && startsRecordingOnPressDown;
+        isLongPressSupported && state.isHoldToRecordEnabled;
     // Screenshot builds run on simulators with no camera hardware; the
     // button must still render in its enabled (prominent) state there.
     final isEnabled =

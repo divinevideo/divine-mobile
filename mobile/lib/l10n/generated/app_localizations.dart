@@ -1138,7 +1138,7 @@ abstract class AppLocalizations {
   /// **'Music mode'**
   String get contentPreferencesMusicMode;
 
-  /// Explains the trade-off behind the Music mode switch in Settings -> Content Preferences. Enabling it drops the platform's speech-tuned noise suppression, so instruments keep their real level but spoken audio loses the cleanup that flatters it.
+  /// Explains the trade-off behind the Music mode switch on the recorder's camera settings page. Enabling it drops the platform's speech-tuned noise suppression, so instruments keep their real level but spoken audio loses the cleanup that flatters it.
   ///
   /// In en, this message translates to:
   /// **'Skips the noise cleanup that flattens instruments. Better for music, rougher on voices.'**
@@ -17925,6 +17925,12 @@ abstract class AppLocalizations {
   /// **'Microphone'**
   String get videoRecorderCameraSettingsMicrophoneSection;
 
+  /// Section header on the camera settings page above hold to record, front camera mirroring and the gallery backup.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording'**
+  String get videoRecorderCameraSettingsRecordingSection;
+
   /// First choice in the microphone list on the camera settings page: the camera picks the microphone itself.
   ///
   /// In en, this message translates to:
@@ -28426,7 +28432,7 @@ abstract class AppLocalizations {
   /// **'Start recording when you press and hold, then stop when you release'**
   String get generalSettingsHoldToRecordSubtitle;
 
-  /// Title of the Create & Share setting that saves a copy of every new camera recording to the device gallery (#10067).
+  /// Title of the switch on the recorder's camera settings page that saves a copy of every new camera recording to the device gallery (#10067).
   ///
   /// In en, this message translates to:
   /// **'Back up recordings to your gallery'**
@@ -28438,7 +28444,7 @@ abstract class AppLocalizations {
   /// **'Keeps a copy of each new recording in your gallery. Other apps and cloud photo backups can see it there.'**
   String get settingsBackUpRecordingsSubtitle;
 
-  /// Title of the Create & Share setting that saves front camera recordings mirrored, the way the camera preview shows them. Off by default, which saves them the way other people see the person filming.
+  /// Title of the switch on the recorder's camera settings page that saves front camera recordings mirrored, the way the camera preview shows them. Off by default, which saves them the way other people see the person filming.
   ///
   /// In en, this message translates to:
   /// **'Mirror front camera'**
@@ -31687,7 +31693,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsCreateShareSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Recording, publishing, and creator tools'**
+  /// **'Publishing and creator tools'**
   String get settingsCreateShareSubtitle;
 
   /// No description provided for @settingsPrivacySafetySubtitle.

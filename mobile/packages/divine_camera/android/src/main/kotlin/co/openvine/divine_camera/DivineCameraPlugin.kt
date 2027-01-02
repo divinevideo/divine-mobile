@@ -138,7 +138,8 @@ class DivineCameraPlugin :
         "setFlashMode", "setRemoteRecordControlEnabled",
         "setVideoStabilizationMode", "setDualCameraEnabled", "setSlowMotionFrameRate",
         "setLowLightBoostEnabled",
-        "setAudioInput"
+        "setAudioInput",
+        "setPreferUnprocessedAudio", "setMirrorFrontCameraOutput"
     )
 
     private fun logLifecycleCall(call: MethodCall) {
@@ -228,6 +229,21 @@ class DivineCameraPlugin :
                 } else {
                     oneShotResult.success(controller.setAudioInput(call.argument<String>("id")))
                 }
+            }
+
+            "setPreferUnprocessedAudio" -> {
+                val controller = cameraController
+                if (controller == null) {
+                    oneShotResult.error("NOT_INITIALIZED", "Camera not initialized", null)
+                } else {
+                    controller.setPreferUnprocessedAudio(call.argument<Boolean>("enabled") ?: false)
+                    oneShotResult.success(true)
+                }
+            }
+
+            "setMirrorFrontCameraOutput" -> {
+                val enabled = call.argument<Boolean>("enabled") ?: false
+                setMirrorFrontCameraOutput(enabled, oneShotResult)
             }
 
             "setLowLightBoostEnabled" -> {
@@ -526,6 +542,27 @@ class DivineCameraPlugin :
             }
         } catch (e: Exception) {
             result.error("SLOW_MOTION_EXCEPTION", e.message, null)
+        }
+    }
+
+    private fun setMirrorFrontCameraOutput(enabled: Boolean, result: Result) {
+        val controller = cameraController
+        if (controller == null) {
+            result.error("NOT_INITIALIZED", "Camera not initialized", null)
+            return
+        }
+        try {
+            // A rebind, like a lens switch: see setSlowMotionFrameRate.
+            volumeKeyHandler?.suppressTemporarily(3000)
+            controller.setMirrorFrontCameraOutput(enabled) { state, error ->
+                if (error != null) {
+                    result.error("MIRROR_ERROR", error, null)
+                } else {
+                    result.success(state)
+                }
+            }
+        } catch (e: Exception) {
+            result.error("MIRROR_EXCEPTION", e.message, null)
         }
     }
 

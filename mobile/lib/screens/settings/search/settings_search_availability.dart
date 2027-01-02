@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
@@ -26,10 +25,6 @@ settingsSearchRequirementProvider = Provider.autoDispose
         SettingsSearchRequirement.always => true,
         SettingsSearchRequirement.authenticated =>
           ref.watch(currentAuthStateProvider) == AuthState.authenticated,
-        SettingsSearchRequirement.mobile =>
-          !kIsWeb &&
-              (defaultTargetPlatform == TargetPlatform.iOS ||
-                  defaultTargetPlatform == TargetPlatform.android),
         SettingsSearchRequirement.crossposting =>
           ref.watch(crosspostingAvailabilityProvider) !=
               CrosspostingAvailability.unavailable,

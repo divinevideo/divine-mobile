@@ -85,7 +85,6 @@ class GeneralSettingsScreen extends ConsumerWidget {
                   context.l10n.generalSettingsSectionCreating,
                 ),
                 const AudioSharingSetting(),
-                const HoldToRecordSetting(),
                 DivineSectionHeader(context.l10n.generalSettingsSectionApp),
                 const AppLanguageSetting(),
                 DivineListItem(
@@ -304,32 +303,6 @@ class _AudioSharingSettingState extends ConsumerState<AudioSharingSetting> {
         onChanged: (value) async {
           await audioSharingService.setAudioSharingEnabled(value);
           setState(() {});
-        },
-      ),
-    );
-  }
-}
-
-class HoldToRecordSetting extends ConsumerWidget {
-  const HoldToRecordSetting({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final service = ref.watch(holdToRecordPreferenceServiceProvider);
-    final isEnabled = service.isHoldToRecordEnabled;
-
-    return SettingsSearchTarget(
-      id: SettingsSearchItem.generalSettingsHoldToRecord.name,
-      child: DivineSwitchTile(
-        leadingIcon: DivineIconName.cameraRetro,
-        title: SettingsSearchItem.generalSettingsHoldToRecord.title(
-          context.l10n,
-        ),
-        subtitle: context.l10n.generalSettingsHoldToRecordSubtitle,
-        value: isEnabled,
-        onChanged: (value) async {
-          await service.setHoldToRecordEnabled(value);
-          ref.invalidate(holdToRecordPreferenceServiceProvider);
         },
       ),
     );

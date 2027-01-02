@@ -534,6 +534,9 @@ class _WindowFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cameraRebuildCount = context.select(
+      (VideoRecorderBloc b) => b.state.cameraRebuildCount,
+    );
     return LayoutBuilder(
       builder: (context, constraints) => ClipRRect(
         // The editor masks the layer with the same rounding, so the window
@@ -543,9 +546,12 @@ class _WindowFrame extends StatelessWidget {
               2 *
               SecondaryCameraTake.pipCornerRadius,
         ),
-        // Keyed on the texture: a swap hands the window the other camera's
-        // texture.
-        child: SecondaryCameraPreviewWidget(key: ValueKey(textureId)),
+        // Keyed on the texture, since a swap hands the window the other
+        // camera's, and on the rebuild count, since the mirroring can change
+        // under the same texture.
+        child: SecondaryCameraPreviewWidget(
+          key: ValueKey((textureId, cameraRebuildCount)),
+        ),
       ),
     );
   }

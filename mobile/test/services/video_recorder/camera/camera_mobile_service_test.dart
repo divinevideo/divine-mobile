@@ -107,6 +107,23 @@ class _FakeCameraPlatform extends DivineCameraPlatform {
     );
   }
 
+  /// When set, changing the audio processing and the mirroring throw.
+  bool failRecordingOutput = false;
+
+  @override
+  Future<bool> setPreferUnprocessedAudio({required bool enabled}) async {
+    if (failRecordingOutput) throw StateError('audio session failed');
+    return true;
+  }
+
+  @override
+  Future<CameraState> setMirrorFrontCameraOutput({
+    required bool enabled,
+  }) async {
+    if (failRecordingOutput) throw StateError('session rebuild failed');
+    return const CameraState(isInitialized: true, textureId: 1);
+  }
+
   @override
   Future<CameraState> setDualCameraEnabled({required bool enabled}) async {
     if (failDualCamera) throw StateError('session rebuild failed');
@@ -617,6 +634,48 @@ void main() {
         expect(await service.setSlowMotionFrameRate(60), isFalse);
         expect(service.slowMotionFrameRate, isNull);
         expect(rebuildRequests, [isTrue]);
+      });
+    });
+
+    group('recording output', () {
+      setUp(() => platform.shouldFail = false);
+
+      test('hands both choices to the open camera', () async {
+        await service.initialize();
+
+        expect(await service.setPreferUnprocessedAudio(enabled: true), isTrue);
+        expect(await service.setMirrorFrontCameraOutput(enabled: true), isTrue);
+        expect(DivineCamera.instance.mirrorFrontCameraOutput, isTrue);
+      });
+
+      test('holds the shutter back while the mirroring changes', () async {
+        await service.initialize();
+
+        final change = service.setMirrorFrontCameraOutput(enabled: true);
+        expect(service.isSwitchingCamera, isTrue);
+        await change;
+
+        expect(service.isSwitchingCamera, isFalse);
+      });
+
+      test('refuses both before initialize', () async {
+        expect(await service.setPreferUnprocessedAudio(enabled: true), isFalse);
+        expect(
+          await service.setMirrorFrontCameraOutput(enabled: true),
+          isFalse,
+        );
+      });
+
+      test('reports a failed change as not applied', () async {
+        await service.initialize();
+        platform.failRecordingOutput = true;
+
+        expect(await service.setPreferUnprocessedAudio(enabled: true), isFalse);
+        expect(
+          await service.setMirrorFrontCameraOutput(enabled: true),
+          isFalse,
+        );
+        expect(service.isSwitchingCamera, isFalse);
       });
     });
 

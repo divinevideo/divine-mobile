@@ -469,6 +469,41 @@ class DivineCamera {
     return _platform.setAudioInput(id);
   }
 
+  /// Captures the microphone without the platform's speech-tuned processing,
+  /// or with it again, like `preferUnprocessedAudio` of [initialize]. A take
+  /// in progress keeps the processing it started with.
+  ///
+  /// Returns true when the camera took the choice. False on macOS, which has
+  /// no such processing, and before [initialize].
+  Future<bool> setPreferUnprocessedAudio({required bool enabled}) async {
+    if (!_state.isInitialized) return false;
+    return _platform.setPreferUnprocessedAudio(enabled: enabled);
+  }
+
+  /// Mirrors what the front camera records, or stops mirroring it, like
+  /// `mirrorFrontCameraOutput` of [initialize].
+  ///
+  /// Android rebuilds the session of a running front camera for it, so the
+  /// preview holds its last frame meanwhile, like during a lens switch.
+  ///
+  /// Returns true when the choice is in effect. Returns false before
+  /// [initialize], while recording and while a lens switch is in flight.
+  Future<bool> setMirrorFrontCameraOutput({required bool enabled}) async {
+    if (!_state.canRecord || _state.isSwitchingCamera) return false;
+    if (enabled == _mirrorFrontCameraOutput) return true;
+    final running = _startSwitch(.camera);
+
+    // Reset the flag in `finally` for the same reason as [switchCamera]: a
+    // thrown rebuild must not strand `isSwitchingCamera` true.
+    try {
+      _state = await _platform.setMirrorFrontCameraOutput(enabled: enabled);
+      _mirrorFrontCameraOutput = enabled;
+      return true;
+    } finally {
+      _endSwitch(.camera, running);
+    }
+  }
+
   /// Reads the picture settings and capabilities of the camera in use again.
   ///
   /// A zoom that changes lens on Android binds another camera without

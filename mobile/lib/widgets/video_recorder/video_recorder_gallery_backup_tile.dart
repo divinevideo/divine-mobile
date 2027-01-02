@@ -1,4 +1,4 @@
-// ABOUTME: Settings toggle that backs up new camera recordings to the gallery
+// ABOUTME: Switch that backs up new camera recordings to the gallery
 // ABOUTME: Explains that copies there are visible to other apps and backups
 
 import 'package:divine_ui/divine_ui.dart';
@@ -10,8 +10,6 @@ import 'package:openvine/blocs/recording_gallery_backup/recording_gallery_backup
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/permissions_providers.dart';
 import 'package:openvine/providers/preferences_providers.dart';
-import 'package:openvine/screens/settings/search/settings_search_item.dart';
-import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -20,8 +18,8 @@ import 'package:unified_logger/unified_logger.dart';
 ///
 /// Offered on Android and iOS only, like the gallery import that brings the
 /// copies back.
-class RecordingGalleryBackupSetting extends ConsumerWidget {
-  const RecordingGalleryBackupSetting({super.key});
+class VideoRecorderGalleryBackupTile extends ConsumerWidget {
+  const VideoRecorderGalleryBackupTile({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -35,14 +33,14 @@ class RecordingGalleryBackupSetting extends ConsumerWidget {
         preferences: preferences,
         permissionsService: permissionsService,
       )..load(),
-      child: const _RecordingGalleryBackupView(),
+      child: const _GalleryBackupView(),
     );
   }
 }
 
 /// The toggle, and the message when gallery access kept it off.
-class _RecordingGalleryBackupView extends StatelessWidget {
-  const _RecordingGalleryBackupView();
+class _GalleryBackupView extends StatelessWidget {
+  const _GalleryBackupView();
 
   @override
   Widget build(BuildContext context) {
@@ -64,35 +62,31 @@ class _RecordingGalleryBackupView extends StatelessWidget {
             onActionPressed: () => runDetached(
               cubit.openAppSettings(),
               'open app settings for the gallery permission',
-              logName: 'RecordingGalleryBackupSetting',
+              logName: 'VideoRecorderGalleryBackupTile',
               category: LogCategory.ui,
             ),
           ),
         );
       },
-      child: const _RecordingGalleryBackupTile(),
+      child: const _GalleryBackupSwitch(),
     );
   }
 }
 
-class _RecordingGalleryBackupTile extends StatelessWidget {
-  const _RecordingGalleryBackupTile();
+class _GalleryBackupSwitch extends StatelessWidget {
+  const _GalleryBackupSwitch();
 
   @override
   Widget build(BuildContext context) {
     final isEnabled = context.select(
       (RecordingGalleryBackupCubit cubit) => cubit.state.isEnabled,
     );
-    return SettingsSearchTarget(
-      id: SettingsSearchItem.settingsBackUpRecordings.name,
-      child: DivineSwitchTile(
-        leadingIcon: DivineIconName.images,
-        title: SettingsSearchItem.settingsBackUpRecordings.title(context.l10n),
-        subtitle: context.l10n.settingsBackUpRecordingsSubtitle,
-        value: isEnabled,
-        onChanged: (value) =>
-            context.read<RecordingGalleryBackupCubit>().setEnabled(value),
-      ),
+    return DivineSwitchTile(
+      title: context.l10n.settingsBackUpRecordings,
+      subtitle: context.l10n.settingsBackUpRecordingsSubtitle,
+      value: isEnabled,
+      onChanged: (value) =>
+          context.read<RecordingGalleryBackupCubit>().setEnabled(value),
     );
   }
 }

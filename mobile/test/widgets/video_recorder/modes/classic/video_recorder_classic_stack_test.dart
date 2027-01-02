@@ -51,12 +51,16 @@ void main() {
       List<DivineVideoClip>? clips,
       bool isCameraInitialized = true,
       bool canRecord = true,
+      bool isHoldToRecordEnabled = false,
+      bool isCameraSettingsOpen = false,
     }) {
       when(() => recorderBloc.state).thenReturn(
         VideoRecorderBlocState(
           recordingState: recordingState,
           isCameraInitialized: isCameraInitialized,
           canRecord: canRecord,
+          isHoldToRecordEnabled: isHoldToRecordEnabled,
+          isCameraSettingsOpen: isCameraSettingsOpen,
           // The state default is `capture`, and this stack only ever renders
           // in classic. It matters for more than tidiness: `hasRecordingLimit`
           // is true only here, and it is what puts the session budget into the
@@ -148,6 +152,44 @@ void main() {
     });
 
     group('interactions', () {
+      testWidgets('hold to record films from the press to the release', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget(isHoldToRecordEnabled: true));
+        await tester.pumpAndSettle();
+
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.byType(VideoRecorderCameraPreview)),
+        );
+        await tester.pump();
+        verify(
+          () => recorderBloc.add(const VideoRecorderRecordingStartRequested()),
+        ).called(1);
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+        verify(
+          () => recorderBloc.add(const VideoRecorderRecordingStopRequested()),
+        ).called(1);
+      });
+
+      testWidgets('its controls take no taps behind the camera settings', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget(isCameraSettingsOpen: true));
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(
+          find.bySemanticsLabel(l10n.videoRecorderOpenCameraSettingsLabel),
+          findsNothing,
+        );
+        expect(
+          find.byType(VideoRecorderClassicTopBar).hitTestable(),
+          findsNothing,
+        );
+      });
+
       testWidgets('wraps preview in GestureDetector for tap-to-record', (
         tester,
       ) async {

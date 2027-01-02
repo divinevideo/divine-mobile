@@ -10249,6 +10249,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoRecorderCameraSettingsMicrophoneSection => 'マイク';
 
   @override
+  String get videoRecorderCameraSettingsRecordingSection => '録画';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneAutomatic => '自動';
 
   @override
@@ -18007,7 +18010,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsWhatYouSeeSubtitle => '言語、字幕、動画表示、フィルター';
 
   @override
-  String get settingsCreateShareSubtitle => '録画、投稿、クリエイターツール';
+  String get settingsCreateShareSubtitle => '投稿、クリエイターツール';
 
   @override
   String get settingsPrivacySafetySubtitle => '利用データ、モデレーション、ブロックしたアカウント';

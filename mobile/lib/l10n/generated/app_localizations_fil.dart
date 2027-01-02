@@ -10838,6 +10838,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoRecorderCameraSettingsMicrophoneSection => 'Mikropono';
 
   @override
+  String get videoRecorderCameraSettingsRecordingSection => 'Pag-record';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Awtomatiko';
 
   @override
@@ -19012,7 +19015,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get settingsCreateShareSubtitle =>
-      'Pag-record, pag-publish, at mga tool ng creator';
+      'Pag-publish at mga tool ng creator';
 
   @override
   String get settingsPrivacySafetySubtitle =>

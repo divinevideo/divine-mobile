@@ -1,6 +1,6 @@
 // ABOUTME: Camera settings page laid over the live recorder
-// ABOUTME: Grid, level, exposure, focus, white balance, filter and look; fades
-// ABOUTME: while dragging
+// ABOUTME: Picture, look, microphone and recording choices; fades while a
+// ABOUTME: slider is dragged
 
 import 'package:divine_camera/divine_camera.dart'
     show
@@ -20,6 +20,8 @@ import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/models/video_recorder/manual_exposure_stops.dart';
+import 'package:openvine/utils/platform_support.dart';
+import 'package:openvine/widgets/video_recorder/video_recorder_gallery_backup_tile.dart';
 
 part 'video_recorder_camera_settings_manual.dart';
 
@@ -78,6 +80,7 @@ enum _Section {
   filter,
   look,
   microphone,
+  recording,
 }
 
 /// The camera settings page, shown over the recorder while
@@ -250,6 +253,8 @@ class _CameraSettingsList extends StatelessWidget {
       audioInputs,
       offersCaptureLook,
       supportsSlowMotion,
+      offersHoldToRecord,
+      offersMusicMode,
     ) = context.select(
       (VideoRecorderBloc b) => (
         b.state.pictureSettings,
@@ -259,6 +264,8 @@ class _CameraSettingsList extends StatelessWidget {
         b.state.audioInputs,
         b.state.offersCaptureLook,
         b.state.supportsSlowMotion,
+        b.state.offersHoldToRecord,
+        b.state.offersMusicMode,
       ),
     );
     final isoStops = ManualExposureStops.isoStops(
@@ -293,6 +300,10 @@ class _CameraSettingsList extends StatelessWidget {
         capabilities.isWhiteBalancePresetSupported ||
         capabilities.isWhiteBalanceLockSupported;
     final showsViewfinder = supportsGrid || isLevelSupported;
+    // Only phones process the sound in the first place.
+    final showsMusicMode = isNativeMobilePlatform && offersMusicMode;
+    final showsMicrophone = audioInputs.isNotEmpty || showsMusicMode;
+    final showsRecording = offersHoldToRecord || isNativeMobilePlatform;
     // The first section sits right under the page title and gets less room
     // above than the others.
     final firstSection = [
@@ -303,7 +314,8 @@ class _CameraSettingsList extends StatelessWidget {
       if (showsWhiteBalance) _Section.whiteBalance,
       if (offersCaptureLook) _Section.filter,
       if (offersCaptureLook) _Section.look,
-      if (audioInputs.isNotEmpty) _Section.microphone,
+      if (showsMicrophone) _Section.microphone,
+      if (showsRecording) _Section.recording,
     ].firstOrNull;
     final isPreviewing = previewing != null;
 
@@ -581,21 +593,52 @@ class _CameraSettingsList extends StatelessWidget {
               ),
             ],
           ),
-        if (audioInputs.isNotEmpty)
+        if (showsMicrophone)
           _SettingsSection(
             title: l10n.videoRecorderCameraSettingsMicrophoneSection,
             isFirst: firstSection == .microphone,
             isPreviewing: isPreviewing,
             children: [
-              _PreviewFade(
-                visible: _isVisible(null),
-                child: const _MicrophoneRow(),
-              ),
+              if (audioInputs.isNotEmpty)
+                _PreviewFade(
+                  visible: _isVisible(null),
+                  child: const _MicrophoneRow(),
+                ),
               for (final input in audioInputs)
                 _PreviewFade(
                   visible: _isVisible(null),
                   child: _MicrophoneRow(input: input),
                 ),
+              if (showsMusicMode)
+                _PreviewFade(
+                  visible: _isVisible(null),
+                  child: const _MusicModeTile(),
+                ),
+            ],
+          ),
+        if (showsRecording)
+          _SettingsSection(
+            title: l10n.videoRecorderCameraSettingsRecordingSection,
+            isFirst: firstSection == .recording,
+            isPreviewing: isPreviewing,
+            children: [
+              if (offersHoldToRecord)
+                _PreviewFade(
+                  visible: _isVisible(null),
+                  child: const _HoldToRecordTile(),
+                ),
+              // A Mac reports its second user-facing camera as the back
+              // lens, which the camera does not mirror.
+              if (isNativeMobilePlatform) ...[
+                _PreviewFade(
+                  visible: _isVisible(null),
+                  child: const _MirrorFrontCameraTile(),
+                ),
+                _PreviewFade(
+                  visible: _isVisible(null),
+                  child: const VideoRecorderGalleryBackupTile(),
+                ),
+              ],
             ],
           ),
         _PreviewFade(visible: _isVisible(null), child: const _Footnote()),
@@ -1292,6 +1335,66 @@ class _LowLightBoostTile extends StatelessWidget {
       value: isEnabled,
       onChanged: (enabled) => context.read<VideoRecorderBloc>().add(
         VideoRecorderLowLightBoostChanged(enabled: enabled),
+      ),
+    );
+  }
+}
+
+class _MusicModeTile extends StatelessWidget {
+  const _MusicModeTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final isEnabled = context.select(
+      (VideoRecorderBloc b) => b.state.isMusicModeEnabled,
+    );
+    return DivineSwitchTile(
+      title: l10n.contentPreferencesMusicMode,
+      subtitle: l10n.contentPreferencesMusicModeSubtitle,
+      value: isEnabled,
+      onChanged: (enabled) => context.read<VideoRecorderBloc>().add(
+        VideoRecorderMusicModeChanged(enabled: enabled),
+      ),
+    );
+  }
+}
+
+class _HoldToRecordTile extends StatelessWidget {
+  const _HoldToRecordTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final isEnabled = context.select(
+      (VideoRecorderBloc b) => b.state.isHoldToRecordEnabled,
+    );
+    return DivineSwitchTile(
+      title: l10n.generalSettingsHoldToRecord,
+      subtitle: l10n.generalSettingsHoldToRecordSubtitle,
+      value: isEnabled,
+      onChanged: (enabled) => context.read<VideoRecorderBloc>().add(
+        VideoRecorderHoldToRecordChanged(enabled: enabled),
+      ),
+    );
+  }
+}
+
+class _MirrorFrontCameraTile extends StatelessWidget {
+  const _MirrorFrontCameraTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final isMirrored = context.select(
+      (VideoRecorderBloc b) => b.state.isFrontCameraMirrored,
+    );
+    return DivineSwitchTile(
+      title: l10n.settingsMirrorFrontCamera,
+      subtitle: l10n.settingsMirrorFrontCameraSubtitle,
+      value: isMirrored,
+      onChanged: (enabled) => context.read<VideoRecorderBloc>().add(
+        VideoRecorderFrontCameraMirrorChanged(enabled: enabled),
       ),
     );
   }

@@ -10811,6 +10811,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoRecorderCameraSettingsMicrophoneSection => 'Microfoon';
 
   @override
+  String get videoRecorderCameraSettingsRecordingSection => 'Opname';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Automatisch';
 
   @override
@@ -18949,8 +18952,7 @@ class AppLocalizationsNl extends AppLocalizations {
       'Taal, ondertiteling, video-indeling en filters';
 
   @override
-  String get settingsCreateShareSubtitle =>
-      'Opnemen, publiceren en tools voor makers';
+  String get settingsCreateShareSubtitle => 'Publiceren en tools voor makers';
 
   @override
   String get settingsPrivacySafetySubtitle =>

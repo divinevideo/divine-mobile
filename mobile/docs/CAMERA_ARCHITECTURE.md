@@ -73,17 +73,17 @@ What the recorder remembers falls into two groups:
 
 | Kept | What |
 |---|---|
-| In `SharedPreferences`, for the next time | Mode (`camera_last_used_recorder_mode`), lens (`camera_last_used_lens`), stabilization (`camera_last_used_stabilization`), grid (`camera_grid_lines_enabled`), level (`camera_level_enabled`), filters on or off (`camera_filters_enabled`), low-light boost (`camera_low_light_boost_enabled`) |
+| In `SharedPreferences`, for the next time | Mode (`camera_last_used_recorder_mode`), lens (`camera_last_used_lens`), stabilization (`camera_last_used_stabilization`), grid (`camera_grid_lines_enabled`), level (`camera_level_enabled`), filters on or off (`camera_filters_enabled`), low-light boost (`camera_low_light_boost_enabled`), hold to record (`hold_to_record_enabled`), music mode (`music_mode_enabled`), front camera mirroring (`mirror_front_camera`) |
 | Until the recorder closes | Second camera, slow motion, exposure, focus, white balance, look, microphone, ghost frame, color mask. They are applied again after a visit to the editor or the library |
 
-`CameraService.initialize` receives everything that is fixed for the life of the capture session:
+`CameraService.initialize` receives what the first capture session is set up with:
 
 - quality `VideoEditorConstants.quality` (1080p) and automatic lens switching on zoom
-- `preferUnprocessedAudio` from `MusicModePreferenceService`, which records the microphone without speech noise suppression
-- `mirrorFrontCameraOutput` from `FrontCameraMirrorPreferenceService`
+- `preferUnprocessedAudio` from music mode, which records the microphone without speech noise suppression
+- `mirrorFrontCameraOutput` from the front camera mirroring
 - the stabilization mode, applied with the first bind so Android does not rebind the camera twice
 
-A change to the music mode or mirror setting therefore applies the next time the recorder opens. Once the camera is open, `_applyCameraForRecorderMode` sets what depends on the mode: slow motion, then stabilization, then the second camera.
+Changed on the camera settings page, music mode and the mirroring reach the open camera through `RecordingOutputControl`. iOS reconfigures its session in place; Android rebinds the camera, keeping the zoom, because CameraX fixes the mirroring and the audio source when it builds the recorder. A choice the camera refuses is taken back. Once the camera is open, `_applyCameraForRecorderMode` sets what depends on the mode: slow motion, then stabilization, then the second camera.
 
 A Mac records only with its built-in camera or an iPhone through Continuity Camera. [`MacCameras.swift`](../packages/divine_camera/darwin/divine_camera/Sources/divine_camera/MacCameras.swift) orders the built-in camera before the iPhones. The first available camera occupies the `front` slot, and a second camera occupies `back`. The filter refuses USB webcams, capture cards and virtual cameras, because they can feed any picture to the app as if it were filmed there. Opening the recorder with no eligible camera shows `CameraInitializationError.noAllowedCamera`. Reopen the recorder to refresh the camera list after the available devices change.
 
@@ -202,7 +202,10 @@ Takes are recorded at 60, 120 or 240 fps, as far as the lens offers them, and sa
 | White balance | Presets and lock; manual temperature and tint on iOS only | Per camera |
 | Filter | Filters on or off | Modes with an editor |
 | Look | Contrast, saturation, sharpness | Modes with an editor |
-| Microphone | Automatic, or one of the connected microphones | iOS, Android |
+| Microphone | Automatic, or one of the connected microphones; music mode (iOS, Android, not in Stop Motion) | iOS, Android |
+| Recording | Hold to record (not in Stop Motion); front camera mirroring and the gallery backup (iOS, Android) | All recording modes |
+
+Classic opens the page from the row under its viewfinder. Reset puts everything back to its default except the gallery backup, whose loss would only show once a recording is missing.
 
 Exposure, focus and white balance go back to automatic when the camera flips between front and back and when the recorder closes. A tap to focus also releases held or manual focus and exposure. Starting a take closes the page.
 

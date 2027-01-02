@@ -98,7 +98,8 @@ class CameraController: NSObject {
     /// `.measurement`, the mode Apple documents as minimising system-supplied
     /// signal processing on the input signal. The default `.videoRecording`
     /// mode runs speech-tuned noise suppression that gates instruments away
-    /// (#7796). Set once per session from `initialize(preferUnprocessedAudio:)`.
+    /// (#7796). Set by `initialize(preferUnprocessedAudio:)` and
+    /// `setPreferUnprocessedAudio(_:completion:)`.
     private var prefersUnprocessedAudio = false
 
     #if os(iOS)
@@ -219,10 +220,7 @@ class CameraController: NSObject {
             if id != self.preferredAudioInputId {
                 self.preferredAudioInputId = id
                 self.audioRouteNeedsUpdate = true
-                if !self.isRecording, !self.isPaused, !self.isAudioCaptureSuspended,
-                   self.audioCaptureSession != nil {
-                    _ = self.attachAudioToSessionIfNeeded()
-                }
+                self.reattachIdleAudio()
             }
             DispatchQueue.main.async { completion(true) }
         }
@@ -230,6 +228,39 @@ class CameraController: NSObject {
         completion(false)
         #endif
     }
+
+    /// Captures the microphone without the speech-tuned processing, or with
+    /// it again, by changing the audio session's mode. Like a microphone
+    /// change, it reconfigures the session now unless the mic is busy.
+    /// `completion` runs on the main queue.
+    func setPreferUnprocessedAudio(_ enabled: Bool, completion: @escaping (Bool) -> Void) {
+        #if os(iOS)
+        sessionQueue.async { [weak self] in
+            guard let self else {
+                DispatchQueue.main.async { completion(false) }
+                return
+            }
+            if enabled != self.prefersUnprocessedAudio {
+                self.prefersUnprocessedAudio = enabled
+                self.reattachIdleAudio()
+            }
+            DispatchQueue.main.async { completion(true) }
+        }
+        #else
+        completion(false)
+        #endif
+    }
+
+    #if os(iOS)
+    /// Applies a changed microphone or audio mode to the audio capture that
+    /// already runs, unless a take, a pause or a countdown has the mic: the
+    /// next attach applies it then. `sessionQueue` only.
+    private func reattachIdleAudio() {
+        guard !isRecording, !isPaused, !isAudioCaptureSuspended,
+              audioCaptureSession != nil else { return }
+        _ = attachAudioToSessionIfNeeded()
+    }
+    #endif
 
     /// Set by the AVAudioSession interruption observer. While true the
     /// audio capture path is known to be silent and we skip appending
@@ -6200,6 +6231,44 @@ extension CameraController {
             )
         }
         return failure
+    }
+
+    /// Mirrors what the front camera records, or stops mirroring it, on the
+    /// running session. `completion` runs on the main queue.
+    func setMirrorFrontCameraOutput(
+        _ enabled: Bool,
+        completion: @escaping ([String: Any]?, String?) -> Void
+    ) {
+        sessionQueue.async { [weak self] in
+            guard let self else {
+                DispatchQueue.main.async { completion(nil, "The camera was released") }
+                return
+            }
+            guard !self.isRecording, !self.isFinalizingRecording else {
+                DispatchQueue.main.async { completion(nil, "Cannot change mirroring while recording") }
+                return
+            }
+            if enabled != self.mirrorFrontCameraOutput {
+                self.mirrorFrontCameraOutput = enabled
+                self.captureSession?.beginConfiguration()
+                self.applyVideoConnectionSettings()
+                if let connection = self.secondaryOutput?.connection(with: .video),
+                   connection.isVideoMirroringSupported {
+                    connection.isVideoMirrored =
+                        self.secondaryDevice?.position == .front && enabled
+                }
+                self.captureSession?.commitConfiguration()
+                #if os(iOS)
+                // Left and right of the stereo image follow the picture.
+                self.refreshStereoInputAfterCameraChange(finalizing: false)
+                #endif
+                DivineCameraLog.shared.info(
+                    "Front camera mirroring \(enabled ? "on" : "off")",
+                    name: "DivineCamera.Recording"
+                )
+            }
+            DispatchQueue.main.async { completion(self.getCameraState(), nil) }
+        }
     }
 
     /// Orients and mirrors the video, photo and preview connections for the

@@ -10666,6 +10666,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoRecorderCameraSettingsMicrophoneSection => 'Mikrofon';
 
   @override
+  String get videoRecorderCameraSettingsRecordingSection => 'Perekaman';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Otomatis';
 
   @override
@@ -18723,8 +18726,7 @@ class AppLocalizationsId extends AppLocalizations {
       'Bahasa, teks, tampilan video, dan filter';
 
   @override
-  String get settingsCreateShareSubtitle =>
-      'Perekaman, penerbitan, dan alat kreator';
+  String get settingsCreateShareSubtitle => 'Penerbitan dan alat kreator';
 
   @override
   String get settingsPrivacySafetySubtitle =>

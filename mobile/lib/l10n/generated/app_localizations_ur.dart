@@ -10769,6 +10769,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoRecorderCameraSettingsMicrophoneSection => 'مائیکروفون';
 
   @override
+  String get videoRecorderCameraSettingsRecordingSection => 'ریکارڈنگ';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneAutomatic => 'خودکار';
 
   @override
@@ -18862,8 +18865,7 @@ class AppLocalizationsUr extends AppLocalizations {
       'زبان، کیپشنز، ویڈیو لے آؤٹ اور فلٹرز';
 
   @override
-  String get settingsCreateShareSubtitle =>
-      'ریکارڈنگ، اشاعت اور تخلیق کار کے ٹولز';
+  String get settingsCreateShareSubtitle => 'اشاعت اور تخلیق کار کے ٹولز';
 
   @override
   String get settingsPrivacySafetySubtitle =>

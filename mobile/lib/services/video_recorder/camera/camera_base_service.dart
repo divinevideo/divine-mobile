@@ -74,13 +74,13 @@ abstract class CameraService {
   /// level (default: false).
   /// [preferUnprocessedAudio] captures the microphone without the platform's
   /// speech-tuned noise suppression, so instruments survive at their real
-  /// level (default: false). iOS and Android — see
-  /// `MusicModePreferenceService`.
+  /// level (default: false). iOS and Android; see [RecordingOutputControl]
+  /// for changing it while the camera is open.
   /// [videoStabilizationMode] is applied by the first capture-session
   /// configuration; a mode the opened lens cannot take falls back to off.
   /// [mirrorFrontCameraOutput] saves front camera clips and stills mirrored,
-  /// the way the preview shows them (default: false) — see
-  /// `FrontCameraMirrorPreferenceService`.
+  /// the way the preview shows them (default: false); see
+  /// [RecordingOutputControl] too.
   ///
   /// Mobile implementations rethrow platform initialization failures after
   /// updating [initializationError]. Callers must handle those exceptions.
@@ -345,4 +345,20 @@ abstract interface class AudioInputSelection {
   /// the platform pick again with `null`. The camera keeps the choice until
   /// it is initialized again. Returns true when the camera took it.
   Future<bool> setAudioInput(String? id);
+}
+
+/// A camera service that can change how it records while it is open, rather
+/// than only through [CameraService.initialize].
+///
+/// Optional, like [DualCameraCapture]. Both calls return true when the
+/// camera took the choice.
+abstract interface class RecordingOutputControl {
+  /// Captures the microphone without the platform's speech-tuned processing,
+  /// or with it again. A running take keeps what it started with.
+  Future<bool> setPreferUnprocessedAudio({required bool enabled});
+
+  /// Mirrors what the front camera records, or stops mirroring it. May
+  /// rebuild the capture session, which freezes the preview meanwhile.
+  /// Refused while a take runs or the camera switches.
+  Future<bool> setMirrorFrontCameraOutput({required bool enabled});
 }

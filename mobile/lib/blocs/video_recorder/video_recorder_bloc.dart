@@ -52,9 +52,7 @@ import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/observability/stop_motion_assemble_trace.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
-import 'package:openvine/services/front_camera_mirror_preference_service.dart';
 import 'package:openvine/services/haptic_service.dart';
-import 'package:openvine/services/music_mode_preference_service.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/performance_monitoring_service.dart';
 import 'package:openvine/services/video_editor/clip_media_duration.dart';
@@ -361,6 +359,17 @@ class VideoRecorderBloc
       _onAudioInputSelected,
       transformer: sequential(),
     );
+    on<VideoRecorderHoldToRecordChanged>(_onHoldToRecordChanged);
+    // One request at a time each: a refused choice goes back to the one
+    // before it, which must be what the camera actually holds.
+    on<VideoRecorderMusicModeChanged>(
+      _onMusicModeChanged,
+      transformer: sequential(),
+    );
+    on<VideoRecorderFrontCameraMirrorChanged>(
+      _onFrontCameraMirrorChanged,
+      transformer: sequential(),
+    );
     on<VideoRecorderActionRailToggled>(_onActionRailToggled);
     on<VideoRecorderCameraSettingsOpened>(_onCameraSettingsOpened);
     on<VideoRecorderCameraSettingsClosed>(_onCameraSettingsClosed);
@@ -506,6 +515,15 @@ class VideoRecorderBloc
   /// SharedPreferences key for the low-light boost's on/off choice.
   static const lowLightBoostPrefsKey = 'camera_low_light_boost_enabled';
 
+  /// SharedPreferences key for recording only while the shutter is held.
+  static const holdToRecordPrefsKey = 'hold_to_record_enabled';
+
+  /// SharedPreferences key for the microphone without speech processing.
+  static const musicModePrefsKey = 'music_mode_enabled';
+
+  /// SharedPreferences key for saving front camera footage mirrored.
+  static const frontCameraMirrorPrefsKey = 'mirror_front_camera';
+
   static const _lastUsedPhoneLensKey = 'camera_last_used_lens';
   // A legacy Mac choice of "back" could mean a USB webcam. Keep choices
   // made under the built-in and Continuity Camera policy in a separate key.
@@ -517,6 +535,9 @@ class VideoRecorderBloc
     levelEnabledPrefsKey,
     filtersEnabledPrefsKey,
     lowLightBoostPrefsKey,
+    holdToRecordPrefsKey,
+    musicModePrefsKey,
+    frontCameraMirrorPrefsKey,
     _lastUsedPhoneLensKey,
     _lastUsedMacLensKey,
   ];
@@ -793,6 +814,10 @@ class VideoRecorderBloc
         showLevel: prefs.getBool(levelEnabledPrefsKey) ?? false,
         showFilters: prefs.getBool(filtersEnabledPrefsKey) ?? false,
         isLowLightBoostEnabled: prefs.getBool(lowLightBoostPrefsKey) ?? false,
+        isHoldToRecordEnabled: prefs.getBool(holdToRecordPrefsKey) ?? false,
+        isMusicModeEnabled: prefs.getBool(musicModePrefsKey) ?? false,
+        isFrontCameraMirrored:
+            prefs.getBool(frontCameraMirrorPrefsKey) ?? false,
       ),
     );
 
@@ -837,20 +862,15 @@ class VideoRecorderBloc
         videoQuality: event.videoQuality,
         initialLens: initialLens,
         enableAutoLensSwitch: true,
-        // Read at init because the audio-session mode is chosen once per
-        // capture session; flipping the setting applies to the next open.
-        preferUnprocessedAudio:
-            prefs.getBool(MusicModePreferenceService.prefsKey) ?? false,
-        // Rides the first bind: applying it after init would rebind the
-        // whole camera a second time on Android.
+        // This and the mirroring ride the first bind: applying them after
+        // init would set the camera up a second time.
+        preferUnprocessedAudio: state.isMusicModeEnabled,
+        // Rides the first bind too, for the same reason.
         videoStabilizationMode: _stabilizationModeFor(
           stabilizes: state.supportsVideoStabilization,
           prefs: prefs,
         ),
-        // Read at init because the outputs' mirroring is fixed when the
-        // camera binds them; flipping the setting applies to the next open.
-        mirrorFrontCameraOutput:
-            prefs.getBool(FrontCameraMirrorPreferenceService.prefsKey) ?? false,
+        mirrorFrontCameraOutput: state.isFrontCameraMirrored,
       );
     } catch (e, stackTrace) {
       initError = e;
@@ -3241,6 +3261,106 @@ class VideoRecorderBloc
     _ => null,
   };
 
+  Future<void> _onHoldToRecordChanged(
+    VideoRecorderHoldToRecordChanged event,
+    Emitter<VideoRecorderBlocState> emit,
+  ) async {
+    if (_isTakeInProgress || event.enabled == state.isHoldToRecordEnabled) {
+      return;
+    }
+    await _setHoldToRecord(emit, enabled: event.enabled);
+  }
+
+  Future<void> _setHoldToRecord(
+    Emitter<VideoRecorderBlocState> emit, {
+    required bool enabled,
+  }) async {
+    emit(state.copyWith(isHoldToRecordEnabled: enabled));
+    await _readSharedPreferences().setBool(holdToRecordPrefsKey, enabled);
+  }
+
+  Future<void> _onMusicModeChanged(
+    VideoRecorderMusicModeChanged event,
+    Emitter<VideoRecorderBlocState> emit,
+  ) async {
+    // The queue can reach this choice after the shutter starts.
+    if (_isTakeInProgress || event.enabled == state.isMusicModeEnabled) return;
+    emit(state.copyWith(isMusicModeEnabled: event.enabled));
+    final applied = await _saveRecordingChoice(
+      musicModePrefsKey,
+      enabled: event.enabled,
+      apply: (camera) =>
+          camera.setPreferUnprocessedAudio(enabled: event.enabled),
+    );
+    if (!applied) emit(state.copyWith(isMusicModeEnabled: !event.enabled));
+  }
+
+  Future<void> _onFrontCameraMirrorChanged(
+    VideoRecorderFrontCameraMirrorChanged event,
+    Emitter<VideoRecorderBlocState> emit,
+  ) async {
+    // The queue can reach this choice after the shutter starts.
+    if (_isTakeInProgress || event.enabled == state.isFrontCameraMirrored) {
+      return;
+    }
+    emit(
+      state.copyWith(
+        isFrontCameraMirrored: event.enabled,
+        isSwitchingCamera: true,
+      ),
+    );
+    final applied = await _saveRecordingChoice(
+      frontCameraMirrorPrefsKey,
+      enabled: event.enabled,
+      apply: (camera) =>
+          camera.setMirrorFrontCameraOutput(enabled: event.enabled),
+    );
+    // No full re-sync: the lens, its zoom and its flash stay as they were.
+    emit(
+      state.copyWith(
+        isFrontCameraMirrored: applied ? event.enabled : !event.enabled,
+        isSwitchingCamera: false,
+        // The preview turns the picture the other way from here on.
+        cameraRebuildCount: state.cameraRebuildCount + 1,
+        // A mirrored front camera can record fewer of them.
+        slowMotionFrameRates: _offeredSlowMotionFrameRates,
+        slowMotionFrameRate: _slowMotion?.slowMotionFrameRate,
+        clearSlowMotionFrameRate: _slowMotion?.slowMotionFrameRate == null,
+      ),
+    );
+    await _reconcileSlowMotion(emit);
+  }
+
+  /// Saves the on/off choice under [prefsKey] and hands it to the open
+  /// camera with [apply]; a closed one reads it when it starts. Returns
+  /// whether the choice stands. One the camera refuses is taken back.
+  Future<bool> _saveRecordingChoice(
+    String prefsKey, {
+    required bool enabled,
+    required Future<bool> Function(RecordingOutputControl camera) apply,
+  }) async {
+    final prefs = _readSharedPreferences();
+    final camera = switch (_cameraService) {
+      final RecordingOutputControl control when _cameraService.isInitialized =>
+        control,
+      _ => null,
+    };
+    // Sent in the same turn, like the low-light boost: the shutter must not
+    // start a take while this still waits for the disk.
+    final (_, applied) = await (
+      prefs.setBool(prefsKey, enabled),
+      camera == null ? Future.value(true) : apply(camera),
+    ).wait;
+    if (applied) return true;
+    Log.warning(
+      '⚠️ The camera refused $prefsKey: $enabled',
+      name: 'VideoRecorderBloc',
+      category: LogCategory.video,
+    );
+    await prefs.setBool(prefsKey, !enabled);
+    return false;
+  }
+
   void _onCameraSettingsClosed(
     VideoRecorderCameraSettingsClosed event,
     Emitter<VideoRecorderBlocState> emit,
@@ -3300,6 +3420,17 @@ class VideoRecorderBloc
     }
     if (_isTakeInProgress) return;
     await _applyPictureSettings(emit, const CameraPictureSettings());
+    if (_isTakeInProgress) return;
+    if (state.offersHoldToRecord && state.isHoldToRecordEnabled) {
+      await _setHoldToRecord(emit, enabled: false);
+    }
+    // Last and through their own queues: a switch tapped before Reset cannot
+    // land after it, and the mirroring may rebind the camera, which the
+    // steps above must not run into.
+    if (state.offersMusicMode) {
+      addIfOpen(const VideoRecorderMusicModeChanged(enabled: false));
+    }
+    addIfOpen(const VideoRecorderFrontCameraMirrorChanged(enabled: false));
   }
 
   void _onCaptureLookChanged(
@@ -4101,9 +4232,7 @@ class VideoRecorderBloc
         dualCameraPipRotation: state.dualCameraPipRotation,
         dualCameraPipAspectRatio: state.dualCameraPipAspectRatio,
         isDualCameraChosen: state.isDualCameraChosen,
-        slowMotionFrameRates: _reactionRecordingOwner == null
-            ? _slowMotion?.slowMotionFrameRates ?? const []
-            : const [],
+        slowMotionFrameRates: _offeredSlowMotionFrameRates,
         slowMotionFrameRate: _slowMotion?.slowMotionFrameRate,
         chosenSlowMotionFrameRate: state.chosenSlowMotionFrameRate,
         videoStabilizationMode: _cameraService.videoStabilizationMode,
@@ -4118,9 +4247,8 @@ class VideoRecorderBloc
         showGridLines: state.showGridLines,
         // A flip re-syncs, and the rail it was tapped on stays open.
         isActionRailExpanded: state.isActionRailExpanded,
-        // A flip puts the picture settings back to auto, and a lens with
-        // none of them has nothing left to show on the open page. A released
-        // camera keeps them for the next open (see _onInitializeRequested).
+        // A flip puts the picture settings back to auto. A released camera
+        // keeps them for the next open (see _onInitializeRequested).
         pictureSettings: _cameraService.isInitialized
             ? _cameraService.pictureSettings
             : state.pictureSettings,
@@ -4131,12 +4259,11 @@ class VideoRecorderBloc
         isLowLightBoostEnabled: state.isLowLightBoostEnabled,
         audioInputs: state.audioInputs,
         selectedAudioInputId: state.selectedAudioInputId,
+        isHoldToRecordEnabled: state.isHoldToRecordEnabled,
+        isMusicModeEnabled: state.isMusicModeEnabled,
+        isFrontCameraMirrored: state.isFrontCameraMirrored,
         captureLook: state.captureLook,
-        isCameraSettingsOpen:
-            state.isCameraSettingsOpen &&
-            (state.offersCaptureLook ||
-                _cameraService.pictureCapabilities.hasAny ||
-                _isLevelSupported),
+        isCameraSettingsOpen: state.isCameraSettingsOpen,
         // The native take outlives a re-sync. Reading idle here would hide the
         // stop button and let the shutter start a second take on top of it.
         recordingState: state.recordingState,
@@ -4296,6 +4423,11 @@ class VideoRecorderBloc
     final SlowMotionCapture slowMotion => slowMotion,
     _ => null,
   };
+
+  /// The active camera's slow-motion rates; none for a reaction.
+  List<int> get _offeredSlowMotionFrameRates => _reactionRecordingOwner == null
+      ? _slowMotion?.slowMotionFrameRates ?? const []
+      : const [];
 
   /// Whether [change] must be refused because it rebinds the camera while a
   /// take is in flight. A rebind mid-take ends it without a clip on Android,

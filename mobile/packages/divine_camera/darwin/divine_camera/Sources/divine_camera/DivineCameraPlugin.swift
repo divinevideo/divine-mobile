@@ -187,6 +187,7 @@ public class DivineCameraPlugin: NSObject, FlutterPlugin {
         "setFlashMode", "setRemoteRecordControlEnabled",
         "setVideoStabilizationMode", "setDualCameraEnabled", "setSlowMotionFrameRate",
         "setLowLightBoostEnabled", "setAudioInput",
+        "setPreferUnprocessedAudio", "setMirrorFrontCameraOutput",
     ]
 
     private static func logLifecycleCall(_ call: FlutterMethodCall) {
@@ -309,6 +310,30 @@ public class DivineCameraPlugin: NSObject, FlutterPlugin {
             }
             controller.setAudioInput(args["id"] as? String) { applied in
                 result(applied)
+            }
+
+        case "setPreferUnprocessedAudio":
+            let args = call.arguments as? [String: Any] ?? [:]
+            guard let controller = cameraController else {
+                result(Self.cameraError("NOT_INITIALIZED", "Camera not initialized"))
+                return
+            }
+            controller.setPreferUnprocessedAudio(args["enabled"] as? Bool ?? false) { applied in
+                result(applied)
+            }
+
+        case "setMirrorFrontCameraOutput":
+            let args = call.arguments as? [String: Any] ?? [:]
+            guard let controller = cameraController else {
+                result(Self.cameraError("NOT_INITIALIZED", "Camera not initialized"))
+                return
+            }
+            controller.setMirrorFrontCameraOutput(args["enabled"] as? Bool ?? false) { state, error in
+                if let error {
+                    result(Self.cameraError("MIRROR_ERROR", error))
+                } else {
+                    result(state)
+                }
             }
 
         case "setLowLightBoostEnabled":
