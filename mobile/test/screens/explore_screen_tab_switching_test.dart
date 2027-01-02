@@ -10,10 +10,14 @@ void main() {
   group('Explore tab selection', () {
     test('Tab name provider persists state across widget recreation', () {
       // Setup: Create container
-      final container = ProviderContainer();
+      final container = ProviderContainer(
+        overrides: [
+          exploreTabPreferenceProvider.overrideWithValue(null),
+        ],
+      );
       addTearDown(container.dispose);
 
-      // Verify initial state (default is New Videos by stable name)
+      // Verify initial state (default is For You by stable name)
       expect(container.read(exploreTabNameProvider), exploreDefaultTabName);
 
       // Simulate user switching to Trending.

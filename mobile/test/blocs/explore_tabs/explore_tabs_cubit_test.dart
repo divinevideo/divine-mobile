@@ -144,9 +144,9 @@ void main() {
         expect(withNew.tabNames, [...withoutNew.tabNames, exploreNewTabName]);
       });
 
-      test('defaults to the Latest tab', () {
+      test('defaults to For You with Latest when unavailable', () {
         const state = ExploreTabsState(newCreatorsAvailable: true);
-        expect(exploreDefaultTabName, exploreLatestTabName);
+        expect(exploreDefaultTabName, exploreForYouTabName);
         expect(
           state.nameForIndex(state.indexForName(exploreDefaultTabName)),
           exploreLatestTabName,
@@ -272,9 +272,9 @@ void main() {
 
       test('completes when the tab Explore opened on shows its grid', () async {
         cubit
-          ..trackScreenLoad(initialTabName: exploreDefaultTabName)
+          ..trackScreenLoad(initialTabName: exploreLatestTabName)
           ..reportFeedTabShown(
-            exploreDefaultTabName,
+            exploreLatestTabName,
             itemCount: 30,
             hasMore: true,
           );
@@ -284,7 +284,7 @@ void main() {
         expect(
           recorder.loads.single,
           allOf(
-            containsPair(AnalyticsParam.tab, exploreDefaultTabName),
+            containsPair(AnalyticsParam.tab, exploreLatestTabName),
             containsPair(AnalyticsParam.itemCount, 30),
           ),
         );
@@ -301,8 +301,8 @@ void main() {
 
       test('reports failure when the tab shows its error', () async {
         cubit
-          ..trackScreenLoad(initialTabName: exploreDefaultTabName)
-          ..reportFeedTabFailed(exploreDefaultTabName);
+          ..trackScreenLoad(initialTabName: exploreLatestTabName)
+          ..reportFeedTabFailed(exploreLatestTabName);
         await pumpEventQueue();
 
         expect(recorder.results, [SurfaceLoadResult.failure]);
@@ -311,7 +311,7 @@ void main() {
       test('reports dismissed when the user leaves the tab first, and ignores '
           'the tab they moved to', () async {
         cubit
-          ..trackScreenLoad(initialTabName: exploreDefaultTabName)
+          ..trackScreenLoad(initialTabName: exploreLatestTabName)
           ..trackTabChange(explorePopularTabName)
           ..reportFeedTabShown(explorePopularTabName, itemCount: 12);
         await pumpEventQueue();
@@ -320,7 +320,7 @@ void main() {
       });
 
       test('reports dismissed when closed before the grid showed', () async {
-        cubit.trackScreenLoad(initialTabName: exploreDefaultTabName);
+        cubit.trackScreenLoad(initialTabName: exploreLatestTabName);
         await cubit.close();
         await pumpEventQueue();
 
@@ -330,7 +330,7 @@ void main() {
       test('does not time a tab that reports no grid', () async {
         cubit
           ..trackScreenLoad(initialTabName: exploreClassicsTabName)
-          ..reportFeedTabShown(exploreDefaultTabName, itemCount: 30);
+          ..reportFeedTabShown(exploreLatestTabName, itemCount: 30);
         await cubit.close();
         await pumpEventQueue();
 

@@ -20,7 +20,7 @@ const exploreLatestTabName = 'latest';
 const exploreNewTabName = 'new';
 
 /// Default tab name selected when no other selection applies.
-const String exploreDefaultTabName = exploreLatestTabName;
+const String exploreDefaultTabName = exploreForYouTabName;
 
 /// Internal tab name for the Classics tab.
 const exploreClassicsTabName = 'classics';
@@ -110,12 +110,11 @@ class ExploreTabsState extends Equatable {
   /// Number of visible tabs.
   int get tabCount => tabNames.length;
 
-  /// Resolves a tab [name] to its index, falling back to the default tab.
+  /// Resolves a tab [name] to its index, falling back to always-available Latest.
   int indexForName(String name) {
     final index = tabNames.indexOf(name);
     if (index >= 0) return index;
-    final fallback = tabNames.indexOf(exploreDefaultTabName);
-    return fallback >= 0 ? fallback : 0;
+    return tabNames.indexOf(exploreLatestTabName);
   }
 
   /// Resolves a tab [index] to its name, falling back to `popular`.

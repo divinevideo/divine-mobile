@@ -47,7 +47,7 @@ class ExploreTabsCubit extends Cubit<ExploreTabsState> {
   /// and [reportFeedTabFailed], so Explore's load is timed only when it opens
   /// on one of them.
   static const Set<String> _timedTabs = {
-    exploreDefaultTabName,
+    exploreLatestTabName,
     explorePopularTabName,
   };
 

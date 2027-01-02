@@ -35,6 +35,7 @@ import 'package:openvine/services/curated_lists/curated_list_session_coordinator
 import 'package:openvine/services/divine_host_filter_service.dart';
 import 'package:openvine/services/dm_typing_preference_service.dart';
 import 'package:openvine/services/dm_video_blur_preference_service.dart';
+import 'package:openvine/services/explore_tab_preference.dart';
 import 'package:openvine/services/language_preference_service.dart';
 import 'package:openvine/services/messages_preference_service.dart';
 import 'package:openvine/services/minor_account_review_status_store.dart';
@@ -346,6 +347,38 @@ void main() {
           'series-a',
         ]);
       });
+    });
+
+    group('Explore tab choice', () {
+      for (final removing in [false, true]) {
+        test(
+          'clears only the owner on ${removing ? 'account removal' : 'destructive sign-out'}',
+          () async {
+            final owner = testPubkeyFromSeed(307);
+            final choice = ExploreTabPreference(prefs, owner);
+            final other = ExploreTabPreference(prefs, testPubkeyFromSeed(308));
+            await choice.select('lists');
+            await other.select('popular');
+
+            await service.clearUserSpecificData(isIdentityChange: true);
+            expect(choice.selected, 'lists');
+            if (removing) {
+              await service.deleteAccountData(
+                owner,
+                userNpub: NostrKeyUtils.encodePubKey(owner),
+                preserveActiveSession: true,
+              );
+            } else {
+              await service.clearUserSpecificData(
+                deleteUserData: true,
+                userPubkey: owner,
+              );
+            }
+            expect(choice.selected, isNull);
+            expect(other.selected, 'popular');
+          },
+        );
+      }
     });
 
     group('badge claimant rules', () {
