@@ -1347,9 +1347,11 @@ class BadgeRepository {
     }
 
     Future<Set<String>> load() async {
-      final subscriptions = (await _loadSubscriptions(
-        requireComplete: true,
-        callerAwaiting: () => !expired,
+      final subscriptions = (await NostrClient.readForDisplay(
+        () => _loadSubscriptions(
+          requireComplete: true,
+          callerAwaiting: () => !expired,
+        ),
       )).toList();
       if (expired || !_isSubscriptionSessionCurrent(pubkey, session)) {
         throw const BadgeReadIncompleteException(

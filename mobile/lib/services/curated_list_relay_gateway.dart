@@ -113,7 +113,8 @@ class CuratedListRelayGateway {
   /// finishing.
   ///
   /// [timeout] bounds each of up to two reads, so a call can take twice as
-  /// long. Throws [ArgumentError] when [listId] is empty or [ownerPubkey] is
+  /// long, plus the wait for the owner's relays ([NostrClient.ownRelayList]).
+  /// Throws [ArgumentError] when [listId] is empty or [ownerPubkey] is
   /// not lowercase hex.
   Future<CuratedListRelaySnapshot> readOwnedListForMutation(
     String ownerPubkey,

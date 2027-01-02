@@ -11,6 +11,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keycast_flutter/keycast_flutter.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nostr_client/nostr_client.dart'
+    show SharedPreferencesRelayStorage;
 import 'package:nostr_key_manager/nostr_key_manager.dart';
 import 'package:nostr_sdk/client_utils/keys.dart';
 import 'package:nostr_sdk/nostr_sdk.dart'
@@ -775,6 +777,22 @@ void main() {
           expect(storedLogins(), {archive: raw});
         });
       }
+
+      test('drops the relays saved for the account being left', () async {
+        const relayKeys = [
+          SharedPreferencesRelayStorage.defaultKey,
+          SharedPreferencesRelayStorage.defaultRemovedRelaysKey,
+        ];
+        final target = await keepLocalKey();
+        final outgoing = await importedAccount();
+        for (final key in relayKeys) {
+          await prefs.setStringList(key, ['wss://private.example']);
+        }
+
+        await switchAccount(outgoing, target, AuthenticationSource.automatic);
+
+        expect(relayKeys.where(prefs.containsKey), isEmpty);
+      });
 
       test('files a kept Divine login when a token beside it can no longer be '
           'read', () async {

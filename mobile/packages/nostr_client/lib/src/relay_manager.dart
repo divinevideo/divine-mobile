@@ -166,6 +166,9 @@ class RelayManager {
   /// Whether the manager has been initialized
   bool _initialized = false;
 
+  bool _relaysLoaded = false;
+  bool _pendingConfigurationSave = false;
+
   /// Whether [dispose] has run.
   bool _disposed = false;
 
@@ -230,6 +233,11 @@ class RelayManager {
 
   /// Whether the manager has been initialized
   bool get isInitialized => _initialized;
+
+  /// Whether [configuredRelays] holds the relays saved on this device.
+  ///
+  /// True before [isInitialized], which also waits for their connections.
+  bool get hasLoadedRelays => _relaysLoaded;
 
   /// Ensure the user-removal intent ledger has been loaded from storage.
   ///
@@ -306,10 +314,13 @@ class RelayManager {
         _log('Filtered $userRemovedCount user-removed relays from storage');
       }
       if (blockedCount > 0 || droppedCount > 0 || userRemovedCount > 0) {
-        // Persist the filtered list so removed entries don't reappear
-        // on the next launch.
+        _pendingConfigurationSave = true;
+      }
+      // Include additions before startup and any that finish during the save.
+      while (_pendingConfigurationSave) {
+        _pendingConfigurationSave = false;
         await storage.saveRelays(_configuredRelays);
-        _log('Saved filtered relay list to storage');
+        _log('Saved merged relay list to storage');
       }
       _log('Loaded ${_configuredRelays.length} relays from storage');
     }
@@ -323,6 +334,8 @@ class RelayManager {
       _configuredRelays.insert(0, normalizedDefault);
       _log('Added default relay: $normalizedDefault');
     }
+
+    _relaysLoaded = true;
 
     // Initialize status for all configured relays
     for (final url in _configuredRelays) {
@@ -464,12 +477,13 @@ class RelayManager {
     _configuredRelays.remove(normalizedUrl);
     _relayStatuses.remove(normalizedUrl);
 
+    // Before the first wait, or an automatic add could bring the relay back.
+    final removedByUser = source == RelayRemoveSource.user;
+    if (removedByUser) _userRemovedRelays.add(normalizedUrl);
+
     // Persist configuration
     await _saveConfiguration();
-    if (source == RelayRemoveSource.user) {
-      _userRemovedRelays.add(normalizedUrl);
-      await _saveUserRemovedRelays();
-    }
+    if (removedByUser) await _saveUserRemovedRelays();
 
     _notifyStatusChange();
     return true;
@@ -1006,6 +1020,13 @@ class RelayManager {
     _notifyStatusChange();
   }
 
+  /// Completes when every connection attempt running now has ended.
+  Future<void> runningConnectionAttempts() => Future.wait([
+    for (final dial in _dials.values)
+      // Whoever dialled gets the error; here the attempt has just ended.
+      dial.result.future.then((_) {}, onError: (_) {}),
+  ]);
+
   /// Connects [url], or joins the connection attempt already running for it.
   ///
   /// With [supersede], a running attempt is replaced instead of joined: the
@@ -1193,8 +1214,16 @@ class RelayManager {
   }
 
   Future<void> _saveConfiguration() async {
+    // The saved relays may belong to the next account by now.
+    if (_disposed) return;
     final storage = _config.storage;
     if (storage != null) {
+      // Discovery can add relays before initialize(). Writing that partial
+      // list now would erase the saved relays before we could read them.
+      if (!_relaysLoaded) {
+        _pendingConfigurationSave = true;
+        return;
+      }
       await storage.saveRelays(_configuredRelays);
       _log('Saved ${_configuredRelays.length} relays to storage');
     }

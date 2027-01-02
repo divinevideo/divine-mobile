@@ -21,7 +21,9 @@ This document outlines the required Nostr event types (kinds) that Divine uses f
   does not answer stops the save, and the user is told which one it was. A save
   that also publishes to Divine's relay (the remix setting, or one stamped more
   than 30 seconds ahead of the device's clock) waits for that relay even when it
-  is not on the list. When no relay answers, nothing is published either
+  is not on the list. When no relay answers, nothing is published either. The
+  read first waits for the account's relay list (Kind 10002): when no indexer
+  answers and this device has no saved list, nothing is published
 
 **Example Structure:**
 ```json

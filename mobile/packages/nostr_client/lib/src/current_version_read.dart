@@ -43,7 +43,8 @@ final class CurrentVersionFailed extends CurrentVersionRead {
     this.incompleteRelays = const [],
   });
 
-  /// Whether no relay took the read at all, as when the device is offline.
+  /// Whether no relay took the read at all, as when the device is offline, the
+  /// user's relay list could not be looked up, or the client is still starting.
   final bool noRelay;
 
   /// The relays that did answer.

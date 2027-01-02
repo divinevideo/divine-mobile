@@ -1117,6 +1117,46 @@ void main() {
         },
       );
 
+      test('stays removed when it is added automatically meanwhile', () async {
+        final saved = Completer<void>();
+        when(
+          () => mockStorage.loadRelays(),
+        ).thenAnswer((_) async => [testCustomRelayUrl]);
+        when(() => mockStorage.saveRelays(any())).thenAnswer((_) async {});
+        when(() => mockStorage.loadRemovedRelays()).thenAnswer((_) async => []);
+        when(
+          () => mockStorage.saveRemovedRelays(any()),
+        ).thenAnswer((_) async {});
+        final managerWithStorage = RelayManager(
+          config: _createTestConfig(storage: mockStorage),
+          relayPool: mockRelayPool,
+        );
+        await managerWithStorage.initialize();
+        expect(
+          managerWithStorage.configuredRelays,
+          contains(testCustomRelayUrl),
+        );
+        when(
+          () => mockStorage.saveRelays(any()),
+        ).thenAnswer((_) => saved.future);
+
+        final removal = managerWithStorage.removeRelay(
+          testCustomRelayUrl,
+          source: RelayRemoveSource.user,
+        );
+        await pumpEventQueue();
+        final adding = managerWithStorage.addRelay(testCustomRelayUrl);
+        await pumpEventQueue();
+        saved.complete();
+        await removal;
+
+        expect(await adding, isFalse);
+        expect(
+          managerWithStorage.configuredRelays,
+          isNot(contains(testCustomRelayUrl)),
+        );
+      });
+
       test('automatic removal does not persist user removal intent', () async {
         final storage = InMemoryRelayStorage([testCustomRelayUrl]);
         final managerWithStorage = RelayManager(
@@ -1696,6 +1736,30 @@ void main() {
         await pumpEventQueue();
 
         expect(added, isFalse);
+      });
+
+      test('a relay still connecting at dispose is not saved', () async {
+        final storage = InMemoryRelayStorage([testCustomRelayUrl]);
+        final leaving = RelayManager(
+          config: _createTestConfig(storage: storage),
+          relayPool: mockRelayPool,
+        );
+        await leaving.initialize();
+        when(
+          () => mockRelayPool.add(
+            any(),
+            autoSubscribe: any(named: 'autoSubscribe'),
+          ),
+        ).thenAnswer((_) => Completer<bool>().future);
+        final adding = leaving.addRelay('wss://still-connecting.example');
+        await pumpEventQueue();
+        // An account change clears the saved relays, then closes the client.
+        await storage.saveRelays([]);
+
+        await leaving.dispose();
+
+        expect(await adding, isFalse);
+        expect(await storage.loadRelays(), isEmpty);
       });
 
       test('reconnectRelay replaces a dial in flight', () async {

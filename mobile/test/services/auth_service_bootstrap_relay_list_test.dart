@@ -123,7 +123,7 @@ void main() {
       'publishes bootstrap kind:10002 when discovery returns empty',
       () async {
         final discovery = _ControllableRelayDiscoveryService(
-          outcome: () => RelayDiscoveryResult.failure('No relay list found'),
+          outcome: RelayDiscoveryResult.empty,
         );
         final recorder = _BootstrapCallbackRecorder(publishResult: true);
         final authService = buildAuthService(
@@ -169,7 +169,7 @@ void main() {
       },
     );
 
-    test('also publishes when discovery throws (catch branch)', () async {
+    test('does NOT publish when discovery throws (#3181)', () async {
       final discovery = _ControllableRelayDiscoveryService(
         outcome: () => throw Exception('connection refused'),
       );
@@ -182,9 +182,9 @@ void main() {
 
       await authService.debugDiscoverUserRelays(testNpub);
 
-      expect(recorder.invocations, hasLength(1));
+      expect(recorder.invocations, isEmpty);
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getBool(flagKey), isTrue);
+      expect(prefs.getBool(flagKey), isNull);
     });
 
     test(
@@ -214,7 +214,7 @@ void main() {
       SharedPreferences.setMockInitialValues({flagKey: true});
 
       final discovery = _ControllableRelayDiscoveryService(
-        outcome: () => RelayDiscoveryResult.failure('No relay list found'),
+        outcome: RelayDiscoveryResult.empty,
       );
       final recorder = _BootstrapCallbackRecorder(publishResult: true);
       final authService = buildAuthService(
@@ -230,7 +230,7 @@ void main() {
 
     test('does NOT publish when no identity is set', () async {
       final discovery = _ControllableRelayDiscoveryService(
-        outcome: () => RelayDiscoveryResult.failure('No relay list found'),
+        outcome: RelayDiscoveryResult.empty,
       );
       final recorder = _BootstrapCallbackRecorder(publishResult: true);
       // No identity passed — simulates unauthenticated / read-only session.
@@ -245,7 +245,7 @@ void main() {
 
     test('does NOT publish when no callback is registered', () async {
       final discovery = _ControllableRelayDiscoveryService(
-        outcome: () => RelayDiscoveryResult.failure('No relay list found'),
+        outcome: RelayDiscoveryResult.empty,
       );
       // No recorder passed — simulates window where AuthService runs
       // discovery before NostrService registers the callback.
@@ -266,7 +266,7 @@ void main() {
         when(() => mockSigner.signEvent(any())).thenAnswer((_) async => null);
 
         final discovery = _ControllableRelayDiscoveryService(
-          outcome: () => RelayDiscoveryResult.failure('No relay list found'),
+          outcome: RelayDiscoveryResult.empty,
         );
         final recorder = _BootstrapCallbackRecorder(publishResult: true);
         final authService = buildAuthService(
@@ -286,7 +286,7 @@ void main() {
 
     test('flag is NOT set when callback reports publish failure', () async {
       final discovery = _ControllableRelayDiscoveryService(
-        outcome: () => RelayDiscoveryResult.failure('No relay list found'),
+        outcome: RelayDiscoveryResult.empty,
       );
       final recorder = _BootstrapCallbackRecorder(publishResult: false);
       final authService = buildAuthService(
@@ -306,7 +306,7 @@ void main() {
 
     test('flag is NOT set when callback throws', () async {
       final discovery = _ControllableRelayDiscoveryService(
-        outcome: () => RelayDiscoveryResult.failure('No relay list found'),
+        outcome: RelayDiscoveryResult.empty,
       );
       Future<bool> throwingCallback(Event _, List<String> _) async =>
           throw Exception('publish broke');
@@ -337,7 +337,7 @@ void main() {
 
         fakeAsync((async) {
           final discovery = _ControllableRelayDiscoveryService(
-            outcome: () => RelayDiscoveryResult.failure('No relay list found'),
+            outcome: RelayDiscoveryResult.empty,
           );
           final recorder = _BootstrapCallbackRecorder(publishResult: true);
           final authService = buildAuthService(
@@ -376,7 +376,7 @@ void main() {
         const stagingRelayUrl = 'wss://relay.staging.divine.video';
 
         final discovery = _ControllableRelayDiscoveryService(
-          outcome: () => RelayDiscoveryResult.failure('No relay list found'),
+          outcome: RelayDiscoveryResult.empty,
         );
         final recorder = _BootstrapCallbackRecorder(publishResult: true);
         final authService = buildAuthService(

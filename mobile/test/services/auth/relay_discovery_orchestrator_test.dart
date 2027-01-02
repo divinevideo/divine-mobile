@@ -1,6 +1,7 @@
 // ABOUTME: Tests for RelayDiscoveryOrchestrator — NIP-65 discovery write-backs,
 // ABOUTME: stale-session guard, fallback relays, and bootstrap kind:10002.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -25,7 +26,7 @@ void main() {
       '6b911fd37cdf5c81d4c0adb1ab7fa822ed253ab0ad9aa18d77257c88b29b718e';
   const testPubkey =
       '385c3a6ec0b9d57a4330dbd6284989be5bd00e41c535f9ca39b6ae7c521b81cd';
-  const testNpub = 'npub1testonly';
+  final testNpub = Nip19.encodePubKey(testPubkey);
   const primaryRelayUrl = 'wss://relay.test.divine.video';
 
   group(RelayDiscoveryOrchestrator, () {
@@ -60,6 +61,10 @@ void main() {
       event.sign(privateKey);
       return event;
     }
+
+    LocalNostrIdentity localIdentity() => LocalNostrIdentity(
+      keyContainer: SecureKeyContainer.fromPrivateKeyHex(testPrivateKey),
+    );
 
     RelayDiscoveryOrchestrator buildOrchestrator({
       WebSocketChannelFactory? profileCheckChannelFactory,
@@ -128,7 +133,7 @@ void main() {
           'set without reporting it as user relays', () async {
         when(
           () => discoveryService.discoverRelays(testNpub),
-        ).thenAnswer((_) async => RelayDiscoveryResult.success(const [], null));
+        ).thenAnswer((_) async => RelayDiscoveryResult.empty());
 
         await buildOrchestrator().discoverUserRelays(testNpub, testPubkey);
 
@@ -168,11 +173,225 @@ void main() {
       });
     });
 
-    group('publishBootstrapRelayList', () {
-      LocalNostrIdentity localIdentity() => LocalNostrIdentity(
-        keyContainer: SecureKeyContainer.fromPrivateKeyHex(testPrivateKey),
-      );
+    group('discoverUserRelays bootstrap (#3181)', () {
+      late int bootstrapCalls;
 
+      setUp(() {
+        bootstrapCalls = 0;
+        identity = localIdentity();
+        bootstrapCallback = (event, relays) async {
+          bootstrapCalls++;
+          return true;
+        };
+      });
+
+      test('publishes a starter list when the user has none', () async {
+        when(
+          () => discoveryService.discoverRelays(testNpub),
+        ).thenAnswer((_) async => RelayDiscoveryResult.empty());
+
+        await buildOrchestrator().discoverUserRelays(testNpub, testPubkey);
+
+        expect(bootstrapCalls, equals(1));
+      });
+
+      test('does not publish one when no indexer answered', () async {
+        when(() => discoveryService.discoverRelays(testNpub)).thenAnswer(
+          (_) async => RelayDiscoveryResult.failure('No indexer answered'),
+        );
+
+        await buildOrchestrator().discoverUserRelays(testNpub, testPubkey);
+
+        expect(bootstrapCalls, isZero);
+        expect(
+          externalRelayCalls.single.$2,
+          equals(IndexerRelayConfig.safeFallbackRelays),
+        );
+      });
+
+      test('does not publish one when discovery throws', () async {
+        when(
+          () => discoveryService.discoverRelays(testNpub),
+        ).thenThrow(Exception('indexers unreachable'));
+
+        await buildOrchestrator().discoverUserRelays(testNpub, testPubkey);
+
+        expect(bootstrapCalls, isZero);
+      });
+    });
+
+    group('userRelayUrls (#12788)', () {
+      final found = RelayDiscoveryResult.success(const [
+        DiscoveredRelay(url: 'wss://a.example'),
+        DiscoveredRelay(url: 'wss://b.example', write: false),
+      ], 'idx');
+      const foundUrls = ['wss://a.example', 'wss://b.example'];
+
+      Future<List<String>?> userRelayUrls(RelayDiscoveryOrchestrator subject) =>
+          subject.userRelayUrls(testPubkey);
+
+      test('waits for the lookup that sign-in started', () async {
+        final lookup = Completer<RelayDiscoveryResult>();
+        when(
+          () => discoveryService.discoverRelays(testNpub),
+        ).thenAnswer((_) => lookup.future);
+        final orchestrator = buildOrchestrator();
+        final signIn = orchestrator.discoverUserRelays(testNpub, testPubkey);
+
+        final urls = userRelayUrls(orchestrator);
+        lookup.complete(found);
+
+        expect(await urls, equals(foundUrls));
+        await signIn;
+        verify(() => discoveryService.discoverRelays(testNpub)).called(1);
+      });
+
+      test('answers from the finished lookup without a new one', () async {
+        when(
+          () => discoveryService.discoverRelays(testNpub),
+        ).thenAnswer((_) async => found);
+        final orchestrator = buildOrchestrator();
+        await orchestrator.discoverUserRelays(testNpub, testPubkey);
+
+        expect(await userRelayUrls(orchestrator), equals(foundUrls));
+        verify(() => discoveryService.discoverRelays(testNpub)).called(1);
+      });
+
+      test('is empty when the user has no list, without waiting for the '
+          'starter list to be published', () async {
+        identity = localIdentity();
+        bootstrapCallback = (event, relays) => Completer<bool>().future;
+        when(
+          () => discoveryService.discoverRelays(testNpub),
+        ).thenAnswer((_) async => RelayDiscoveryResult.empty());
+        final orchestrator = buildOrchestrator();
+        unawaited(orchestrator.discoverUserRelays(testNpub, testPubkey));
+
+        expect(await userRelayUrls(orchestrator), isEmpty);
+      });
+
+      test('is null when no indexer answered', () async {
+        when(() => discoveryService.discoverRelays(testNpub)).thenAnswer(
+          (_) async => RelayDiscoveryResult.failure('No indexer answered'),
+        );
+
+        expect(await userRelayUrls(buildOrchestrator()), isNull);
+      });
+
+      test('is null when the lookup throws', () async {
+        when(
+          () => discoveryService.discoverRelays(testNpub),
+        ).thenThrow(Exception('indexers unreachable'));
+
+        expect(await userRelayUrls(buildOrchestrator()), isNull);
+      });
+
+      test('looks the list up again after a failure and connects its '
+          'relays', () async {
+        final results = [
+          RelayDiscoveryResult.failure('No indexer answered'),
+          found,
+        ];
+        when(
+          () => discoveryService.discoverRelays(testNpub),
+        ).thenAnswer((_) async => results.removeAt(0));
+        final orchestrator = buildOrchestrator();
+        await orchestrator.discoverUserRelays(testNpub, testPubkey);
+        externalRelayCalls.clear();
+
+        expect(await userRelayUrls(orchestrator), equals(foundUrls));
+        await pumpEventQueue();
+        expect(userRelaysWrites.last, equals(found.relays));
+        expect(externalRelayCalls.first.$2, equals(foundUrls));
+      });
+
+      test('publishes the starter list after the read that started the lookup '
+          'has ended', () async {
+        identity = localIdentity();
+        final canRead = Completer<bool>();
+        bootstrapCallback = (event, relays) async {
+          canRead.complete(ReadScope.current?.canRead ?? true);
+          return true;
+        };
+        when(
+          () => discoveryService.discoverRelays(testNpub),
+        ).thenAnswer((_) async => RelayDiscoveryResult.empty());
+        final orchestrator = buildOrchestrator();
+        final read = ReadScope();
+
+        expect(await read.run(() => userRelayUrls(orchestrator)), isEmpty);
+        read.end();
+
+        expect(await canRead.future, isTrue);
+      });
+
+      test('shares one new lookup between saves', () async {
+        final lookup = Completer<RelayDiscoveryResult>();
+        when(
+          () => discoveryService.discoverRelays(testNpub),
+        ).thenAnswer((_) => lookup.future);
+        final orchestrator = buildOrchestrator();
+
+        final saves = Future.wait([
+          userRelayUrls(orchestrator),
+          userRelayUrls(orchestrator),
+        ]);
+        lookup.complete(found);
+
+        expect(await saves, equals([foundUrls, foundUrls]));
+        verify(() => discoveryService.discoverRelays(testNpub)).called(1);
+      });
+
+      test('is null once another account signed in', () async {
+        final lookup = Completer<RelayDiscoveryResult>();
+        when(
+          () => discoveryService.discoverRelays(testNpub),
+        ).thenAnswer((_) => lookup.future);
+
+        final urls = userRelayUrls(buildOrchestrator());
+        sessionCurrent = false;
+        lookup.complete(found);
+
+        expect(await urls, isNull);
+      });
+
+      test('looks nothing up for an account that is not signed in', () async {
+        when(
+          () => discoveryService.discoverRelays(testNpub),
+        ).thenAnswer((_) async => found);
+        sessionCurrent = false;
+
+        expect(await userRelayUrls(buildOrchestrator()), isNull);
+        verifyNever(() => discoveryService.discoverRelays(any()));
+      });
+
+      test('does not answer with the list of the previous account', () async {
+        when(
+          () => discoveryService.discoverRelays('npub1previous'),
+        ).thenAnswer((_) async => found);
+        when(() => discoveryService.discoverRelays(testNpub)).thenAnswer(
+          (_) async => RelayDiscoveryResult.success(const [
+            DiscoveredRelay(url: 'wss://mine.example'),
+          ], 'idx'),
+        );
+        final orchestrator = buildOrchestrator();
+        await orchestrator.discoverUserRelays('npub1previous', 'previous');
+
+        expect(
+          await userRelayUrls(orchestrator),
+          equals(['wss://mine.example']),
+        );
+      });
+
+      test('is empty for an account created here, without a lookup', () async {
+        final orchestrator = buildOrchestrator()..newAccountPubkey = testPubkey;
+
+        expect(await userRelayUrls(orchestrator), isEmpty);
+        verifyNever(() => discoveryService.discoverRelays(any()));
+      });
+    });
+
+    group('publishBootstrapRelayList', () {
       test('no-ops without a current identity', () async {
         var called = false;
         bootstrapCallback = (event, relays) async {

@@ -1111,6 +1111,11 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
   /// Get discovered user relays (NIP-65)
   List<DiscoveredRelay> get userRelays => List.unmodifiable(_userRelays);
 
+  /// The relays in the published list of [pubkey], or null when that list is
+  /// not known. See [RelayDiscoveryOrchestrator.userRelayUrls].
+  Future<List<String>?> publishedRelayUrls(String pubkey) =>
+      _discoveryOrchestrator.userRelayUrls(pubkey);
+
   /// Register a callback to be invoked when NIP-65 relay discovery completes
   /// with a non-empty list. Pass [null] to unregister.
   /// NostrService uses this to add discovered relays to the current client

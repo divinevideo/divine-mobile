@@ -7713,14 +7713,17 @@ class VideosRepository {
           onIncomplete(AuthorPageLimitException(cursor!));
           break;
         }
-        final read = await _nostrClient.queryEventsDetailed([
-          Filter(
-            kinds: [_videoKind],
-            authors: authors,
-            limit: requested,
-            until: cursor,
-          ),
-        ], requireAllRelaysSettled: true);
+        final filter = Filter(
+          kinds: [_videoKind],
+          authors: authors,
+          limit: requested,
+          until: cursor,
+        );
+        final read = await NostrClient.readForDisplay(
+          () => _nostrClient.queryEventsDetailed([
+            filter,
+          ], requireAllRelaysSettled: true),
+        );
         if (read.noRelays || read.timedOut) {
           final error = RelayReadUnavailableException(
             read.noRelays ? 'no relay took the read' : 'the read timed out',
