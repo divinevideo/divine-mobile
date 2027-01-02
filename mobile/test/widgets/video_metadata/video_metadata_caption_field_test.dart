@@ -125,7 +125,7 @@ void main() {
 
   group(VideoMetadataCaptionField, () {
     group('renders', () {
-      testWidgets('leaves room for three lines and grows with longer text', (
+      testWidgets('starts one line tall and grows with longer text', (
         tester,
       ) async {
         await pumpField(tester);
@@ -135,13 +135,13 @@ void main() {
         );
         final emptyHeight = tester.getSize(editable).height;
 
-        await tester.enterText(editable, 'one\ntwo\nthree');
+        await tester.enterText(editable, 'one');
         await tester.pump();
 
         expect(emptyHeight, greaterThan(0));
         expect(tester.getSize(editable).height, equals(emptyHeight));
 
-        await tester.enterText(editable, 'one\ntwo\nthree\nfour');
+        await tester.enterText(editable, 'one\ntwo');
         await tester.pump();
 
         expect(tester.getSize(editable).height, greaterThan(emptyHeight));
