@@ -217,6 +217,58 @@ void main() {
       expect(containerFinder, findsWidgets);
     });
 
+    group('chip tap area', () {
+      Finder pillOf(String hashtag) => find.ancestor(
+        of: find.text('#$hashtag'),
+        matching: find.byType(Container),
+      );
+
+      testWidgets('takes taps above and below the 28dp pill', (tester) async {
+        final tapped = <String>[];
+        await tester.pumpWidget(
+          buildTestWidget(hashtags: ['funny'], onHashtagTap: tapped.add),
+        );
+        final row = tester.getRect(find.byType(TrendingHashtagsSection));
+        final pill = tester.getRect(pillOf('funny'));
+        expect(row.height, equals(52));
+        expect(pill.height, equals(28));
+        expect(pill.center.dy, equals(row.center.dy));
+
+        await tester.tapAt(Offset(pill.center.dx, row.top + 4));
+        await tester.tapAt(Offset(pill.center.dx, row.bottom - 4));
+
+        expect(tapped, equals(['funny', 'funny']));
+      });
+
+      testWidgets('gives a tap between two pills to the nearer one', (
+        tester,
+      ) async {
+        final tapped = <String>[];
+        await tester.pumpWidget(
+          buildTestWidget(hashtags: ['cats', 'dogs'], onHashtagTap: tapped.add),
+        );
+        final cats = tester.getRect(pillOf('cats'));
+        final dogs = tester.getRect(pillOf('dogs'));
+        expect(dogs.left - cats.right, moreOrLessEquals(8));
+
+        await tester.tapAt(Offset(cats.right + 2, cats.center.dy));
+        await tester.tapAt(Offset(dogs.left - 2, dogs.center.dy));
+
+        expect(tapped, equals(['cats', 'dogs']));
+      });
+
+      testWidgets('is at least 48x48dp for a one-letter hashtag', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildTestWidget(hashtags: ['x']));
+
+        final target = tester.getSemantics(find.text('#x')).rect;
+
+        expect(target.width, greaterThanOrEqualTo(48));
+        expect(target.height, greaterThanOrEqualTo(48));
+      });
+    });
+
     group('taps before the next frame', () {
       Future<GoRouter> pumpRow(WidgetTester tester, List<String> tags) async {
         final router = GoRouter(

@@ -83,6 +83,12 @@ class _HashtagLoadingPlaceholder extends StatelessWidget {
   }
 }
 
+/// Space above and below the title and the chips in the fixed-height row.
+const double _rowVerticalInset = 12;
+
+/// Half of the gap between two chips.
+const double _chipHalfGap = 4;
+
 /// Horizontal scrollable list of tappable hashtag chips.
 class _HashtagChipList extends StatelessWidget {
   const _HashtagChipList({
@@ -107,14 +113,16 @@ class _HashtagChipList extends StatelessWidget {
         padding: EdgeInsets.only(
           left: leadingInset,
           right: 16,
-          top: 12,
-          bottom: 12,
-        ),
+        ).add(const EdgeInsetsDirectional.only(end: _chipHalfGap)),
         itemCount: hashtags.length + 1,
         itemBuilder: (context, index) {
           if (index == 0) {
             return Padding(
-              padding: const EdgeInsetsDirectional.only(end: 10),
+              padding: const EdgeInsetsDirectional.only(
+                end: 10 - _chipHalfGap,
+                top: _rowVerticalInset,
+                bottom: _rowVerticalInset,
+              ),
               child: Center(
                 child: Text(
                   context.l10n.trendingTitle,
@@ -174,13 +182,19 @@ class _HashtagChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = _accentColors[colorIndex % _accentColors.length];
 
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(end: 8),
-      child: Semantics(
-        label: context.l10n.trendingHashtagsViewVideosTagged(hashtag),
-        button: true,
-        child: GestureDetector(
-          onTap: onTap,
+    return Semantics(
+      label: context.l10n.trendingHashtagsViewVideosTagged(hashtag),
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        // Inside the detector, so the space around the pill takes taps too: on
+        // its own the pill is only 28dp tall.
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: _chipHalfGap,
+            vertical: _rowVerticalInset,
+          ),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12.8),
             decoration: BoxDecoration(
