@@ -746,6 +746,11 @@ class VineTheme {
     );
   }
 
+  /// Inter's contextual alternates draw an "x" between two digits as "×",
+  /// which misspells npubs, handles and relay addresses. They are off in every
+  /// Inter style because those also appear inside free text.
+  static const _interFontFeatures = [FontFeature.disable('calt')];
+
   static TextStyle _interStyle({
     required double fontSize,
     required FontWeight fontWeight,
@@ -754,6 +759,9 @@ class VineTheme {
     Color? color,
     List<FontFeature>? fontFeatures,
   }) {
+    final features = fontFeatures == null
+        ? _interFontFeatures
+        : [..._interFontFeatures, ...fontFeatures];
     if (useBundledFonts) {
       return TextStyle(
         fontFamily: fontFamilyInter,
@@ -762,7 +770,7 @@ class VineTheme {
         height: height,
         letterSpacing: letterSpacing,
         color: color,
-        fontFeatures: fontFeatures,
+        fontFeatures: features,
       );
     }
     return GoogleFonts.inter(
@@ -771,7 +779,7 @@ class VineTheme {
       height: height,
       letterSpacing: letterSpacing,
       color: color,
-      fontFeatures: fontFeatures,
+      fontFeatures: features,
     );
   }
 

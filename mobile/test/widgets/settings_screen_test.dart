@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,6 +53,7 @@ import 'package:url_launcher_platform_interface/url_launcher_platform_interface.
 
 import '../helpers/go_router.dart';
 import '../helpers/scroll.dart';
+import '../helpers/test_pubkeys.dart';
 import '../helpers/url_launcher_test_double.dart';
 
 class _MockAuthService extends Mock implements AuthService {
@@ -333,6 +335,38 @@ void main() {
         findsOneWidget,
       );
       expect(find.text(l10n.socialProofFollowerCount(12, '12')), findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    });
+
+    // Inter draws an "x" between two digits as a multiplication sign unless the
+    // style turns contextual alternates off. The sign is wider than the letter.
+    testWidgets('account header draws an x between digits as a letter', (
+      tester,
+    ) async {
+      final pubkey = testPubkeyFromSeed(29);
+      const npub =
+          'npub1c3x393cxtkqjazk09rtuhvvljqg7ek0flhegrv8x5w67slfzuldsppvcua';
+      when(() => mockAuthService.currentPublicKeyHex).thenReturn(pubkey);
+
+      await tester.pumpWidget(buildSubject());
+      await tester.pumpAndSettle();
+
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: find.text(npub), matching: find.byType(RichText)),
+      );
+      double widthAt(int index) => paragraph
+          .getBoxesForSelection(
+            TextSelection(baseOffset: index, extentOffset: index + 1),
+          )
+          .single
+          .toRect()
+          .width;
+
+      final betweenDigits = npub.indexOf('3x3') + 1;
+      final betweenLetters = npub.indexOf('cxt') + 1;
+      expect(widthAt(betweenDigits), closeTo(widthAt(betweenLetters), 0.5));
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
