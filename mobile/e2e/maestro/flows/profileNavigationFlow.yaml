@@ -9,4 +9,5 @@ appId: co.openvine.app.staging
 - runFlow: ../tests/profileNavigation.yaml
 
 #Tear down
+- runFlow: ../utils/relaunchAndRemoveKeys.yaml
 - killApp

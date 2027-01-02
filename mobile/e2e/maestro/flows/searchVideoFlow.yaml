@@ -6,4 +6,5 @@ env:
 - runFlow: ../tests/searchVideos.yaml
 
 #Tear down
+- runFlow: ../utils/relaunchAndRemoveKeys.yaml
 - killApp

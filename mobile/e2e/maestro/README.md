@@ -633,10 +633,19 @@ the STAGING relay stores it, and the relay keeps serving the deleted
 kind 1111 to everyone else. Each run therefore still leaves a visible
 comment on whichever video is first in the New grid.
 
-`tests/removeKeys.yaml` is the teardown of every smoke flow and is what makes
-runs repeatable: the Nostr key lives in the iOS keychain and survives both
+`tests/removeKeys.yaml` is the teardown of every flow and suite and is what
+makes runs repeatable: the Nostr key lives in the iOS keychain and survives both
 `launchApp: clearState` and a full app uninstall, so if teardown does not run,
-the next run starts already signed in.
+the next run meets "Continue as" instead of the fresh-install welcome screen.
+Tearing down the next account does not make up for it: the older one stays
+known to the app.
+
+A flow that signs in again or ends removes its account first. Use
+`utils/relaunchAndRemoveKeys.yaml` when it stops on a screen without the bottom
+navigation. `test/tools/maestro_account_teardown_test.dart` fails when a flow or
+suite skips this. A run that fails halfway still leaves its account behind. The
+suites cope, because `loginFreshInstall` accepts both welcome screens; a
+`loginExistingKeys` run on its own does not.
 
 ---
 

@@ -8,4 +8,5 @@ env:
 - runFlow: ../tests/searchTags.yaml
 
 #Tear down
+- runFlow: ../utils/relaunchAndRemoveKeys.yaml
 - killApp

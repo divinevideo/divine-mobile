@@ -53,6 +53,11 @@ env:
 - runFlow: ../tests/loginFreshInstall.yaml
 - runFlow: ../tests/accountSwitching.yaml
 - runFlow: ../tests/backupYourKey.yaml
+# accountSwitching signs back in to the account it remembered. Its key outlives
+# the clearState that loginExistingKeys opens with, and with a key on the
+# device the app shows "Continue as" instead of the sign-in button that flow
+# taps.
+- runFlow: ../utils/relaunchAndRemoveKeys.yaml
 - runFlow:
     file: ../tests/loginExistingKeys.yaml
     env:
@@ -61,5 +66,6 @@ env:
 - runFlow: ../tests/editProfile.yaml
 - runFlow: ../tests/userAlreadyTaken.yaml
 
-#Tear down
+#Tear down: the imported account must not outlive the run.
+- runFlow: ../utils/relaunchAndRemoveKeys.yaml
 - killApp
