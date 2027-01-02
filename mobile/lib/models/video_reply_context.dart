@@ -40,8 +40,11 @@ class VideoReplyContext extends Equatable {
   /// The id of the event the reply answers: the parent comment, or the root.
   String get replyToEventId => parentCommentId ?? rootEventId;
 
-  /// The pubkey of whoever wrote the event the reply answers.
-  String get replyToPubkey => parentAuthorPubkey ?? rootAuthorPubkey;
+  /// The pubkey of whoever wrote the event the reply answers, or `null` for a
+  /// parent comment whose author is unknown: never the root author instead,
+  /// who did not write it.
+  String? get replyToPubkey =>
+      isReplyToComment ? parentAuthorPubkey : rootAuthorPubkey;
 
   factory VideoReplyContext.fromJson(Map<String, dynamic> json) =>
       VideoReplyContext(

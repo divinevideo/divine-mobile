@@ -13,6 +13,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -25,6 +26,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/dm_sticker.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/video_reply_context_provider.dart';
 import 'package:openvine/screens/comments/comments.dart';
 import 'package:openvine/screens/inbox/conversation/dm_sticker_picker.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_composer_attachments.dart';
@@ -35,6 +37,8 @@ import '../../builders/comment_builder.dart';
 import '../../helpers/test_helpers.dart';
 
 class _MockAuthService extends Mock implements AuthService {}
+
+class _MockGoRouter extends Mock implements GoRouter {}
 
 // Nobody is signed in, so no comment renders as the viewer's own.
 class _SignedOutNostrSession extends NostrSession {
@@ -1455,6 +1459,100 @@ void main() {
           [TestCommentIds.comment1Id],
         );
         expect(sent.whereType<CommentSubmitted>(), isEmpty);
+      });
+
+      group('with a video', () {
+        const withoutParent = CommentsListState(
+          rootEventId: testVideoEventId,
+          rootAuthorPubkey: testVideoAuthorPubkey,
+          status: CommentsStatus.success,
+        );
+        const replying = CommentComposerState(
+          activeReplyCommentId: TestCommentIds.comment1Id,
+        );
+        late _MockGoRouter router;
+
+        setUp(() {
+          router = _MockGoRouter();
+          // Stays open, as the camera does: closing it clears the context.
+          when(
+            () => router.push<void>(any(), extra: any(named: 'extra')),
+          ).thenAnswer((_) => Completer<void>().future);
+        });
+
+        Future<void> tapRecord(WidgetTester tester) async {
+          await _openComposerActions(tester);
+          await tester.tap(
+            find.bySemanticsIdentifier('record_video_comment_button'),
+          );
+          await tester.pump();
+        }
+
+        testWidgets('credits the author of a comment that loaded after the '
+            'reply began', (tester) async {
+          final parent = CommentBuilder()
+              .withId(TestCommentIds.comment1Id)
+              .withAuthorPubkey(TestCommentIds.author2Pubkey)
+              .withContent('Parent comment')
+              .build();
+          final listStates = StreamController<CommentsListState>();
+          addTearDown(listStates.close);
+          whenListen(
+            mockListBloc,
+            listStates.stream,
+            initialState: withoutParent,
+          );
+          await tester.pumpWidget(
+            InheritedGoRouter(
+              goRouter: router,
+              child: buildTestWidget(composerState: replying),
+            ),
+          );
+          await tester.pump();
+          listStates.add(
+            withoutParent.copyWith(commentsById: {parent.id: parent}),
+          );
+          await tester.pump();
+
+          await tapRecord(tester);
+
+          final replyContext = ProviderScope.containerOf(
+            tester.element(find.byType(MainCommentInput)),
+          ).read(videoReplyContextProvider)!;
+          expect(replyContext.parentCommentId, TestCommentIds.comment1Id);
+          expect(
+            replyContext.parentAuthorPubkey,
+            TestCommentIds.author2Pubkey,
+          );
+        });
+
+        testWidgets('cancels the reply when its comment has left the list', (
+          tester,
+        ) async {
+          await tester.pumpWidget(
+            InheritedGoRouter(
+              goRouter: router,
+              child: buildTestWidget(
+                listState: withoutParent,
+                composerState: replying,
+              ),
+            ),
+          );
+          await tester.pump();
+
+          await tapRecord(tester);
+
+          verifyNever(
+            () => router.push<void>(any(), extra: any(named: 'extra')),
+          );
+          final sent = verify(
+            () => mockComposerBloc.add(captureAny()),
+          ).captured;
+          expect(
+            sent.whereType<CommentReplyToggled>().map((e) => e.commentId),
+            [TestCommentIds.comment1Id],
+          );
+        });
       });
     });
 

@@ -1305,19 +1305,18 @@ class _MainCommentInputState extends ConsumerState<MainCommentInput> {
 
               // Get display name of user being replied to.
               String? replyToDisplayName;
-              String? replyToAuthorPubkey;
               if (isReplyMode) {
                 final listState = context.read<CommentsListBloc>().state;
                 final replyComment =
                     listState.commentsById[state.activeReplyCommentId!];
                 if (replyComment != null) {
-                  replyToAuthorPubkey = replyComment.authorPubkey;
+                  final authorPubkey = replyComment.authorPubkey;
                   final profile = ref
-                      .watch(userProfileReactiveProvider(replyToAuthorPubkey))
+                      .watch(userProfileReactiveProvider(authorPubkey))
                       .value;
                   replyToDisplayName =
                       profile?.bestDisplayName ??
-                      UserProfile.generatedNameFor(replyToAuthorPubkey);
+                      UserProfile.generatedNameFor(authorPubkey);
                 }
               }
 
@@ -1351,11 +1350,7 @@ class _MainCommentInputState extends ConsumerState<MainCommentInput> {
                     ..add(const MentionSuggestionsCleared());
                 },
                 onVideoReplyPressed: mayReplyWithVideo
-                    ? () => _openVideoReplyCamera(
-                        context,
-                        state,
-                        replyToAuthorPubkey,
-                      )
+                    ? () => _openVideoReplyCamera(context, state)
                     : null,
                 onStickerPressed: () => runDetached(
                   _pickSticker(context),
@@ -1385,29 +1380,15 @@ class _MainCommentInputState extends ConsumerState<MainCommentInput> {
                   if (isEditMode) {
                     composer.add(const CommentEditSubmitted());
                   } else if (isReplyMode) {
-                    // Guard against the parent comment having been removed from the
-                    // store between reply-mode entry and submit (block-by-author
-                    // cleanup, kind-5 delete, or list still loading). Submitting
-                    // with parentAuthorPubkey=null produces a malformed NIP-22
-                    // reply (E tag without matching P tag). Cancel reply mode
-                    // instead so the user can re-target a still-visible comment.
-                    // Read at send time: list changes never rebuild this
-                    // builder, so a value captured at build can be stale.
-                    final parentAuthorPubkey = context
-                        .read<CommentsListBloc>()
-                        .state
-                        .commentsById[state.activeReplyCommentId]
-                        ?.authorPubkey;
-                    if (parentAuthorPubkey == null) {
-                      composer.add(
-                        CommentReplyToggled(state.activeReplyCommentId!),
-                      );
-                      return;
-                    }
+                    final parent = _replyParentOrCancel(
+                      context,
+                      state.activeReplyCommentId!,
+                    );
+                    if (parent == null) return;
                     composer.add(
                       CommentSubmitted(
                         parentCommentId: state.activeReplyCommentId,
-                        parentAuthorPubkey: parentAuthorPubkey,
+                        parentAuthorPubkey: parent.authorPubkey,
                       ),
                     );
                   } else {
@@ -1454,26 +1435,40 @@ class _MainCommentInputState extends ConsumerState<MainCommentInput> {
     );
   }
 
+  /// The comment [commentId] being answered, or `null` after leaving reply
+  /// mode because it is no longer in the list: its author was blocked, it was
+  /// deleted, or the list is still loading.
+  ///
+  /// Without it the reply would name no author, or the wrong one. Call this
+  /// when the reply is sent or recorded: list changes never rebuild the
+  /// composer, so a comment read at build can be stale.
+  Comment? _replyParentOrCancel(BuildContext context, String commentId) {
+    final parent = context
+        .read<CommentsListBloc>()
+        .state
+        .commentsById[commentId];
+    if (parent == null) {
+      context.read<CommentComposerBloc>().add(CommentReplyToggled(commentId));
+    }
+    return parent;
+  }
+
   void _openVideoReplyCamera(
     BuildContext context,
     CommentComposerState state,
-    String? replyToAuthorPubkey,
   ) {
+    final parentId = state.activeReplyCommentId;
+    final parent = parentId == null
+        ? null
+        : _replyParentOrCancel(context, parentId);
+    if (parentId != null && parent == null) return;
+
     final listState = context.read<CommentsListBloc>().state;
     final replyContextNotifier = ref.read(videoReplyContextProvider.notifier);
     // What the reply answers, as it is now: the editor shows it on the reply
-    // sticker, and an edited comment keeps the text it had here. A comment
-    // no longer in the list leaves the sticker out.
-    final repliesToComment = state.activeReplyCommentId != null;
-    final parent = repliesToComment
-        ? listState.commentsById[state.activeReplyCommentId]
-        : null;
-    final replyToPubkey = repliesToComment
-        ? parent?.authorPubkey
-        : listState.rootAuthorPubkey;
-    final profile = replyToPubkey == null
-        ? null
-        : ref.read(userProfileReactiveProvider(replyToPubkey)).value;
+    // sticker, and an edited comment keeps the text it had here.
+    final replyToPubkey = parent?.authorPubkey ?? listState.rootAuthorPubkey;
+    final profile = ref.read(userProfileReactiveProvider(replyToPubkey)).value;
     final video = widget.video;
     replyContextNotifier.set(
       VideoReplyContext(
@@ -1481,17 +1476,16 @@ class _MainCommentInputState extends ConsumerState<MainCommentInput> {
         rootEventKind: listState.rootEventKind,
         rootAuthorPubkey: listState.rootAuthorPubkey,
         rootAddressableId: listState.rootAddressableId,
-        parentCommentId: state.activeReplyCommentId,
-        parentAuthorPubkey: replyToAuthorPubkey,
-        replyToName: replyToPubkey == null
-            ? null
-            : profile?.bestDisplayName ??
-                  (repliesToComment ? null : video?.displayAuthorName) ??
-                  UserProfile.generatedNameFor(replyToPubkey),
+        parentCommentId: parent?.id,
+        parentAuthorPubkey: parent?.authorPubkey,
+        replyToName:
+            profile?.bestDisplayName ??
+            (parent == null ? video?.displayAuthorName : null) ??
+            UserProfile.generatedNameFor(replyToPubkey),
         replyToText: parent?.content,
-        replyToImageUrl: repliesToComment
-            ? profile?.picture
-            : video?.thumbnailUrl,
+        replyToImageUrl: parent == null
+            ? video?.thumbnailUrl
+            : profile?.picture,
       ),
     );
     unawaited(

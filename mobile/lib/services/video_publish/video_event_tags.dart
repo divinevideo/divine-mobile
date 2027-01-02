@@ -25,8 +25,9 @@ import 'package:poll_repository/poll_repository.dart' show PollKind;
 ///
 /// Uppercase `E`/`K`/`P`/`A` name the root; lowercase `e`/`k`/`p` name the
 /// direct parent — the parent comment when [context] has one, otherwise the
-/// root itself (plus its `a` coordinate). [addReplyToFeed] additionally opts
-/// the reply into the discovery feed.
+/// root itself (plus its `a` coordinate). A parent comment whose author is
+/// unknown, as in a draft an older build saved, credits and notifies nobody.
+/// [addReplyToFeed] additionally opts the reply into the discovery feed.
 void addVideoReplyTags(
   List<List<String>> tags,
   VideoReplyContext context, {
@@ -44,15 +45,11 @@ void addVideoReplyTags(
 
   final parentCommentId = context.parentCommentId;
   if (parentCommentId != null && parentCommentId.isNotEmpty) {
+    final parentAuthorPubkey = context.parentAuthorPubkey;
     tags
-      ..add([
-        'e',
-        parentCommentId,
-        '',
-        context.parentAuthorPubkey ?? context.rootAuthorPubkey,
-      ])
-      ..add(['k', EventKind.comment.toString()])
-      ..add(['p', context.parentAuthorPubkey ?? context.rootAuthorPubkey]);
+      ..add(['e', parentCommentId, '', ?parentAuthorPubkey])
+      ..add(['k', EventKind.comment.toString()]);
+    if (parentAuthorPubkey != null) tags.add(['p', parentAuthorPubkey]);
   } else {
     tags
       ..add(['e', context.rootEventId, '', context.rootAuthorPubkey])

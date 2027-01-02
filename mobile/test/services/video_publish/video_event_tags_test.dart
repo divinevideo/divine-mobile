@@ -89,6 +89,32 @@ void main() {
         ]),
       );
     });
+
+    test('credits nobody for a parent comment whose author is unknown', () {
+      final tags = <List<String>>[];
+
+      addVideoReplyTags(
+        tags,
+        const VideoReplyContext(
+          rootEventId: _rootEventId,
+          rootEventKind: 34236,
+          rootAuthorPubkey: _other,
+          parentCommentId: _commentId,
+        ),
+        addReplyToFeed: false,
+      );
+
+      expect(
+        tags,
+        equals([
+          ['E', _rootEventId, '', _other],
+          ['K', '34236'],
+          ['P', _other],
+          ['e', _commentId, ''],
+          ['k', EventKind.comment.toString()],
+        ]),
+      );
+    });
   });
 
   group('addTextTrackTags', () {
