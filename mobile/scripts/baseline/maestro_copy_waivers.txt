@@ -28,4 +28,3 @@ Search.*	regex	Matches search-field semantics with dynamic suffixes
 done	platform	Software-keyboard action label
 nsec1...	dynamic	Private-key input hint rather than stable product copy
 return	platform	Software-keyboard action label
-username	dynamic	Seeded account identifier

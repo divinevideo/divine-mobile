@@ -6,6 +6,6 @@ appId: co.openvine.app.staging
 - assertVisible:
     id: explore_tab
 - assertVisible:
-    id: notifications_tab
+    id: inbox_tab
 - assertVisible:
     id: profile_tab

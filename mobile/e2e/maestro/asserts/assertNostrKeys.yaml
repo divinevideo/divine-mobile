@@ -12,13 +12,13 @@ appId: co.openvine.app.staging
     Your nsec lets you access your account on any Nostr app.
 
 # One assertion per accessibility node. A selector is matched against a single
-# element's text, never a concatenation across siblings, so the card's title
-# and subtitle match together while the field hint and the warning below it --
-# separate nodes -- have to be asserted on their own.
+# element's text, never a concatenation across siblings. The title, subtitle
+# and field label merge into the text field's node, so they match together,
+# while the warning below is a node of its own.
 - assertVisible: |-
     Import Existing Key
     Already have a Nostr account? Paste your private key (nsec) to access it here.
-- assertVisible: nsec1...
+    nsec1...
 - assertVisible: This will replace your current key!
 - assertVisible: Import Key
 - scroll
