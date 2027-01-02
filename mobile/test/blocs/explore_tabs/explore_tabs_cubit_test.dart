@@ -52,8 +52,8 @@ void main() {
       expect(cubit.state.appsAvailable, isFalse);
       expect(cubit.state.newCreatorsAvailable, isFalse);
       expect(cubit.state.tabNames, const [
-        'latest',
         'popular',
+        'latest',
         'categories',
         'lists',
         'badges',
@@ -76,13 +76,13 @@ void main() {
           'tabNames',
           const [
             'classics',
-            'latest',
-            'new',
-            'popular',
-            'categories',
             'for_you',
+            'popular',
+            'latest',
+            'categories',
             'lists',
             'badges',
+            'new',
             'apps',
           ],
         ),
@@ -103,8 +103,8 @@ void main() {
         isA<ExploreTabsState>()
             .having((s) => s.seriesAvailable, 'seriesAvailable', isTrue)
             .having((s) => s.tabNames, 'tabNames', const [
-              'latest',
               'popular',
+              'latest',
               'categories',
               'lists',
               exploreSeriesTabName,
@@ -128,26 +128,20 @@ void main() {
     group('index <-> name conversion', () {
       test('shifts indices when an earlier optional tab appears', () {
         const withoutClassics = ExploreTabsState();
-        expect(withoutClassics.indexForName('popular'), 1);
-        expect(withoutClassics.indexForName(exploreLatestTabName), 0);
-        expect(withoutClassics.indexForName(explorePopularTabName), 1);
+        expect(withoutClassics.indexForName(explorePopularTabName), 0);
+        expect(withoutClassics.indexForName(exploreLatestTabName), 1);
 
         const withClassics = ExploreTabsState(classicsAvailable: true);
-        expect(withClassics.indexForName('classics'), 0);
-        expect(withClassics.indexForName('popular'), 2);
-        expect(withClassics.indexForName(exploreLatestTabName), 1);
-        expect(withClassics.indexForName(explorePopularTabName), 2);
+        expect(withClassics.indexForName(exploreClassicsTabName), 0);
+        expect(withClassics.indexForName(explorePopularTabName), 1);
+        expect(withClassics.indexForName(exploreLatestTabName), 2);
       });
 
-      test('places New right after Latest only when it is available', () {
+      test('adds New Diviners after Badges without moving the other feeds', () {
         const withoutNew = ExploreTabsState();
-        expect(withoutNew.tabNames, isNot(contains(exploreNewTabName)));
-        expect(withoutNew.indexForName(exploreLatestTabName), 0);
-
         const withNew = ExploreTabsState(newCreatorsAvailable: true);
-        expect(withNew.indexForName(exploreLatestTabName), 0);
-        expect(withNew.indexForName(exploreNewTabName), 1);
-        expect(withNew.indexForName(explorePopularTabName), 2);
+        expect(withoutNew.tabNames, isNot(contains(exploreNewTabName)));
+        expect(withNew.tabNames, [...withoutNew.tabNames, exploreNewTabName]);
       });
 
       test('defaults to the Latest tab', () {
@@ -170,9 +164,9 @@ void main() {
         ),
         expect: () => [
           isA<ExploreTabsState>().having(
-            (s) => s.tabNames.take(2),
-            'first tabs',
-            const ['latest', 'new'],
+            (s) => s.tabNames.last,
+            'last tab',
+            exploreNewTabName,
           ),
         ],
       );

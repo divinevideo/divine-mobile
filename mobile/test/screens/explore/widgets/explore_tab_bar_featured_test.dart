@@ -115,7 +115,7 @@ void main() {
       expect(find.text(_l10n.exploreTabFeatured), findsNothing);
     });
 
-    testWidgets('places the tab between Latest and Popular', (tester) async {
+    testWidgets('places the tab between Popular and Latest', (tester) async {
       await pumpBar(tester, ExploreTabsState(featuredTab: _featured()));
 
       final latestX = tester.getCenter(find.text(_l10n.exploreTabLatest)).dx;
@@ -124,27 +124,35 @@ void main() {
           .dx;
       final popularX = tester.getCenter(find.text(_l10n.exploreTabPopular)).dx;
 
-      expect(featuredX, greaterThan(latestX));
-      expect(featuredX, lessThan(popularX));
+      expect(featuredX, greaterThan(popularX));
+      expect(featuredX, lessThan(latestX));
     });
 
-    testWidgets('renders Latest first and New right after it', (tester) async {
-      await pumpBar(
-        tester,
-        ExploreTabsState(newCreatorsAvailable: true, featuredTab: _featured()),
-      );
+    testWidgets(
+      'shows discovery feeds before Latest and New Diviners after Badges',
+      (tester) async {
+        await pumpBar(
+          tester,
+          ExploreTabsState(
+            classicsAvailable: true,
+            forYouAvailable: true,
+            newCreatorsAvailable: true,
+            featuredTab: _featured(),
+          ),
+        );
 
-      final latestX = tester.getCenter(find.text(_l10n.exploreTabLatest)).dx;
-      final newX = tester.getCenter(find.text(_l10n.exploreTabNewDiviners)).dx;
-      final featuredX = tester
-          .getCenter(find.text(_l10n.exploreTabFeatured))
-          .dx;
-      final popularX = tester.getCenter(find.text(_l10n.exploreTabPopular)).dx;
-
-      expect(newX, greaterThan(latestX));
-      expect(featuredX, greaterThan(newX));
-      expect(featuredX, lessThan(popularX));
-    });
+        final positions = [
+          _l10n.exploreTabClassics,
+          _l10n.exploreTabForYou,
+          _l10n.exploreTabPopular,
+          _l10n.exploreTabFeatured,
+          _l10n.exploreTabLatest,
+          _l10n.badgesTitle,
+          _l10n.exploreTabNewDiviners,
+        ].map((label) => tester.getCenter(find.text(label)).dx);
+        expect(positions, orderedEquals(positions.toList()..sort()));
+      },
+    );
 
     testWidgets('renders the collection name in a pill beside the label', (
       tester,

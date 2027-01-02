@@ -738,7 +738,7 @@ void main() {
   });
 
   group('Explore New Diviners rollout', () {
-    testWidgets('shows New Diviners after Latest on production by default', (
+    testWidgets('shows New Diviners after Badges on production by default', (
       tester,
     ) async {
       await pumpExplore(
@@ -751,9 +751,10 @@ void main() {
       final cubit = tester
           .element(find.byType(TabBar))
           .read<ExploreTabsCubit>();
-      final latestIndex = cubit.state.indexForName(exploreLatestTabName);
+      final badgesIndex = cubit.state.indexForName(exploreBadgesTabName);
       expect(selectedTabName(tester), exploreLatestTabName);
-      expect(cubit.state.nameForIndex(latestIndex + 1), exploreNewTabName);
+      expect(cubit.state.nameForIndex(badgesIndex + 1), exploreNewTabName);
+      await tester.ensureVisible(find.text(_l10n.exploreTabNewDiviners));
       await tester.tap(find.text(_l10n.exploreTabNewDiviners));
       await tester.pumpAndSettle();
       expect(selectedTabName(tester), exploreNewTabName);

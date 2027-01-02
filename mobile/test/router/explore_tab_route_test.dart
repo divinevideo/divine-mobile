@@ -454,12 +454,10 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      final tabBar = tester.widget<TabBar>(find.byType(TabBar));
-      expect(
-        tabBar.controller?.index,
-        equals(1),
-        reason: 'New tab should be selected at index 1, after Latest',
-      );
+      final tabBar = find.byType(TabBar);
+      final tabs = tester.element(tabBar).read<ExploreTabsCubit>().state;
+      final controller = tester.widget<TabBar>(tabBar).controller!;
+      expect(tabs.nameForIndex(controller.index), exploreNewTabName);
     });
 
     testWidgets(
@@ -503,11 +501,16 @@ void main() {
           of: find.byType(TabBar),
           matching: find.text(l10n.exploreTabNewDiviners),
         );
-        int? selectedIndex() =>
-            tester.widget<TabBar>(find.byType(TabBar)).controller?.index;
+        String selectedName() {
+          final tabBar = find.byType(TabBar);
+          final tabs = tester.element(tabBar).read<ExploreTabsCubit>().state;
+          return tabs.nameForIndex(
+            tester.widget<TabBar>(tabBar).controller!.index,
+          );
+        }
 
         expect(newDivinersTab, findsOneWidget);
-        expect(selectedIndex(), equals(1));
+        expect(selectedName(), exploreNewTabName);
 
         final container = ProviderScope.containerOf(
           tester.element(find.byType(ExploreScreen)),
@@ -518,13 +521,13 @@ void main() {
 
         expect(container.read(funnelcakeAvailableProvider).isLoading, isTrue);
         expect(newDivinersTab, findsOneWidget);
-        expect(selectedIndex(), equals(1));
+        expect(selectedName(), exploreNewTabName);
 
         availabilityRecheck.complete(true);
         await tester.pumpAndSettle();
 
         expect(newDivinersTab, findsOneWidget);
-        expect(selectedIndex(), equals(1));
+        expect(selectedName(), exploreNewTabName);
       },
     );
   });

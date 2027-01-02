@@ -12,8 +12,8 @@ void main() {
       const state = ExploreTabsState();
 
       expect(state.tabNames, const [
-        exploreDefaultTabName,
         explorePopularTabName,
+        exploreLatestTabName,
         exploreCategoriesTabName,
         exploreListsTabName,
         exploreBadgesTabName,
