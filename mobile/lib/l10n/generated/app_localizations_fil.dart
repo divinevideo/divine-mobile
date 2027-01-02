@@ -10652,6 +10652,30 @@ class AppLocalizationsFil extends AppLocalizations {
       'Nagpapakita ng mga linyang humahati sa larawan sa tatlo';
 
   @override
+  String get videoRecorderCameraSettingsGridThirds => 'Tatlong bahagi';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalves => 'Kalahati';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalvesHint =>
+      'Nagpapakita ng mga linya sa gitna para sa split screen';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuarters => 'Apat na bahagi';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuartersHint =>
+      'Nagpapakita ng mga linyang humahati sa larawan sa apat';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquares => 'Parisukat';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquaresHint =>
+      'Nagpapakita ng pinong grid ng maliliit na parisukat';
+
+  @override
   String get videoRecorderCameraSettingsLevelLabel => 'Level';
 
   @override

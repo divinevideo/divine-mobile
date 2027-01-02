@@ -10481,6 +10481,30 @@ class AppLocalizationsId extends AppLocalizations {
       'Menampilkan garis yang membagi gambar menjadi tiga bagian';
 
   @override
+  String get videoRecorderCameraSettingsGridThirds => 'Bagi tiga';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalves => 'Bagi dua';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalvesHint =>
+      'Menampilkan garis di tengah untuk layar terbagi';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuarters => 'Bagi empat';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuartersHint =>
+      'Menampilkan garis yang membagi gambar menjadi empat bagian';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquares => 'Kotak';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquaresHint =>
+      'Menampilkan grid rapat dari kotak kecil';
+
+  @override
   String get videoRecorderCameraSettingsLevelLabel => 'Waterpas';
 
   @override

@@ -10585,6 +10585,30 @@ class AppLocalizationsSv extends AppLocalizations {
       'Visar linjer som delar bilden i tredjedelar';
 
   @override
+  String get videoRecorderCameraSettingsGridThirds => 'Tredelat';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalves => 'Tvådelat';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalvesHint =>
+      'Visar linjer genom mitten för delad skärm';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuarters => 'Fyrdelat';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuartersHint =>
+      'Visar linjer som delar bilden i fjärdedelar';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquares => 'Rutor';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquaresHint =>
+      'Visar ett tätt rutnät med små rutor';
+
+  @override
   String get videoRecorderCameraSettingsLevelLabel => 'Vattenpass';
 
   @override

@@ -17610,6 +17610,48 @@ abstract class AppLocalizations {
   /// **'Shows lines that split the picture into thirds'**
   String get videoRecorderCameraSettingsGridHint;
 
+  /// Name under the example picture of a grid on the camera settings page: the lines split the camera picture into thirds. Short, four such names share a row.
+  ///
+  /// In en, this message translates to:
+  /// **'Thirds'**
+  String get videoRecorderCameraSettingsGridThirds;
+
+  /// Name under the example picture of a grid on the camera settings page: one line across and one down split the camera picture in half. Short, four such names share a row.
+  ///
+  /// In en, this message translates to:
+  /// **'Halves'**
+  String get videoRecorderCameraSettingsGridHalves;
+
+  /// Supporting line under the grid switch while 'Halves' is chosen: one line across and one down through the middle help to keep everything on one side of a split-screen video.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows lines through the middle for split screens'**
+  String get videoRecorderCameraSettingsGridHalvesHint;
+
+  /// Name under the example picture of a grid on the camera settings page: three lines across and three down split the camera picture into quarters. Short, four such names share a row.
+  ///
+  /// In en, this message translates to:
+  /// **'Quarters'**
+  String get videoRecorderCameraSettingsGridQuarters;
+
+  /// Supporting line under the grid switch while 'Quarters' is chosen: three lines across and three down cut the camera picture into quarters.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows lines that split the picture into quarters'**
+  String get videoRecorderCameraSettingsGridQuartersHint;
+
+  /// Name under the example picture of a grid on the camera settings page: many lines form small squares, like graph paper. Short, four such names share a row.
+  ///
+  /// In en, this message translates to:
+  /// **'Squares'**
+  String get videoRecorderCameraSettingsGridSquares;
+
+  /// Supporting line under the grid switch while 'Squares' is chosen: many lines across and down, like graph paper.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows a fine grid of small squares'**
+  String get videoRecorderCameraSettingsGridSquaresHint;
+
   /// Switch on the camera settings page that shows a spirit level (horizon line) over the camera picture. Use the word for a spirit level or horizon level, as in a camera app.
   ///
   /// In en, this message translates to:

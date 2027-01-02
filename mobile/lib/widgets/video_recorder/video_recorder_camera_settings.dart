@@ -18,9 +18,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/video_recorder/camera_grid_style.dart';
 import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/models/video_recorder/manual_exposure_stops.dart';
+import 'package:openvine/widgets/video_recorder/preview/video_recorder_grid.dart';
 
+part 'video_recorder_camera_settings_grid.dart';
 part 'video_recorder_camera_settings_manual.dart';
 
 /// Exposure compensation the page offers in each direction, in EV. Phones
@@ -1205,32 +1208,6 @@ class _WhiteBalanceLockTile extends StatelessWidget {
               ),
             )
           : null,
-    );
-  }
-}
-
-class _GridTile extends StatelessWidget {
-  const _GridTile();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final showGridLines = context.select(
-      (VideoRecorderBloc b) => b.state.showGridLines,
-    );
-    // Merged so the identifier lands on the node that carries the switch.
-    return MergeSemantics(
-      child: Semantics(
-        identifier: SemanticIds.cameraSettingsGridSwitch,
-        child: DivineSwitchTile(
-          title: l10n.videoRecorderCameraSettingsGridLabel,
-          subtitle: l10n.videoRecorderCameraSettingsGridHint,
-          value: showGridLines,
-          onChanged: (_) => context.read<VideoRecorderBloc>().add(
-            const VideoRecorderGridLinesToggled(),
-          ),
-        ),
-      ),
     );
   }
 }

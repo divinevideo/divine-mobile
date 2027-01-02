@@ -10823,6 +10823,30 @@ class AppLocalizationsPl extends AppLocalizations {
       'Pokazuje linie, które dzielą obraz na trzy części';
 
   @override
+  String get videoRecorderCameraSettingsGridThirds => 'Na trzy';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalves => 'Na pół';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalvesHint =>
+      'Pokazuje linie przez środek do podzielonego ekranu';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuarters => 'Na cztery';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuartersHint =>
+      'Pokazuje linie, które dzielą obraz na cztery części';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquares => 'Kratka';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquaresHint =>
+      'Pokazuje gęstą siatkę małych kratek';
+
+  @override
   String get videoRecorderCameraSettingsLevelLabel => 'Poziomica';
 
   @override

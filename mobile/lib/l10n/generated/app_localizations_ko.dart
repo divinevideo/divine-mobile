@@ -10084,6 +10084,28 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoRecorderCameraSettingsGridHint => '화면을 3등분하는 선을 보여줘요';
 
   @override
+  String get videoRecorderCameraSettingsGridThirds => '3등분';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalves => '2등분';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalvesHint =>
+      '분할 화면을 위해 가운데를 지나는 선을 보여줘요';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuarters => '4등분';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuartersHint => '화면을 4등분하는 선을 보여줘요';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquares => '모눈';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquaresHint => '촘촘한 모눈 선을 보여줘요';
+
+  @override
   String get videoRecorderCameraSettingsLevelLabel => '수평계';
 
   @override

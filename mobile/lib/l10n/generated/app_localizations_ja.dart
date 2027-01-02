@@ -10071,6 +10071,27 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoRecorderCameraSettingsGridHint => '画面を3分割する線を表示します';
 
   @override
+  String get videoRecorderCameraSettingsGridThirds => '3分割';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalves => '2分割';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalvesHint => '分割画面用に中央を通る線を表示します';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuarters => '4分割';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuartersHint => '画面を4分割する線を表示します';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquares => '方眼';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquaresHint => '細かい方眼の線を表示します';
+
+  @override
   String get videoRecorderCameraSettingsLevelLabel => '水準器';
 
   @override

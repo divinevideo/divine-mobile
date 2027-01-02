@@ -19,6 +19,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/video_recorder/camera_grid_style.dart';
 import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_camera_settings.dart';
@@ -95,6 +96,7 @@ void main() {
       CameraPictureSettings settings = const CameraPictureSettings(),
       CameraPictureCapabilities capabilities = _allCapabilities,
       bool showGridLines = true,
+      CameraGridStyle gridStyle = CameraGridStyle.thirds,
       bool isLevelSupported = false,
       bool showLevel = false,
       List<CameraAudioInput> audioInputs = const [],
@@ -115,6 +117,7 @@ void main() {
           pictureSettings: settings,
           pictureCapabilities: capabilities,
           showGridLines: showGridLines,
+          gridStyle: gridStyle,
           isLevelSupported: isLevelSupported,
           showLevel: showLevel,
           audioInputs: audioInputs,
@@ -230,6 +233,7 @@ void main() {
           l10n.videoRecorderCameraSettingsFocusLockLabel,
           l10n.videoRecorderCameraSettingsWhiteBalanceLockLabel,
         ]) {
+          await scrollUntilTappable(tester, find.text(text), 100);
           expect(find.text(text), findsOneWidget, reason: text);
         }
         expect(
@@ -433,6 +437,62 @@ void main() {
         );
       });
 
+      for (final (style, name, hint) in [
+        (
+          CameraGridStyle.thirds,
+          l10n.videoRecorderCameraSettingsGridThirds,
+          l10n.videoRecorderCameraSettingsGridHint,
+        ),
+        (
+          CameraGridStyle.halves,
+          l10n.videoRecorderCameraSettingsGridHalves,
+          l10n.videoRecorderCameraSettingsGridHalvesHint,
+        ),
+        (
+          CameraGridStyle.quarters,
+          l10n.videoRecorderCameraSettingsGridQuarters,
+          l10n.videoRecorderCameraSettingsGridQuartersHint,
+        ),
+        (
+          CameraGridStyle.squares,
+          l10n.videoRecorderCameraSettingsGridSquares,
+          l10n.videoRecorderCameraSettingsGridSquaresHint,
+        ),
+      ]) {
+        testWidgets('marks the ${style.name} as chosen and says what they do', (
+          tester,
+        ) async {
+          final handle = tester.ensureSemantics();
+          await tester.pumpWidget(buildWidget(gridStyle: style));
+          await tester.pumpAndSettle();
+
+          expect(find.text(hint), findsOneWidget);
+          expect(
+            tester.getSemantics(find.bySemanticsLabel(name)),
+            isSemantics(
+              isButton: true,
+              isSelected: true,
+              isInMutuallyExclusiveGroup: true,
+              hasTapAction: true,
+            ),
+          );
+
+          handle.dispose();
+        });
+      }
+
+      testWidgets('offers no grid lines to pick while the grid is off', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget(showGridLines: false));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(l10n.videoRecorderCameraSettingsGridHalves),
+          findsNothing,
+        );
+      });
+
       // The Maestro flows find the switch by this identifier and read its
       // state from the same node.
       for (final isOn in [true, false]) {
@@ -553,6 +613,11 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        await scrollUntilTappable(
+          tester,
+          find.text(l10n.videoRecorderWhiteBalanceCloudy),
+          100,
+        );
 
         expect(
           isPresetChosen(tester, l10n.videoRecorderWhiteBalanceCloudy),
@@ -728,15 +793,15 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        final lock = find.text(
+          l10n.videoRecorderCameraSettingsWhiteBalanceLockLabel,
+        );
+        await scrollUntilTappable(tester, lock, 100);
         expect(
           isPresetChosen(tester, l10n.videoRecorderWhiteBalanceAuto),
           isTrue,
         );
 
-        final lock = find.text(
-          l10n.videoRecorderCameraSettingsWhiteBalanceLockLabel,
-        );
-        await scrollUntilTappable(tester, lock, 100);
         await tester.tap(lock);
         await tester.pump();
 
@@ -755,6 +820,29 @@ void main() {
         verify(
           () => recorderBloc.add(const VideoRecorderGridLinesToggled()),
         ).called(1);
+      });
+
+      testWidgets('picks the lines of the tapped example', (tester) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        for (final (name, style) in [
+          (
+            l10n.videoRecorderCameraSettingsGridHalves,
+            CameraGridStyle.halves,
+          ),
+          (
+            l10n.videoRecorderCameraSettingsGridSquares,
+            CameraGridStyle.squares,
+          ),
+        ]) {
+          await tester.tap(find.text(name));
+          await tester.pump();
+
+          verify(
+            () => recorderBloc.add(VideoRecorderGridStyleSelected(style)),
+          ).called(1);
+        }
       });
 
       testWidgets('reset is offered once the grid is off', (tester) async {
