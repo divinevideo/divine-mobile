@@ -10495,6 +10495,30 @@ class AppLocalizationsTr extends AppLocalizations {
       'Görüntüyü üçe bölen çizgiler gösterir';
 
   @override
+  String get videoRecorderCameraSettingsGridThirds => 'Üçe böl';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalves => 'İkiye böl';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalvesHint =>
+      'Bölünmüş ekranlar için ortadan geçen çizgiler gösterir';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuarters => 'Dörde böl';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuartersHint =>
+      'Görüntüyü dörde bölen çizgiler gösterir';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquares => 'Kareler';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquaresHint =>
+      'Küçük karelerden oluşan sık bir ızgara gösterir';
+
+  @override
   String get videoRecorderCameraSettingsLevelLabel => 'Su terazisi';
 
   @override

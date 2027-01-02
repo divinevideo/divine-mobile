@@ -10519,6 +10519,30 @@ class AppLocalizationsVi extends AppLocalizations {
       'Hiện các đường kẻ chia khung hình thành ba phần';
 
   @override
+  String get videoRecorderCameraSettingsGridThirds => 'Chia ba';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalves => 'Chia đôi';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalvesHint =>
+      'Hiện các đường kẻ ở giữa cho kiểu chia màn hình';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuarters => 'Chia tư';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuartersHint =>
+      'Hiện các đường kẻ chia khung hình thành bốn phần';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquares => 'Ô vuông';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquaresHint =>
+      'Hiện lưới dày gồm các ô vuông nhỏ';
+
+  @override
   String get videoRecorderCameraSettingsLevelLabel => 'Thước cân bằng';
 
   @override

@@ -1,5 +1,5 @@
 // ABOUTME: Camera preview widget with animated aspect ratio transitions and grid overlay
-// ABOUTME: Handles tap-to-focus and displays rule-of-thirds grid during non-recording state
+// ABOUTME: Handles tap-to-focus and stacks the grid, level and ghost frame over the preview
 
 import 'dart:async';
 import 'dart:ui' as ui;
@@ -22,6 +22,7 @@ import 'package:openvine/widgets/video_editor/chroma_key/chroma_keyed_video.dart
 import 'package:openvine/widgets/video_recorder/preview/video_recorder_camera_curtain.dart';
 import 'package:openvine/widgets/video_recorder/preview/video_recorder_dual_camera_window.dart';
 import 'package:openvine/widgets/video_recorder/preview/video_recorder_focus_peaking.dart';
+import 'package:openvine/widgets/video_recorder/preview/video_recorder_grid.dart';
 import 'package:openvine/widgets/video_recorder/preview/video_recorder_level.dart';
 import 'package:openvine/widgets/video_recorder/preview/video_recorder_mobile_preview.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_camera_placeholder.dart';
@@ -165,7 +166,7 @@ class _StackItems extends StatelessWidget {
         const VideoRecorderGhostFrame(),
         if (ClipCropGuide.maybeOf(context) case final guide?)
           _CropGuide(aspectRatio: guide.aspectRatio, shape: guide.shape),
-        const _OverlayGrid(),
+        const VideoRecorderGrid(),
         const VideoRecorderLevel(),
         if (enableTapToFocus) const VideoRecorderFocusPoint(),
         if (state.isCameraInitialized && state.isDualCameraEnabled)
@@ -443,64 +444,4 @@ class _CameraSwitchBlur extends StatelessWidget {
       },
     );
   }
-}
-
-class _OverlayGrid extends StatelessWidget {
-  const _OverlayGrid();
-
-  @override
-  Widget build(BuildContext context) {
-    final (:isRecording, :showGridLines) = context.select(
-      (VideoRecorderBloc b) => (
-        isRecording: b.state.isRecording,
-        showGridLines: b.state.showGridLines,
-      ),
-    );
-
-    return IgnorePointer(
-      child: AnimatedOpacity(
-        opacity: (isRecording || !showGridLines) ? 0.0 : 1.0,
-        duration: const Duration(milliseconds: 100),
-        curve: Curves.easeInOut,
-        child: CustomPaint(painter: _GridPainter()),
-      ),
-    );
-  }
-}
-
-/// Custom painter for grid overlay (rule of thirds)
-class _GridPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = VineTheme.onSurfaceVariant
-      ..strokeWidth = 1;
-
-    // Vertical lines
-    canvas
-      ..drawLine(
-        Offset(size.width / 3, 0),
-        Offset(size.width / 3, size.height),
-        paint,
-      )
-      ..drawLine(
-        Offset(size.width * 2 / 3, 0),
-        Offset(size.width * 2 / 3, size.height),
-        paint,
-      )
-      // Horizontal lines
-      ..drawLine(
-        Offset(0, size.height / 3),
-        Offset(size.width, size.height / 3),
-        paint,
-      )
-      ..drawLine(
-        Offset(0, size.height * 2 / 3),
-        Offset(size.width, size.height * 2 / 3),
-        paint,
-      );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

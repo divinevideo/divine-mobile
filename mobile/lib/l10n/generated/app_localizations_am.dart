@@ -10342,6 +10342,30 @@ class AppLocalizationsAm extends AppLocalizations {
       'ምስሉን በሦስት እኩል ክፍሎች የሚከፍሉ መስመሮችን ያሳያል';
 
   @override
+  String get videoRecorderCameraSettingsGridThirds => 'በሦስት';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalves => 'በሁለት';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalvesHint =>
+      'ለተከፈለ ስክሪን በመሃል የሚያልፉ መስመሮችን ያሳያል';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuarters => 'በአራት';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuartersHint =>
+      'ምስሉን በአራት እኩል ክፍሎች የሚከፍሉ መስመሮችን ያሳያል';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquares => 'ካሬዎች';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquaresHint =>
+      'ትናንሽ ካሬዎች ያሉት ጥቅጥቅ ያለ ፍርግርግ ያሳያል';
+
+  @override
   String get videoRecorderCameraSettingsLevelLabel => 'ውሃ ልክ';
 
   @override

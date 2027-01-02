@@ -10809,6 +10809,30 @@ class AppLocalizationsRo extends AppLocalizations {
       'Afișează linii care împart imaginea în treimi';
 
   @override
+  String get videoRecorderCameraSettingsGridThirds => 'Treimi';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalves => 'Jumătăți';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalvesHint =>
+      'Afișează linii prin mijloc pentru ecrane împărțite';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuarters => 'Sferturi';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuartersHint =>
+      'Afișează linii care împart imaginea în sferturi';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquares => 'Pătrățele';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquaresHint =>
+      'Afișează o grilă fină de pătrățele';
+
+  @override
   String get videoRecorderCameraSettingsLevelLabel => 'Nivelă';
 
   @override

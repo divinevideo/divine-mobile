@@ -10627,6 +10627,30 @@ class AppLocalizationsNl extends AppLocalizations {
       'Toont lijnen die het beeld in drieën verdelen';
 
   @override
+  String get videoRecorderCameraSettingsGridThirds => 'Derden';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalves => 'Helften';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalvesHint =>
+      'Toont lijnen door het midden voor gesplitste schermen';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuarters => 'Kwarten';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuartersHint =>
+      'Toont lijnen die het beeld in vieren verdelen';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquares => 'Ruitjes';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquaresHint =>
+      'Toont een fijn raster van kleine ruitjes';
+
+  @override
   String get videoRecorderCameraSettingsLevelLabel => 'Waterpas';
 
   @override

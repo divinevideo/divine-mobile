@@ -36,6 +36,7 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
+import 'package:openvine/models/video_recorder/camera_grid_style.dart';
 import 'package:openvine/models/video_recorder/camera_initialization_error.dart';
 import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/models/video_recorder/ghost_frame_mode.dart';
@@ -349,6 +350,7 @@ class VideoRecorderBloc
     on<VideoRecorderResetRequested>(_onResetRequested);
     on<VideoRecorderGhostFrameModeSet>(_onGhostFrameModeSet);
     on<VideoRecorderGridLinesToggled>(_onGridLinesToggled);
+    on<VideoRecorderGridStyleSelected>(_onGridStyleSelected);
     on<VideoRecorderLevelChanged>(_onLevelChanged);
     on<VideoRecorderShowFiltersChanged>(_onShowFiltersChanged);
     on<VideoRecorderCameraSettingsReset>(_onCameraSettingsReset);
@@ -497,6 +499,10 @@ class VideoRecorderBloc
   bool _isAppForeground = true;
   int _tipsPreviewPauseCount = 0;
 
+  /// SharedPreferences key for the lines the grid draws, as the
+  /// [CameraGridStyle]'s name.
+  static const gridStylePrefsKey = 'camera_grid_style';
+
   /// SharedPreferences key for the viewfinder level's on/off choice.
   static const levelEnabledPrefsKey = 'camera_level_enabled';
 
@@ -514,6 +520,7 @@ class VideoRecorderBloc
   /// The keys above that belong to this device, not to an account: an
   /// account switch leaves the camera as it was.
   static const List<String> deviceScopedPrefsKeys = [
+    gridStylePrefsKey,
     levelEnabledPrefsKey,
     filtersEnabledPrefsKey,
     lowLightBoostPrefsKey,
@@ -790,6 +797,7 @@ class VideoRecorderBloc
 
     emit(
       state.copyWith(
+        gridStyle: CameraGridStyle.fromName(prefs.getString(gridStylePrefsKey)),
         showLevel: prefs.getBool(levelEnabledPrefsKey) ?? false,
         showFilters: prefs.getBool(filtersEnabledPrefsKey) ?? false,
         isLowLightBoostEnabled: prefs.getBool(lowLightBoostPrefsKey) ?? false,
@@ -3114,6 +3122,20 @@ class VideoRecorderBloc
     await _readSharedPreferences().setBool(_kGridLinesEnabledKey, enabled);
   }
 
+  Future<void> _onGridStyleSelected(
+    VideoRecorderGridStyleSelected event,
+    Emitter<VideoRecorderBlocState> emit,
+  ) => _setGridStyle(emit, event.style);
+
+  Future<void> _setGridStyle(
+    Emitter<VideoRecorderBlocState> emit,
+    CameraGridStyle style,
+  ) async {
+    if (style == state.gridStyle) return;
+    emit(state.copyWith(gridStyle: style));
+    await _readSharedPreferences().setString(gridStylePrefsKey, style.name);
+  }
+
   Future<void> _onLevelChanged(
     VideoRecorderLevelChanged event,
     Emitter<VideoRecorderBlocState> emit,
@@ -3272,6 +3294,8 @@ class VideoRecorderBloc
       emit(state.copyWith(showGridLines: true));
       await _readSharedPreferences().setBool(_kGridLinesEnabledKey, true);
     }
+    if (_isTakeInProgress) return;
+    await _setGridStyle(emit, CameraGridStyle.thirds);
     // The shutter can start a take while each choice is saved.
     if (_isTakeInProgress) return;
     if (state.showLevel) {
@@ -4116,6 +4140,7 @@ class VideoRecorderBloc
         modeBeforeUpload: state.modeBeforeUpload,
         isCollabPart: state.isCollabPart,
         showGridLines: state.showGridLines,
+        gridStyle: state.gridStyle,
         // A flip re-syncs, and the rail it was tapped on stays open.
         isActionRailExpanded: state.isActionRailExpanded,
         // A flip puts the picture settings back to auto, and a lens with

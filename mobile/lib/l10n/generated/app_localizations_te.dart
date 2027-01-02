@@ -10846,6 +10846,30 @@ class AppLocalizationsTe extends AppLocalizations {
       'చిత్రాన్ని మూడు భాగాలుగా విభజించే గీతలను చూపిస్తుంది';
 
   @override
+  String get videoRecorderCameraSettingsGridThirds => 'మూడు భాగాలు';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalves => 'రెండు భాగాలు';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalvesHint =>
+      'స్ప్లిట్ స్క్రీన్ కోసం మధ్యలో గీతలను చూపిస్తుంది';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuarters => 'నాలుగు భాగాలు';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuartersHint =>
+      'చిత్రాన్ని నాలుగు భాగాలుగా విభజించే గీతలను చూపిస్తుంది';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquares => 'చదరాలు';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquaresHint =>
+      'చిన్న చదరాలతో దట్టమైన గ్రిడ్‌ను చూపిస్తుంది';
+
+  @override
   String get videoRecorderCameraSettingsLevelLabel => 'లెవెల్';
 
   @override

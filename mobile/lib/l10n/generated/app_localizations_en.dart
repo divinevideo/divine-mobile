@@ -10664,6 +10664,30 @@ class AppLocalizationsEn extends AppLocalizations {
       'Shows lines that split the picture into thirds';
 
   @override
+  String get videoRecorderCameraSettingsGridThirds => 'Thirds';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalves => 'Halves';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalvesHint =>
+      'Shows lines through the middle for split screens';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuarters => 'Quarters';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuartersHint =>
+      'Shows lines that split the picture into quarters';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquares => 'Squares';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquaresHint =>
+      'Shows a fine grid of small squares';
+
+  @override
   String get videoRecorderCameraSettingsLevelLabel => 'Level';
 
   @override

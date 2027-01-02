@@ -10670,6 +10670,30 @@ class AppLocalizationsBg extends AppLocalizations {
       'Показва линии, които делят картината на три части';
 
   @override
+  String get videoRecorderCameraSettingsGridThirds => 'Третини';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalves => 'Половини';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalvesHint =>
+      'Показва линии през средата за разделен екран';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuarters => 'Четвърти';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuartersHint =>
+      'Показва линии, които делят картината на четири части';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquares => 'Квадрати';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquaresHint =>
+      'Показва гъста мрежа от малки квадрати';
+
+  @override
   String get videoRecorderCameraSettingsLevelLabel => 'Нивелир';
 
   @override

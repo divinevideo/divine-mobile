@@ -395,9 +395,19 @@ final class VideoRecorderGhostFrameModeSet extends VideoRecorderEvent {
   List<Object?> get props => [mode];
 }
 
-/// Toggles the rule-of-thirds grid overlay on the preview.
+/// Turns the grid over the preview on or off.
 final class VideoRecorderGridLinesToggled extends VideoRecorderEvent {
   const VideoRecorderGridLinesToggled();
+}
+
+/// Picks which lines the grid draws.
+final class VideoRecorderGridStyleSelected extends VideoRecorderEvent {
+  const VideoRecorderGridStyleSelected(this.style);
+
+  final CameraGridStyle style;
+
+  @override
+  List<Object?> get props => [style];
 }
 
 /// Unfolds the capture rail to list every control with its name, or folds it

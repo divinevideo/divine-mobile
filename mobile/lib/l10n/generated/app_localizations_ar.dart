@@ -10624,6 +10624,30 @@ class AppLocalizationsAr extends AppLocalizations {
       'يعرض خطوطًا تقسم الصورة إلى أثلاث';
 
   @override
+  String get videoRecorderCameraSettingsGridThirds => 'أثلاث';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalves => 'أنصاف';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalvesHint =>
+      'يعرض خطوطًا في المنتصف للشاشة المقسّمة';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuarters => 'أرباع';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuartersHint =>
+      'يعرض خطوطًا تقسم الصورة إلى أرباع';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquares => 'مربعات';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquaresHint =>
+      'يعرض شبكة دقيقة من المربعات الصغيرة';
+
+  @override
   String get videoRecorderCameraSettingsLevelLabel => 'ميزان الاستواء';
 
   @override

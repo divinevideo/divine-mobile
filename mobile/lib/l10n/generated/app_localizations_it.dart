@@ -10713,6 +10713,30 @@ class AppLocalizationsIt extends AppLocalizations {
       'Mostra linee che dividono l\'immagine in terzi';
 
   @override
+  String get videoRecorderCameraSettingsGridThirds => 'Terzi';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalves => 'Metà';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalvesHint =>
+      'Mostra linee al centro per gli schermi divisi';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuarters => 'Quarti';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuartersHint =>
+      'Mostra linee che dividono l\'immagine in quarti';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquares => 'Quadretti';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquaresHint =>
+      'Mostra una griglia fitta di quadretti';
+
+  @override
   String get videoRecorderCameraSettingsLevelLabel => 'Livella';
 
   @override

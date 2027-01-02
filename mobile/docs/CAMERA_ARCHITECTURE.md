@@ -196,7 +196,7 @@ Takes are recorded at 60, 120 or 240 fps, as far as the lens offers them, and sa
 | Section | Offers | Where |
 |---|---|---|
 | Slow motion | Normal speed and the frame rates above | Capture |
-| Viewfinder | Grid; level (iOS, Android) | Modes with an editor |
+| Viewfinder | Grid as thirds, halves, quarters or small squares, on screen during a take too; level (iOS, Android) | Modes with an editor |
 | Exposure | Brightness (up to ±2 EV), lock, low-light boost, or manual ISO and shutter speed | Per camera |
 | Focus | Lock, or manual focus with the sharp edges highlighted in the viewfinder | Per camera |
 | White balance | Presets and lock; manual temperature and tint on iOS only | Per camera |

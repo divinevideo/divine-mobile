@@ -10587,6 +10587,30 @@ class AppLocalizationsUr extends AppLocalizations {
       'تصویر کو تین حصوں میں بانٹنے والی لکیریں دکھاتا ہے';
 
   @override
+  String get videoRecorderCameraSettingsGridThirds => 'تین حصے';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalves => 'دو حصے';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalvesHint =>
+      'اسپلٹ اسکرین کے لیے درمیان میں لکیریں دکھاتا ہے';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuarters => 'چار حصے';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuartersHint =>
+      'تصویر کو چار حصوں میں بانٹنے والی لکیریں دکھاتا ہے';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquares => 'مربعے';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquaresHint =>
+      'چھوٹے مربعوں کا باریک گرڈ دکھاتا ہے';
+
+  @override
   String get videoRecorderCameraSettingsLevelLabel => 'لیول';
 
   @override

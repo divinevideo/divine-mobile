@@ -99,6 +99,7 @@ class VideoRecorderBlocState extends Equatable {
     this.initializationError,
     this.ghostFrameMode = GhostFrameMode.off,
     this.showGridLines = false,
+    this.gridStyle = CameraGridStyle.thirds,
     this.isLevelSupported = false,
     this.showLevel = false,
     this.showFilters = false,
@@ -313,8 +314,13 @@ class VideoRecorderBlocState extends Equatable {
   /// (the ghost frame).
   final GhostFrameMode ghostFrameMode;
 
-  /// Whether to show the rule-of-thirds grid overlay on the camera preview.
+  /// Whether to show the grid overlay on the camera preview, before and
+  /// during a take.
   final bool showGridLines;
+
+  /// The grid lines chosen on the camera settings page; see
+  /// [activeGridStyle] for the ones the current mode draws.
+  final CameraGridStyle gridStyle;
 
   /// Whether the device has the motion sensors the viewfinder level reads.
   final bool isLevelSupported;
@@ -615,6 +621,12 @@ class VideoRecorderBlocState extends Equatable {
   /// on unless they did.
   bool get isGridHidden => recorderMode.supportGridLines && !showGridLines;
 
+  /// The lines the grid draws in this mode. A mode no editor follows makes no
+  /// split screen and has no settings page to change the lines on, so it keeps
+  /// to thirds.
+  CameraGridStyle get activeGridStyle =>
+      recorderMode.hasVideoEditor ? gridStyle : CameraGridStyle.thirds;
+
   /// Whether the viewfinder draws the level.
   bool get isLevelVisible => showLevel && isLevelSupported;
 
@@ -627,6 +639,7 @@ class VideoRecorderBlocState extends Equatable {
   bool get isCameraSettingsCustomized =>
       pictureSettings.isCustomized ||
       isGridHidden ||
+      activeGridStyle != CameraGridStyle.thirds ||
       showLevel ||
       offersFilters ||
       isLowLightBoostEnabled ||
@@ -737,6 +750,7 @@ class VideoRecorderBlocState extends Equatable {
     bool clearInitializationError = false,
     GhostFrameMode? ghostFrameMode,
     bool? showGridLines,
+    CameraGridStyle? gridStyle,
     bool? isLevelSupported,
     bool? showLevel,
     bool? showFilters,
@@ -836,6 +850,7 @@ class VideoRecorderBlocState extends Equatable {
           : (initializationError ?? this.initializationError),
       ghostFrameMode: ghostFrameMode ?? this.ghostFrameMode,
       showGridLines: showGridLines ?? this.showGridLines,
+      gridStyle: gridStyle ?? this.gridStyle,
       isLevelSupported: isLevelSupported ?? this.isLevelSupported,
       showLevel: showLevel ?? this.showLevel,
       showFilters: showFilters ?? this.showFilters,
@@ -934,6 +949,7 @@ class VideoRecorderBlocState extends Equatable {
     initializationError,
     ghostFrameMode,
     showGridLines,
+    gridStyle,
     isLevelSupported,
     showLevel,
     showFilters,

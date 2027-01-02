@@ -9954,6 +9954,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoRecorderCameraSettingsGridHint => '显示将画面三等分的线条';
 
   @override
+  String get videoRecorderCameraSettingsGridThirds => '三等分';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalves => '二等分';
+
+  @override
+  String get videoRecorderCameraSettingsGridHalvesHint => '显示穿过画面中央的线条，方便拍分屏';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuarters => '四等分';
+
+  @override
+  String get videoRecorderCameraSettingsGridQuartersHint => '显示将画面四等分的线条';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquares => '方格';
+
+  @override
+  String get videoRecorderCameraSettingsGridSquaresHint => '显示由小方格组成的细密网格';
+
+  @override
   String get videoRecorderCameraSettingsLevelLabel => '水平仪';
 
   @override

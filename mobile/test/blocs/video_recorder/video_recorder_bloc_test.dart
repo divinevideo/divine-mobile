@@ -20,6 +20,7 @@ import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
+import 'package:openvine/models/video_recorder/camera_grid_style.dart';
 import 'package:openvine/models/video_recorder/camera_initialization_error.dart';
 import 'package:openvine/models/video_recorder/ghost_frame_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_flash_mode.dart';
@@ -5165,6 +5166,19 @@ void main() {
           await pumpEventQueue();
 
           expect(bloc.state.showGridLines, isFalse);
+        });
+
+        test('draws the remembered lines', () async {
+          when(
+            () => prefs.getString(VideoRecorderBloc.gridStylePrefsKey),
+          ).thenReturn('halves');
+          final bloc = buildBloc();
+          addTearDown(bloc.close);
+
+          bloc.add(const VideoRecorderInitializeRequested());
+          await pumpEventQueue();
+
+          expect(bloc.state.activeGridStyle, CameraGridStyle.halves);
         });
       });
 

@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
+import 'package:openvine/models/video_recorder/camera_grid_style.dart';
 import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_state.dart';
@@ -90,6 +91,7 @@ void main() {
       prefs = _MockSharedPreferences();
       when(() => camera.dispose()).thenAnswer((_) async {});
       when(() => prefs.setBool(any(), any())).thenAnswer((_) async => true);
+      when(() => prefs.setString(any(), any())).thenAnswer((_) async => true);
     });
 
     VideoRecorderBloc buildBloc(
@@ -539,6 +541,35 @@ void main() {
       });
     });
 
+    group(VideoRecorderGridStyleSelected, () {
+      test('draws the chosen lines and remembers them', () async {
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(showGridLines: true),
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderGridStyleSelected(CameraGridStyle.halves));
+        await pumpEventQueue();
+
+        expect(bloc.state.activeGridStyle, CameraGridStyle.halves);
+        expect(bloc.state.isCameraSettingsCustomized, isTrue);
+        verify(
+          () => prefs.setString(VideoRecorderBloc.gridStylePrefsKey, 'halves'),
+        ).called(1);
+      });
+
+      test('a mode no editor follows keeps to thirds', () {
+        const state = VideoRecorderBlocState(
+          recorderMode: VideoRecorderMode.classic,
+          showGridLines: true,
+          gridStyle: CameraGridStyle.halves,
+        );
+
+        expect(state.activeGridStyle, CameraGridStyle.thirds);
+        expect(state.isCameraSettingsCustomized, isFalse);
+      });
+    });
+
     group(VideoRecorderCameraSettingsReset, () {
       test('turns the level off and the picture back to auto', () async {
         when(
@@ -600,6 +631,34 @@ void main() {
         verify(() => prefs.setBool('camera_grid_lines_enabled', true)).called(
           1,
         );
+      });
+
+      test('puts the grid back to thirds and remembers it', () async {
+        when(
+          () => camera.setPictureSettings(const CameraPictureSettings()),
+        ).thenAnswer((_) async => true);
+        when(
+          () => camera.pictureSettings,
+        ).thenReturn(const CameraPictureSettings());
+        when(() => camera.pictureCapabilities).thenReturn(_capabilities);
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(
+            pictureCapabilities: _capabilities,
+            showGridLines: true,
+            gridStyle: CameraGridStyle.halves,
+          ),
+        );
+        addTearDown(bloc.close);
+        expect(bloc.state.isCameraSettingsCustomized, isTrue);
+
+        bloc.add(const VideoRecorderCameraSettingsReset());
+        await pumpEventQueue();
+
+        expect(bloc.state.gridStyle, CameraGridStyle.thirds);
+        expect(bloc.state.isCameraSettingsCustomized, isFalse);
+        verify(
+          () => prefs.setString(VideoRecorderBloc.gridStylePrefsKey, 'thirds'),
+        ).called(1);
       });
 
       test('turns the filters off with the look', () async {
